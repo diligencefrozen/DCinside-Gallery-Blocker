@@ -765,8 +765,9 @@
   .quick-toggle-panel .quick-guide p{font-size:11.5px;line-height:1.42}
   .quick-toggle-panel .quick-guide .mini-note{font-size:10.5px}
   .user-block-shortcuts{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
-  .user-block-shortcuts button{min-height:30px;padding:0 10px;border:1px solid rgba(147,197,253,.34);border-radius:9px;background:rgba(37,99,235,.15);color:#dbeafe;font-size:11px;font-weight:850}
-  .user-block-shortcuts button:hover{background:rgba(37,99,235,.3)}
+  .user-block-shortcuts :is(button,a){min-height:30px;padding:0 10px;border:1px solid rgba(147,197,253,.34);border-radius:9px;background:rgba(37,99,235,.15);color:#dbeafe;font-size:11px;font-weight:850}
+  .user-block-shortcuts a{display:inline-flex;align-items:center;box-sizing:border-box;text-decoration:none}
+  .user-block-shortcuts :is(button,a):hover{background:rgba(37,99,235,.3)}
   .user-block-off-hint{color:#facc8b;font-size:10.5px;font-weight:750;line-height:1.35;text-align:right}
    .section-title{margin:0;color:#dbeafe;font-size:12px;font-weight:900;letter-spacing:-.02em}
   .section-title.keyword-title-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -1141,6 +1142,7 @@
   .media-risk-actions button{min-height:27px;padding:0 9px;border:1px solid rgba(103,232,249,.28);border-radius:9px;background:#0e2940;color:#cffafe;font-size:10px;font-weight:800}
   .media-risk-status{min-height:14px;color:#9dd6a5;font-size:9.8px;line-height:1.35;text-align:right}
 
+#dcbestStatus:empty { display:none; }
 </style>
 <link rel="stylesheet" href="../shared/reading-settings.css">
 <style>
@@ -1168,7 +1170,7 @@
   :is(.user-block-count,.user-block-status,.uid-kind,.user-memo-chip,.quick-toggle-head span,.quick-guide .mini-note,.user-block-off-hint,.donation-badge,.media-pill,.media-row small,.media-status,.media-risk-note,.media-risk-actions button,.media-risk-status,.keyword-list-panel-title small,.keyword-sync-count,.dccon-block-count,.dccon-block-clear,.dccon-block-remove,.dccon-block-manager-badge,.dccon-block-empty,.dccon-block-status){font-size:11.5px;line-height:1.45}
   .quick-toggle-panel .quick-guide .mini-note{font-size:12px;line-height:1.5}
 
-  :is(.font-link,.font-field label,.font-size-row label,.font-scale-value,.dccon-block-copy strong,.media-actions button,.media-mini-field input[type="number"],.media-risk-head strong,.media-risk-rule,.donation-small-link,.user-block-shortcuts button){font-size:12px;line-height:1.4}
+  :is(.font-link,.font-field label,.font-size-row label,.font-scale-value,.dccon-block-copy strong,.media-actions button,.media-mini-field input[type="number"],.media-risk-head strong,.media-risk-rule,.donation-small-link,.user-block-shortcuts :is(button,a)){font-size:12px;line-height:1.4}
   :is(.keyword-list-panel-title,.dccon-block-panel-title){font-size:12.5px;line-height:1.4}
   :is(.section-title){font-size:13.5px;line-height:1.4}
   :is(.donation-button){font-size:13px}
@@ -1241,6 +1243,10 @@
           <option value="contextMenu">우클릭 메뉴에서 차단/해제</option>
         </select>
       </label>
+    <label class="row user-block-mode-row" for="userBlockReplyMode">
+      <span>대댓글 처리</span>
+      <select id="userBlockReplyMode"><option value="show">대댓글 표시</option><option value="hide">대댓글 숨기기</option></select>
+    </label>
       <div class="row" id="userBlockHoverHintRow">
         <span>즉시 차단 안내 팝업</span>
         <label class="switch" title="즉시 차단 모드에서만 표시됩니다">
@@ -1421,6 +1427,16 @@
     </label>
   </label>
   <p class="hint" style="font-size:11px;opacity:0.85;margin-top:-16px">실시간베스트를 보고 싶다면 끄세요. 내가 차단한 갤러리는 그대로 차단됩니다.</p>
+
+  <label class="row" for="dcbestFilterEnabled">
+    <span>실베 필터</span>
+    <span class="switch"><input type="checkbox" id="dcbestFilterEnabled" aria-describedby="dcbestHelp"><span class="slider"></span></span>
+  </label>
+  <p class="hint" id="dcbestHelp" style="font-size:11px;opacity:0.85;margin-top:-16px">실베에서 선택한 갤러리의 글만 숨겨요.</p>
+  <div class="user-block-shortcuts">
+    <a id="dcbestManage" href="../options/options.html#dcbestList" target="_blank" rel="noopener" title="옵션에서 실베 차단 목록 열기">실베 차단 목록 (0)</a>
+  </div>
+  <p class="hint" id="dcbestStatus" role="status"></p>
 
   <label class="row">
     <span style="min-width:110px;">차단 방식</span>
@@ -1899,6 +1915,8 @@
 </footer>
 
   <script src="../shared/ui-settings-cache.js"></script>
+<script src="../../shared/dcbest-settings.js"></script>
+<script src="../shared/dcbest-settings-ui.js"></script>
 <script src="../../content/appearance/font-config.js"></script>
   <script src="../shared/font-ui.js"></script>
   <script src="../../shared/storage/user-block-store.js"></script>

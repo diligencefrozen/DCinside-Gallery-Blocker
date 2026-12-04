@@ -79,9 +79,9 @@
     if (isGall) {
       add("quick-block", settings.userBlockEnabled !== false, "idle");
       add("ctx-probe", settings.userBlockEnabled !== false || settings.userMemoEnabled === true, "idle");
-      add("dcbest-source", settings.builtinDcbestBlockEnabled !== false && (isList || isView), "idle");
     }
 
+    add("dcbest-source", isWww || ((isList || isView) && new URLSearchParams(location.search).get("id") === "dcbest"), "idle");
     add("font", settings.dcbApplyFontToDc === true, "visual");
     add("link-blocker", settings.linkWarnEnabled === true, "background");
     add("area-picker", isGall || isWww || isSearch, "background");

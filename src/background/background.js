@@ -29,7 +29,9 @@ const DCBEST_FILTER_HOT_CACHE_VERSION = 1;
 const DCBEST_FILTER_SYNC_DEFAULTS = Object.freeze({
   galleryBlockEnabled: null,
   enabled: true,
-  blockedIds: []
+  blockedIds: [],
+  dcbestBlockedIds: [],
+  dcbestFilterEnabled: false
 });
 const DCBEST_FILTER_SYNC_KEYS = new Set(Object.keys(DCBEST_FILTER_SYNC_DEFAULTS));
 const CRITICAL_FILTER_HOT_CACHE_KEY = "dcbCriticalFilterHotCacheV1";
@@ -280,7 +282,7 @@ const DCB_LAZY_FEATURE_FILES = Object.freeze({
   "preview": ["src/shared/keyword-matcher.js", "src/content/core/content_script.js"],
   "quick-block": ["src/content/gallery/gallery-quick-block.js"],
   "ctx-probe": ["src/content/user/block-target.js", "src/content/user/ctx-probe.js"],
-  "dcbest-source": ["src/shared/keyword-settings-hot-cache.js", "src/shared/keyword-matcher.js", "src/content/gallery/dcbest-source-filter.js"],
+  "dcbest-source": ["src/shared/keyword-settings-hot-cache.js", "src/shared/keyword-matcher.js", "src/shared/dcbest-settings.js", "src/content/gallery/dcbest-register.js", "src/content/gallery/dcbest-source-filter.js"],
   "font": ["src/content/appearance/font-manager.js"],
   "link-blocker": ["src/content/gallery/link-blocker.js"],
   "area-picker": ["src/content/tools/area-picker.js"],
@@ -557,6 +559,10 @@ function normalizeDcbestFilterHotPatch(patch = {}) {
   const out = {};
   for (const [key, value] of Object.entries(patch && typeof patch === "object" ? patch : {})) {
     if (!DCBEST_FILTER_SYNC_KEYS.has(key)) continue;
+    if (key === "dcbestBlockedIds" || key === "dcbestFilterEnabled") {
+      Object.assign(out, DCBDcbestSettings.normalizePatch({ [key]: value }));
+      continue;
+    }
     if (key === "blockedIds") {
       out.blockedIds = Array.isArray(value)
         ? value.map((item) => String(item || "").trim()).filter(Boolean)
@@ -1553,6 +1559,7 @@ async function applyInstalledSettings({ reason, previousVersion }, epoch) {
       "blockMode",
       "galleryBlockEnabled",
       "builtinDcbestBlockEnabled",
+      "dcbestFilterEnabled", "dcbestBlockedIds", "userBlockReplyMode",
       "enabled",
       "userBlockEnabled",
       "userBlockTriggerMode",
@@ -1585,6 +1592,10 @@ async function applyInstalledSettings({ reason, previousVersion }, epoch) {
       patch.galleryBlockEnabled =
         typeof seed.enabled === "boolean" ? !!seed.enabled : true;
     }
+
+    if (seed.dcbestFilterEnabled === undefined) patch.dcbestFilterEnabled = false;
+    if (seed.dcbestBlockedIds === undefined) patch.dcbestBlockedIds = [];
+    if (seed.userBlockReplyMode === undefined) patch.userBlockReplyMode = "show";
 
     if (typeof seed.builtinDcbestBlockEnabled === "undefined") {
       patch.builtinDcbestBlockEnabled = true;
@@ -3007,24 +3018,27 @@ function extractDcbestSourceGallery(html) {
 
   const anchorPattern = /<a\b[^>]*\bhref\s*=\s*(["'])(.*?)\1[^>]*>([\s\S]*?)<\/a>/gi;
   let match;
+  let found;
 
   while ((match = anchorPattern.exec(source))) {
     const label = stripHtmlTags(match[3]);
-    if (!label.includes("원본 보기")) continue;
+    if (!DCBDcbestSettings.isOriginalLinkLabel(label)) continue;
 
     try {
       const href = decodeHtmlAttribute(match[2]);
       const target = new URL(href, "https://gall.dcinside.com/");
-      if (target.protocol !== "https:" || target.hostname !== "gall.dcinside.com") continue;
+      if (target.origin !== "https://gall.dcinside.com" || target.username || target.password) continue;
       if (!/^\/(?:board|mgallery\/board|mini\/board|person\/board)\/view\/?$/i.test(target.pathname)) continue;
       const gid = String(target.searchParams.get("id") || "").trim().toLowerCase();
-      if (gid && gid !== "dcbest" && /^[a-z0-9_-]+$/i.test(gid)) {
-        return { gid, url: target.href };
+      if (target.searchParams.getAll("id").length === 1 && /^\d{1,12}$/.test(target.searchParams.get("no") || "")
+          && gid !== "dcbest" && /^[a-z0-9_-]{1,100}$/i.test(gid)) {
+        if (found && found.gid !== gid) return { gid: "", url: "" };
+        found = { gid, url: target.href };
       }
     } catch (_) {}
   }
 
-  return { gid: "", url: "" };
+  return found || { gid: "", url: "" };
 }
 
 function normalizeDcbestPostUrl(rawUrl, expectedNo) {
@@ -3175,6 +3189,34 @@ async function resolveDcbestSourceGallery(no, rawUrl, referrerUrl, tabId = -1, p
     status: result.status || 200
   };
 }
+
+// Extension settings pages can add and remove. The on-page action can only
+// add, from a top-level Best tab. Serialize with settings import transactions.
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type !== "dcb.dcbestListChange") return;
+  const id = DCBDcbestSettings.galleryId(message.id);
+  const options = sender.url?.split("#")[0] === chrome.runtime.getURL("src/ui/options/options.html");
+  const onBest = sender.frameId === 0 && Number.isInteger(sender.tab?.id)
+    && dcbestSourceSenderAllowed(sender) && new URL(sender.url).hostname === "gall.dcinside.com";
+  if (sender.id !== chrome.runtime.id || !id || typeof message.add !== "boolean"
+      || !(options || (onBest && message.add))) {
+    respond({ ok: false });
+    return;
+  }
+  const job = settingsMutationQueue.then(async () => {
+    const stored = await chrome.storage.sync.get({ dcbestBlockedIds: [], dcbestFilterEnabled: false });
+    const ids = DCBDcbestSettings.galleryList(stored.dcbestBlockedIds);
+    const changed = ids.includes(id) !== message.add;
+    if (changed) {
+      const next = message.add ? [...ids, id] : ids.filter(item => item !== id);
+      await chrome.storage.sync.set({ dcbestBlockedIds: next });
+    }
+    return { ok: true, changed, enabled: stored.dcbestFilterEnabled === true };
+  });
+  settingsMutationQueue = job.catch(() => {});
+  job.then(respond, () => respond({ ok: false }));
+  return true;
+});
 
 function enqueueDcbestSourceGallery(no, url, referrerUrl, tabId = -1, pageToken = "") {
   const task = dcbestSourceQueue.then(

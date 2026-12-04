@@ -8,6 +8,8 @@
   const COMMENT_SURFACES_ATTR = "data-dcb-userblock-own-surfaces";
   const COMMENT_UNIT_SELECTOR = "li,.reply_item,.dcbpv-comment-item";
   const REPLY_THREAD_SELECTOR = ".reply_box,.reply_list,[id^='reply_list_']";
+  const REPLY_HIDDEN_CLASS = "dcb-userblock-thread-hidden";
+  const siblingThreads = new WeakMap();
   const commentSurfaces = new WeakMap();
   const OLD_MASKED_CLASS = "dcb-masked";
   const UNBLOCK_BUTTON_CLASS = "dcb-userblock-unblock";
@@ -19,6 +21,7 @@
 
   const DEFAULTS = {
     userBlockEnabled: true,
+    userBlockReplyMode: "show",
     blockedUids: [],          // ['회원UID', '118.235' 같은 IP prefix, 'nick:닉네임']
     includeGray: true,
     hideDCGray: undefined
@@ -562,7 +565,7 @@
 
     lines.push(`
       .${BLOCKED_CLASS}:not([${COMMENT_SURFACES_ATTR}]),
-      .${COMMENT_SURFACE_CLASS} { display:none!important; }
+      .${REPLY_HIDDEN_CLASS}, .${COMMENT_SURFACE_CLASS} { display:none!important; }
 
       .dcb-blocked {
         display:block; margin:6px 0 8px; padding:8px 10px;
@@ -711,15 +714,41 @@
   }
 
   function clearCommentBlock(owner) {
+    siblingThreads.get(owner)?.classList.remove(REPLY_HIDDEN_CLASS);
+    siblingThreads.delete(owner);
     commentSurfaces.get(owner)?.forEach((surface) => surface.classList.remove(COMMENT_SURFACE_CLASS));
     commentSurfaces.delete(owner);
     owner.removeAttribute(COMMENT_SURFACES_ATTR);
     owner.classList.remove(BLOCKED_CLASS);
   }
 
+  // A separate native reply group must name this parent. Adjacency alone
+  // is ambiguous after a partial comment refresh.
+  function markSiblingThread(owner) {
+    const previous = siblingThreads.get(owner);
+    const next = owner.nextElementSibling;
+    const id = owner.dataset.no || owner.id.match(/^comment_li_(\d+)$/)?.[1]
+      || owner.querySelector(":scope > .cmt_info[data-no]")?.dataset.no;
+    const listSelector = ".reply_list,[id^='reply_list_']";
+    let thread = null;
+    if (next?.matches(listSelector)) thread = next;
+    else if (next?.matches(".reply_box,li.reply")) thread = next.querySelector(listSelector) || next;
+    const parentNo = thread?.getAttribute("p-no") || thread?.id.match(/^reply_list_(\d+)$/)?.[1];
+    if (previous && previous !== thread) previous.classList.remove(REPLY_HIDDEN_CLASS);
+    if (id && id === parentNo) {
+      thread.classList.add(REPLY_HIDDEN_CLASS);
+      siblingThreads.set(owner, thread);
+    } else {
+      previous?.classList.remove(REPLY_HIDDEN_CLASS);
+      siblingThreads.delete(owner);
+    }
+  }
+
   function markCommentBlocked(owner) {
     clearCommentBlock(owner);
-    const needsOwnSurfaces = hasNestedComments(owner) || !isCommentUnit(owner);
+    const hideThread = activeConf?.userBlockReplyMode === "hide" && isCommentUnit(owner);
+    if (hideThread) markSiblingThread(owner);
+    const needsOwnSurfaces = !hideThread && (hasNestedComments(owner) || !isCommentUnit(owner));
     if (needsOwnSurfaces) {
       owner.setAttribute(COMMENT_SURFACES_ATTR, 'true');
       const surfaces = collectOwnCommentSurfaces(owner);
@@ -1354,9 +1383,24 @@
 
   function handleDomMutations(records) {
     records.forEach((record) => {
+      const hideReplies = activeConf?.userBlockEnabled && activeConf.userBlockReplyMode === "hide";
+      if (hideReplies && (record.type === "childList" || record.attributeName === "p-no")) {
+        const group = record.target.closest?.("li.reply") || record.target.closest?.(".reply_box") || record.target.closest?.(".reply_list");
+        const owner = group?.previousElementSibling;
+        if (owner?.classList.contains(BLOCKED_CLASS)) markSiblingThread(owner);
+      }
+      if (record.attributeName === "p-no") return;
       if (record.type === "attributes") {
         queueIncrementalApply(record.target);
         return;
+      }
+      if (hideReplies) {
+        const preceding = record.previousSibling;
+        const owner = preceding?.nodeType === 1 ? preceding : preceding?.previousElementSibling;
+        if (owner?.classList.contains(BLOCKED_CLASS)) markSiblingThread(owner);
+        for (const node of record.removedNodes) {
+          if (siblingThreads.has(node)) clearCommentBlock(node);
+        }
       }
       if (controlViewport) for (const node of record.removedNodes) {
         if (node.nodeType !== 1 || node.isConnected || node.hasAttribute("data-dcb-owned")) continue;
@@ -1381,7 +1425,7 @@
     handleDomMutations,
     {
       types: ["childList", "attributes"],
-      attributes: ["data-uid", "data-full-uid", "data-ip", "data-nick", "data-memo-uid", "data-memo-ip", "title", "href"]
+      attributes: ["data-uid", "data-full-uid", "data-ip", "data-nick", "data-memo-uid", "data-memo-ip", "title", "href", "p-no"]
     }
   );
 
@@ -1393,7 +1437,7 @@
     }
 
     if (area === "sync") {
-      if (changes.userBlockEnabled || changes.includeGray || changes.hideDCGray || changes.blockedUids) {
+      if (changes.userBlockEnabled || changes.userBlockReplyMode || changes.includeGray || changes.hideDCGray || changes.blockedUids) {
         if (changes.blockedUids) invalidateBlockedUidsCache();
         scheduleApply(0);
       }

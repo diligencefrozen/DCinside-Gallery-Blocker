@@ -4,6 +4,8 @@
 
 # DCinside Gallery Blocker
 
+[Developer quick start and contributions](CONTRIBUTING.md)
+
 **Less noise. More focus.**
 
 A browser extension for Chrome and Firefox that helps you control what you see on DCinside.
@@ -146,6 +148,10 @@ You can turn the following filters on or off separately:
 - **Hide GameMeca Posts/Comments (`게임메카 글/댓글 숨기기`)**
 - **Hide Dory Ads (`댓글돌이 광고 숨기기`)**
 - **Hide Operator Ads and Surveys (`운영자 광고, 설문 글 숨기기`)**
+
+### Best filter and replies to blocked comments
+
+The **Best filter (실베 필터)** hides Best posts from the galleries in your **Best block list (실베 차단 목록)**. Open the list from the popup to add a gallery address or ID. On a Best article, choose **실베 필터에 등록** beside the original-post link. On the Best list, click the small ✓ at the right of a title cell to register without opening the article. Hover or focus it with Tab to see **실베 필터에 등록**. If the source is unknown, clicking looks it up and adds the gallery only after it is identified. The filter starts off and preserves the list when paused. In User Blocking, **대댓글 처리** shows replies by default. Choose **대댓글 숨기기** to hide replies linked to a blocked parent.
 
 ### DCinside's popular posts page
 

@@ -151,6 +151,35 @@ let browser;
     articleHTML: '<p>본문의 내용입니다.</p>', counts: { up: '1', down: '0' }, commentTitle: '댓글 3개',
     commentsHTML: `<div class="dcbpv-comment-list">${['일반 댓글입니다. '.repeat(80), 'a'.repeat(1500), '답글 내용입니다. '.repeat(80)].map((text, index) => `<div class="dcbpv-comment-item${index === 2 ? ' reply' : ''}"><div class="dcbpv-comment-meta"><strong>${'긴닉네임'.repeat(30)}</strong><span>09.11 15:15:03</span></div><div class="dcbpv-comment-body"><div class="comment_wrap"><p class="usertxt">${text}</p></div></div></div>`).join('')}</div>`
   };
+  // Exercise record serialization, real preview filtering and live preference updates.
+  await page.evaluate(fixture => {
+    window.testSettings = { userBlockEnabled: true, blockedUids: ['nick-exact:FixtureParent', 'nick-exact:FixtureBlocked'] };
+    const records = [
+      { no: 31, name: 'FixtureParent', memo: 'parent' },
+      { no: 32, parent_no: 31, depth: 1, name: 'FixtureOpen', memo: 'reply' },
+      { no: 33, parent_no: 31, depth: 1, name: 'FixtureBlocked', memo: 'direct' },
+      { no: 36, parent_no: 32, depth: 2, name: 'FixtureOpen', memo: 'nested reply' },
+      { no: 34, name: 'FixtureOther', memo: 'other' },
+      { no: 35, parent_no: 34, depth: 1, name: 'FixtureOther', memo: 'other reply' }
+    ];
+    window.previewTest.renderPreview({ ...fixture, commentsHTML: window.previewTest.commentRecordsToHtml(records, fixture.url) });
+  }, data);
+  const previewRow = id => page.locator(`.dcbpv-comment-item[data-dcbpv-native-id="${id}"]`);
+  await page.waitForSelector('[data-dcbpv-native-id="31"].dcbpv-filter-hidden', { state: 'attached' });
+  assert.equal(await previewRow(32).isVisible(), true);
+  assert.equal(await previewRow(33).isVisible(), false);
+  for (const mode of ['hide', 'show']) {
+    await page.evaluate(mode => {
+      window.testSettings.userBlockReplyMode = mode;
+      window.settingListeners.forEach(listener => listener({ userBlockReplyMode: { newValue: mode } }, 'sync'));
+    }, mode);
+    await page.waitForFunction(mode => document.querySelector('.dcbpv-comment-list')?.dataset.userBlockReplyMode === mode, mode);
+    assert.equal(await previewRow(32).isVisible(), mode === 'show');
+    assert.equal(await previewRow(36).isVisible(), mode === 'show');
+    assert.equal(await previewRow(33).isVisible(), false);
+    assert.equal(await previewRow(35).isVisible(), true);
+  }
+  await page.evaluate(() => { window.testSettings = {}; window.previewTest.closePreview(); });
   for (const width of [1100, 540, 360]) {
     await page.setViewportSize({ width, height: 820 });
     await page.evaluate((fixture) => window.previewTest.renderPreview(fixture), data);

@@ -2642,7 +2642,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
     const plain = htmlToPlain(body);
     if (!plain && !/<(?:img|video)\b/i.test(body)) return "";
     if (/^(등록순|최신순|답글순|댓글닫기|새로고침|본문 보기|전체 댓글)/.test(plain)) return "";
-    const depthClass = item.classList?.contains("reply") || item.classList?.contains("reply_line") || item.querySelector?.(".reply_info") ? " reply" : "";
+    const depthClass = item.classList?.contains("reply") || item.classList?.contains("reply_line") || item.matches?.("[id^=reply_li_],.reply_item") || item.closest?.(".reply_list") || item.querySelector?.(":scope > .reply_info") ? " reply" : "";
     const deletedClass = /삭제된 댓글|운영자에 의해/.test(plain) ? " deleted" : "";
     const doryClass = commentLooksAutomated(item, { ...meta, nick }) ? " dory" : "";
     const packageAttr = previewDcconPackageAttr(previewDcconPackageIdxFromElement(item));
@@ -4228,6 +4228,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
 
   const PREVIEW_FILTER_DEFAULTS = {
     userBlockEnabled: true,
+    userBlockReplyMode: "show",
     includeGray: true,
     hideDCGray: undefined,
     hideComment: false,
@@ -4624,8 +4625,35 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
     const list = overlay?.querySelector?.(".dcbpv-comment-list");
     if (!list) return;
 
+    const rows = list.querySelectorAll(":scope > .dcbpv-comment-item");
+    const inherited = new Set();
+    if (list.dataset.userBlockReplyMode === "hide") {
+      const byId = new Map();
+      const children = new Map();
+      for (const row of rows) {
+        const id = row.dataset.dcbpvNativeId;
+        if (id) byId.set(id, byId.has(id) ? null : row);
+        const parent = row.dataset.dcbpvNativeParent;
+        if (!parent) continue;
+        if (!children.has(parent)) children.set(parent, []);
+        children.get(parent).push(row);
+      }
+      const parents = [...byId.values()].filter(row => row?.dataset.dcbpvUserBlocked
+        && !row.dataset.dcbpvNativeParent && !previewCommentIsReplyRow(row));
+      while (parents.length) {
+        for (const child of children.get(parents.pop().dataset.dcbpvNativeId) || []) {
+          if (inherited.has(child)) continue;
+          inherited.add(child);
+          if (byId.get(child.dataset.dcbpvNativeId) === child) parents.push(child);
+        }
+      }
+    }
     let parentBlocked = false;
-    list.querySelectorAll(":scope > .dcbpv-comment-item").forEach((row) => {
+    rows.forEach((row) => {
+      if (inherited.has(row)) {
+        row.classList.add("dcbpv-filter-hidden");
+        row.dataset.dcbpvBlockedParent = "1";
+      }
       const isReply = previewCommentIsReplyRow(row);
       if (!isReply) {
         parentBlocked = row.classList.contains("dcbpv-filter-hidden")
@@ -4904,6 +4932,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       }
     });
 
+    const commentList = overlay.querySelector(".dcbpv-comment-list");
+    if (commentList) commentList.dataset.userBlockReplyMode = conf.userBlockReplyMode === "hide" ? "hide" : "show";
     cascadePreviewBlockedReplies(overlay);
     summarizeHiddenComments(overlay);
     updatePreviewThreadDesign(overlay);
@@ -4934,8 +4964,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
     const id = cleanId(element
       ? source.getAttribute("data-no") || source.getAttribute("data-comment-no") || source.id
       : source.no ?? source.comment_no ?? source.c_no);
+    const thread = element && source.closest(".reply_list,.reply_box,[id^=reply_list_]");
     const parent = cleanId(element
-      ? source.getAttribute("data-parent-no") || source.getAttribute("data-p-no") || source.getAttribute("p-no") || source.closest(".reply_list[p-no]")?.getAttribute("p-no")
+      ? source.getAttribute("data-parent-no") || source.getAttribute("data-p-no") || source.getAttribute("p-no") || thread?.getAttribute?.("p-no") || thread?.id?.match(/^reply_list_(\d+)$/)?.[1] || thread?.parentElement?.closest("li[id^=comment_li_]")?.id
       : source.parent_no ?? source.p_no ?? source.parent_id ?? (Number(source.depth ?? source.c_depth) > 0 ? source.c_no : null));
     const rawDepth = element ? source.getAttribute("data-depth") ?? source.getAttribute("data-c-depth") : source.c_depth ?? source.depth;
     const depth = rawDepth != null && String(rawDepth).trim() !== "" ? Number(rawDepth) : NaN;
@@ -5832,7 +5863,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
   (globalThis.DCBRuntimeSettingsCache?.onChanged || chrome.storage.onChanged).addListener((changes, area) => {
     if (!currentPreviewData || area !== "sync" && area !== "local") return;
     const keys = new Set([
-      "userBlockEnabled", "includeGray", "hideDCGray", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
+      "userBlockEnabled", "userBlockReplyMode", "includeGray", "hideDCGray", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
       "showUidBadge", "hideAnonymousEnabled", "hideForeignIpEnabled", "doryBlockEnabled", "keywordBlockEnabled", "blockedKeywords", "keywordBlockTargets",
       "keywordBlockCategories", "keywordHideEnabled", "hiddenKeywords", "keywordHideTargets", "keywordHideCategories"
     ]);

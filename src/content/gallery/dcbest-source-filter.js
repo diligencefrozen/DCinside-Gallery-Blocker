@@ -30,6 +30,9 @@
     }
   }
 
+  if (globalThis.__DCB_DCBEST_SOURCE_FILTER__) return;
+  globalThis.__DCB_DCBEST_SOURCE_FILTER__ = true;
+
   const STYLE_ID = "dcb-dcbest-source-filter-style";
   const KEYWORD_HIDDEN_ATTR = "data-dcb-dcbest-keyword-hidden";
   const SOURCE_HIDDEN_ATTR = "data-dcb-dcbest-source-hidden";
@@ -54,6 +57,8 @@
     galleryBlockEnabled: undefined,
     enabled: true,
     blockedIds: [],
+    dcbestBlockedIds: [],
+    dcbestFilterEnabled: false,
     keywordBlockEnabled: false,
     blockedKeywords: [],
     keywordBlockCategories: {},
@@ -74,7 +79,6 @@
     }
   };
 
-  let galleryBlockEnabled = true;
   let blockedGalleryIds = new Set();
   let keywordBlockEnabled = false;
   let keywordHideEnabled = false;
@@ -99,6 +103,8 @@
   const queuedNos = new Set();
   const activeNos = new Set();
   const requestQueue = [];
+  const registrationLookups = new Map();
+  let sourceCooldownUntil = 0;
   const itemsByNo = new Map();
   const postUrlByNo = new Map();
   const sourceLabelByNo = new Map();
@@ -217,11 +223,60 @@
 
   if (!isSupportedPage()) return;
 
+  const register = globalThis.DCBDcbestRegister;
+
   function ensureStyle() {
     if (document.getElementById(STYLE_ID)) return;
     const style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent = `
+      .dcb-best-register {
+        display:inline-flex; align-items:center; min-height:24px; margin-inline-start:6px; padding:2px 8px;
+        vertical-align:middle; border:1px solid #abb4cf; border-radius:6px; background:#fff; color:#29367c;
+        font:600 12px/1.3 system-ui,sans-serif; white-space:nowrap; cursor:pointer;
+      }
+      .dcb-best-register:hover:enabled { background:#eef1fa; }
+      :root .gall_tit:has(> .dcb-best-check) {
+        --dcb-best-check-space:24px; position:relative; padding-inline-end:var(--dcb-best-check-space);
+      }
+      .gall_tit > .dcb-best-check {
+        position:absolute; inset-inline-end:2px; top:50%; transform:translateY(-50%);
+        display:inline-grid; place-items:center; box-sizing:border-box;
+        width:20px; height:20px; min-height:0; padding:0; margin:0; border:0;
+        background:transparent; color:#47557e; font:600 13px/1 sans-serif;
+      }
+      .gall_tit > .dcb-best-check::before {
+        content:""; position:absolute; inset:2px; border:1px solid currentColor; border-radius:50%;
+      }
+      .gall_tit > .dcb-best-check.is-registered { background:#364679; color:#fff; border-radius:50%; }
+      .gall_tit > .dcb-best-check.is-registered::before { border:0; }
+      .dcb-best-check:is(:hover,:focus-visible)::after {
+        content:attr(data-hint); position:absolute; z-index:2; inset-inline-end:0; top:calc(100% + 2px);
+        width:max-content; max-width:80vw; padding:4px 7px; border-radius:4px; background:#252c3d; color:#fff;
+        font:normal 12px/1.35 sans-serif; white-space:normal; overflow-wrap:anywhere; pointer-events:none;
+      }
+      .dcb-best-check:is(:hover,:focus-visible) { z-index:2; }
+      :root .gall_tit:has(> .dcb-best-check):has(> .dcb-dcbest-analysis-indicator) {
+        --dcb-best-check-space:44px;
+      }
+      .gall_tit:has(> .dcb-best-check) > .dcb-dcbest-analysis-indicator {
+        position:absolute; inset-inline-end:24px; top:50%; transform:translateY(-50%);
+        box-sizing:border-box; width:16px; height:16px; padding:0; margin:0; justify-content:center;
+      }
+      .gall_tit:has(> .dcb-best-check) .dcb-dcbest-analysis-label {
+        position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+      }
+      .dcb-best-register:focus-visible { outline:2px solid #5476de; outline-offset:2px; }
+      .dcb-best-register:disabled { color:#525d76; background:#eef1f6; cursor:default; }
+      :is(.dark,.darkmode,[data-theme="dark"]) .dcb-best-register,
+      html:has(#css-darkmode) .dcb-best-register { background:#262e40; color:#cbd9ff; border-color:#586584; }
+      :is(.dark,.darkmode,[data-theme="dark"]) .dcb-best-check.is-registered,
+      html:has(#css-darkmode) .dcb-best-check.is-registered { background:#cbd9ff; color:#262e40; }
+      .dcb-best-registration-status {
+        position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:2147483600;
+        width:max-content; max-width:90vw; box-sizing:border-box; padding:9px 14px; border-radius:8px;
+        background:#222b40; color:white; font:600 13px/1.45 system-ui,sans-serif; pointer-events:none;
+      }
       @keyframes dcbDcbestSpin {
         to { transform: rotate(360deg); }
       }
@@ -917,7 +972,6 @@
   function applySourceResult(no, gid) {
     const normalized = normalizeGalleryId(gid);
     const shouldHide = !!normalized
-      && galleryBlockEnabled
       && blockedGalleryIds.has(normalized);
 
     const items = itemsByNo.get(no);
@@ -925,6 +979,11 @@
 
     items.forEach((item) => {
       if (!item?.isConnected) return;
+      if (item.getAttribute(POST_NO_ATTR) !== no) return;
+      if (register) {
+        const link = item.querySelector(".gall_tit a[href*='id=dcbest'][href*='no=']:not(.reply_numbox)");
+        if (link && getArticleNo(link) === no) register.row(link, normalized, () => lookupForRegistration(no));
+      }
       setSourceHidden(item, shouldHide ? normalized : "");
     });
   }
@@ -990,6 +1049,29 @@
     });
   }
 
+  function finishRegistrationLookup(no, gid = "") {
+    registrationLookups.get(no)?.resolve(gid);
+    registrationLookups.delete(no);
+  }
+
+  function lookupForRegistration(no) {
+    const source = getCachedSource(no) || getCachedSourceAlias(sourceLabelByNo.get(no));
+    if (source) return source.gid;
+    if (Date.now() < sourceCooldownUntil || Date.now() < retryAfterByNo.get(no)) return "";
+    if (registrationLookups.has(no)) return registrationLookups.get(no).promise;
+    let resolve;
+    const promise = new Promise(done => { resolve = done; });
+    registrationLookups.set(no, { promise, resolve });
+    if (!activeNos.has(no)) {
+      const index = requestQueue.indexOf(no);
+      if (index >= 0) requestQueue.splice(index, 1);
+      queuedNos.add(no);
+      requestQueue.unshift(no);
+      void runQueue();
+    }
+    return promise;
+  }
+
   async function runQueue() {
     if (queueRunning) return;
     queueRunning = true;
@@ -999,16 +1081,17 @@
         const no = requestQueue.shift();
         queuedNos.delete(no);
 
-        if (!galleryBlockEnabled || !blockedGalleryIds.size) {
+        if (!blockedGalleryIds.size && !registrationLookups.has(no)) {
           setAnalysisState(no, "off");
           continue;
         }
 
         const cached = getCachedSource(no);
         if (cached) {
-          const blocked = galleryBlockEnabled && blockedGalleryIds.has(normalizeGalleryId(cached.gid));
+          const blocked = blockedGalleryIds.has(normalizeGalleryId(cached.gid));
           setAnalysisState(no, blocked ? "blocked" : "allowed");
           applySourceResult(no, cached.gid);
+          finishRegistrationLookup(no, cached.gid);
           continue;
         }
 
@@ -1016,47 +1099,57 @@
         const alias = getCachedSourceAlias(sourceLabel);
         if (alias) {
           putCachedSource(no, alias.gid);
-          const blocked = galleryBlockEnabled && blockedGalleryIds.has(normalizeGalleryId(alias.gid));
+          const blocked = blockedGalleryIds.has(normalizeGalleryId(alias.gid));
           setAnalysisState(no, blocked ? "blocked" : "allowed");
           applySourceResult(no, alias.gid);
-          continue;
-        }
-
-        await waitForVisibleTab();
-        if (!galleryBlockEnabled || !blockedGalleryIds.size) {
-          setAnalysisState(no, "off");
+          finishRegistrationLookup(no, alias.gid);
           continue;
         }
 
         const postUrl = postUrlByNo.get(no) || "";
         if (!postUrl) {
+          finishRegistrationLookup(no);
           setAnalysisState(no, "off");
           continue;
         }
 
+        const token = pageToken;
         let result;
         activeNos.add(no);
-        setAnalysisState(no, "analyzing");
         try {
+          await waitForVisibleTab();
+          if (token !== pageToken || (!blockedGalleryIds.size && !registrationLookups.has(no))) {
+            setAnalysisState(no, "off");
+            continue;
+          }
+          setAnalysisState(no, "analyzing");
           result = await fetchSourceGallery(no, postUrl);
         } catch (_) {
           result = { ok: false, gid: "" };
         } finally {
           activeNos.delete(no);
+          if (token !== pageToken && registrationLookups.has(no) && !queuedNos.has(no)) {
+            queuedNos.add(no);
+            requestQueue.unshift(no);
+          }
         }
 
+        if (token !== pageToken) continue;
         if (result?.stale) {
+          finishRegistrationLookup(no);
           setAnalysisState(no, "off");
           continue;
         }
 
         if (result?.rateLimited) {
           setAnalysisState(no, "off");
-          if (!queuedNos.has(no)) {
+          const retryAfterMs = Math.max(1000, Number(result.retryAfterMs) || 120_000);
+          sourceCooldownUntil = Date.now() + retryAfterMs;
+          for (const pending of registrationLookups.keys()) finishRegistrationLookup(pending);
+          if (blockedGalleryIds.size && !queuedNos.has(no)) {
             queuedNos.add(no);
             requestQueue.unshift(no);
           }
-          const retryAfterMs = Math.max(1000, Number(result.retryAfterMs) || 120_000);
           await new Promise((resolve) => setTimeout(resolve, retryAfterMs));
           continue;
         }
@@ -1067,21 +1160,23 @@
           putCachedSource(no, gid);
           if (sourceLabel) putCachedSourceAlias(sourceLabel, gid);
 
-          const blocked = galleryBlockEnabled && blockedGalleryIds.has(gid);
+          const blocked = blockedGalleryIds.has(gid);
           setAnalysisState(no, blocked ? "blocked" : "allowed");
           if (blocked) {
             await new Promise((resolve) => setTimeout(resolve, 120));
           }
           applySourceResult(no, gid);
+          finishRegistrationLookup(no, gid);
         } else {
           setAnalysisState(no, "off");
           // 일시적인 HTML 차이/응답 실패는 짧게만 재시도 보류한다.
           retryAfterByNo.set(no, Date.now() + SOURCE_RETRY_MS);
+          finishRegistrationLookup(no);
         }
       }
     } finally {
       queueRunning = false;
-      if (requestQueue.length && galleryBlockEnabled && blockedGalleryIds.size) {
+      if (requestQueue.length && (blockedGalleryIds.size || registrationLookups.size)) {
         setTimeout(runQueue, 180);
       }
     }
@@ -1089,7 +1184,7 @@
 
   function enqueueSourceCheck(no) {
     if (!no || queuedNos.has(no) || activeNos.has(no)) return;
-    if (!galleryBlockEnabled || !blockedGalleryIds.size) return;
+    if (!blockedGalleryIds.size) return;
 
     const retryAfter = Number(retryAfterByNo.get(no)) || 0;
     if (retryAfter > Date.now()) return;
@@ -1145,6 +1240,10 @@
     if (!(item instanceof Element)) return;
 
     item.setAttribute(POST_NO_ATTR, no);
+    if (register && link.matches(".gall_tit a:not(.reply_numbox)")) {
+      const source = getCachedSource(no) || getCachedSourceAlias(getSourceLabel(item));
+      register.row(link, source?.gid || "", () => lookupForRegistration(no));
+    }
 
     let items = itemsByNo.get(no);
     if (!items) {
@@ -1161,7 +1260,7 @@
       : null;
     setKeywordHidden(item, keyword);
 
-    if (!galleryBlockEnabled || !blockedGalleryIds.size) {
+    if (!blockedGalleryIds.size) {
       setSourceHidden(item, "");
       return;
     }
@@ -1172,6 +1271,7 @@
   function scan(base = document) {
     ensureStyle();
     getCandidateLinks(base).forEach(registerItem);
+    if (base === document) register?.detail(getCachedSource);
   }
 
   function scheduleScan(base = document) {
@@ -1227,7 +1327,7 @@
         applySourceResult(no, alias.gid);
       } else {
         setSourceHidden(item, "");
-        if (galleryBlockEnabled && blockedGalleryIds.size) observeForSourceCheck(item, no);
+        if (blockedGalleryIds.size) observeForSourceCheck(item, no);
       }
     });
   }
@@ -1267,7 +1367,7 @@
         registerItem(link);
         const item = getItemForLink(link);
         const no = getArticleNo(link);
-        if (!(item instanceof Element) || !no) return;
+        if (!(item instanceof Element) || !no || !blockedGalleryIds.size) return;
 
         // 숨은 랭킹 목록에서 먼저 observe됐던 항목도 탭 활성화 시
         // 현재 viewport 기준으로 다시 관찰/큐잉한다.
@@ -1328,8 +1428,28 @@
     mutationObserver?.disconnect();
     mutationObserver = new MutationObserver((records) => {
       let rankPanelAdded = false;
+      let refreshDetail = false;
 
       for (const record of records) {
+        if (register && record.type === "attributes") {
+          const link = record.target;
+          if (link.matches(".gall_tit a")) {
+            register.remove(link);
+            scheduleScan(link);
+          }
+          if (link.closest(".write_div,.writing_view_box,.gallview_contents")) refreshDetail = true;
+          continue;
+        }
+        if (register && record.removedNodes.length) {
+          if (record.target.closest?.(".gall_tit")) {
+            for (const removed of record.removedNodes) {
+              if (removed.matches?.("a")) register.remove(removed);
+              removed.querySelectorAll?.("a").forEach(link => register.remove(link));
+            }
+          }
+          if (location.pathname.includes("/view") && record.target.closest?.(".gallview_contents,.write_div,.writing_view_box")
+              && [...record.removedNodes].some(node => node.matches?.("a[href]") || node.querySelector?.("a[href]"))) refreshDetail = true;
+        }
         if (!record.addedNodes?.length) continue;
 
         for (const node of record.addedNodes) {
@@ -1350,6 +1470,11 @@
             rankPanelAdded = true;
           }
 
+          if (register && location.pathname.includes("/view") && !refreshDetail) {
+            const sourceAreas = ".write_div,.writing_view_box,.gallview_contents,.gallview_head";
+            refreshDetail = node.matches?.(sourceAreas) || !!node.querySelector?.(sourceAreas)
+              || (!!node.closest?.(sourceAreas) && (node.matches?.("a[href],.title_subject") || !!node.querySelector?.("a[href],.title_subject")));
+          }
           const hasCandidate = node instanceof Element
             ? (node.matches?.('a[href*="id=dcbest"][href*="no="]')
               || !!node.querySelector?.('a[href*="id=dcbest"][href*="no="]'))
@@ -1359,6 +1484,7 @@
         }
       }
 
+      if (refreshDetail) register.detail(getCachedSource);
       if (rankPanelAdded) {
         setupRankTabWatchers();
         scheduleRankRefresh();
@@ -1366,20 +1492,25 @@
     });
 
     const root = document.body || document.documentElement;
-    if (root) mutationObserver.observe(root, { childList: true, subtree: true });
+    if (root) mutationObserver.observe(root, { childList: true, subtree: true,
+      ...(register ? { attributes: true, attributeFilter: ["href"] } : {}) });
   }
 
 
   function applyGallerySettings(conf = {}) {
-    galleryBlockEnabled = typeof conf.galleryBlockEnabled === "boolean"
+    const galleryBlockEnabled = typeof conf.galleryBlockEnabled === "boolean"
       ? conf.galleryBlockEnabled
       : !!conf.enabled;
 
     blockedGalleryIds = new Set(
-      (Array.isArray(conf.blockedIds) ? conf.blockedIds : [])
+      (galleryBlockEnabled && Array.isArray(conf.blockedIds) ? conf.blockedIds : [])
         .map(normalizeGalleryId)
         .filter(Boolean)
     );
+    register?.settings(conf.dcbestBlockedIds);
+    if (conf.dcbestFilterEnabled === true) {
+      for (const id of DCBDcbestSettings.galleryList(conf.dcbestBlockedIds)) blockedGalleryIds.add(id);
+    }
   }
 
   function loadCache() {
@@ -1470,6 +1601,7 @@
     if (
       !changes.galleryBlockEnabled
       && !changes.enabled
+      && !changes.dcbestFilterEnabled && !changes.dcbestBlockedIds
       && !changes.blockedIds
       && !changes.keywordBlockEnabled
       && !changes.blockedKeywords
@@ -1484,7 +1616,7 @@
     // storage.onChanged가 이미 새 값을 주므로 sync를 다시 읽지 않는다.
     const patch = {};
     Object.entries(changes).forEach(([key, change]) => {
-      if (change && Object.prototype.hasOwnProperty.call(change, "newValue")) patch[key] = change.newValue;
+      if (key in DEFAULTS) patch[key] = change?.newValue ?? DEFAULTS[key];
     });
     if (changes.keywordBlockCategories && !("keywordBlockCategories" in patch)) patch.keywordBlockCategories = {};
     if (changes.keywordHideCategories && !("keywordHideCategories" in patch)) patch.keywordHideCategories = {};
@@ -1492,8 +1624,13 @@
     applyGallerySettings(currentConfig);
     rebuildActiveKeywordList(currentConfig);
 
+    const requested = requestQueue.filter(no => registrationLookups.has(no));
     requestQueue.length = 0;
     queuedNos.clear();
+    for (const no of requested) {
+      requestQueue.push(no);
+      queuedNos.add(no);
+    }
     setupIntersectionObserver();
     refreshExistingItems();
     scheduleScan(document);
@@ -1503,6 +1640,7 @@
   function resetSourceWorkForNavigation() {
     const headNo = requestQueue[0] || "";
     pageToken = createPageToken();
+    for (const no of registrationLookups.keys()) finishRegistrationLookup(no);
     requestQueue.length = 0;
     queuedNos.clear();
     retryAfterByNo.clear();

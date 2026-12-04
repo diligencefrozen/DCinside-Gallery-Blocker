@@ -1036,6 +1036,11 @@
 #settingsDcRecords .dcb-records-steps>li{display:list-item;list-style:decimal;margin:8px 0;padding:0;border:0;border-radius:0;background:none;line-height:1.75}
 #recordsNativeProgress{width:100%;height:18px;accent-color:var(--accent)}
 #settingsDcRecords [hidden]{display:none!important}
+#dcbestInput { min-width:0; flex:1; }
+#dcbestItems { max-height:18rem; overflow:auto; }
+#dcbestItems li { display:flex; gap:.5rem; align-items:center; justify-content:space-between; overflow-wrap:anywhere; }
+#dcbestItems li button { flex:none; }
+#dcbestStatus:empty { display:none; }
 </style>
 <link rel="stylesheet" href="../shared/reading-settings.css">
 </head>
@@ -1235,6 +1240,22 @@
         <span class="slider"></span>
       </label>
     </div>
+
+    <div class="setting-row">
+      <div class="setting-copy"><label for="dcbestFilterEnabled"><strong>실베 필터</strong></label>
+        <span id="dcbestHelp">실베에서 선택한 갤러리의 글만 숨겨요.</span></div>
+      <label class="switch"><input type="checkbox" id="dcbestFilterEnabled" aria-label="실베 필터" aria-describedby="dcbestHelp"><span class="slider"></span></label>
+    </div>
+    <section class="stack" id="dcbestList" aria-labelledby="dcbestListTitle">
+      <h3 class="section-mini-title" id="dcbestListTitle">실베 차단 목록</h3>
+      <form class="row" id="dcbestForm">
+        <input type="text" id="dcbestInput" aria-label="갤러리 주소 또는 ID" placeholder="갤러리 주소 또는 ID" maxlength="2048">
+        <button type="submit">추가</button>
+      </form>
+      <ul id="dcbestItems" aria-label="실베 차단 목록"></ul>
+      <p class="note" id="dcbestEmpty">차단한 갤러리가 없어요.</p>
+      <p class="note" id="dcbestStatus" role="status"></p>
+    </section>
 
     <div class="setting-row">
       <div class="setting-copy">
@@ -1624,6 +1645,10 @@
       </select>
     </div>
 
+    <label class="row user-block-mode-row" for="userBlockReplyMode">
+      <span>대댓글 처리</span>
+      <select id="userBlockReplyMode"><option value="show">대댓글 표시</option><option value="hide">대댓글 숨기기</option></select>
+    </label>
     <div class="row" id="userBlockHoverHintRow" style="justify-content:space-between">
       <span class="note">즉시 차단 안내 팝업</span>
       <label class="switch" title="우클릭 즉시 차단 모드에서만 표시됩니다">
@@ -1989,6 +2014,8 @@
 <button id="dcbScrollTop" type="button" aria-label="맨 위로 이동" title="맨 위로 이동" hidden>↑</button>
 
 <script src="../shared/ui-settings-cache.js"></script>
+<script src="../../shared/dcbest-settings.js"></script>
+<script src="../shared/dcbest-settings-ui.js"></script>
 <script src="../../content/appearance/font-config.js"></script>
 <script src="../shared/font-ui.js"></script>
 <script src="../../shared/storage/user-block-store.js"></script>

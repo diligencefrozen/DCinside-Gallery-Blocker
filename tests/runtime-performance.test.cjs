@@ -13,7 +13,7 @@ test('only feature switches rebuild the injection plan', async () => {
   let change;
   const context = {
     location: new URL('https://gall.dcinside.com/board/view/?id=fixture&no=1'),
-    performance, console, requestAnimationFrame: queueMicrotask,
+    URLSearchParams, performance, console, requestAnimationFrame: queueMicrotask,
     requestIdleCallback: queueMicrotask, setTimeout: queueMicrotask,
     DCBStartupScheduler: {schedule: (_, work) => queueMicrotask(work)},
     chrome: {runtime: {sendMessage: async ({features}) => {
@@ -31,6 +31,7 @@ test('only feature switches rebuild the injection plan', async () => {
   vm.runInNewContext(source('src/content/core/feature-loader.js'), context);
   await tick();
   assert.ok(injected.includes('preview'));
+  assert.ok(!injected.includes('dcbest-source'), 'ordinary gallery skips the Best source module');
   assert.equal(reads[0].includes('blockedIds'), false);
   for (let i = 0; i < 100; i++) {
     change({blockedIds: {newValue: ['gallery'+i]}}, 'sync');

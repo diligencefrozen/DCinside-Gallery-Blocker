@@ -13,7 +13,7 @@
   if (globalThis.DCBContentScriptProfiles) return;
 
   globalThis.DCBContentScriptProfiles = Object.freeze({
-    version: 14,
+    version: 16,
     chrome: Object.freeze([
     {
         "id": "dcb-profile-chrome-00",
@@ -226,6 +226,8 @@
         "js": [
             "src/shared/keyword-settings-hot-cache.js",
             "src/shared/keyword-matcher.js",
+            "src/shared/dcbest-settings.js",
+            "src/content/gallery/dcbest-register.js",
             "src/content/gallery/dcbest-source-filter.js"
         ],
         "runAt": "document_start",

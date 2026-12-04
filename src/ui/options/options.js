@@ -122,6 +122,7 @@ const recSelectors = [
   "div.content_box.dcmedia",
   "div.content_box.new_gall",
   "div.time_best",
+  "section#rtb10",
   "div.trend.vote"
 ];
 
@@ -197,7 +198,7 @@ const BACKUP_KEYS = [
   "blockedIds", "removeSelectors", "removeSelectorsGall", "removeSelectorsSearch",
   "userBlockEnabled", "userBlockTriggerMode", "userBlockHoverHintEnabled", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
   "hideMainEnabled", "hideGallEnabled", "hideSearchEnabled",
-  "enabled", "galleryBlockEnabled", "builtinDcbestBlockEnabled", "blockMode", "quickBlockButtonPosition", "quickBlockButtonPositionSavedAt", "autoRefreshEnabled",
+  "enabled", "galleryBlockEnabled", "dcbestFilterEnabled", "dcbestBlockedIds", "userBlockReplyMode", "builtinDcbestBlockEnabled", "blockMode", "quickBlockButtonPosition", "quickBlockButtonPositionSavedAt", "autoRefreshEnabled",
   "autoRefreshInterval", "delay", "showUidBadge", "showMemberIpInfo", "linkWarnEnabled", "hideDCGray",
   "previewEnabled", "readPostsHighlightEnabled", "hideAnonymousEnabled", "hideForeignIpEnabled", "gamemecaBlockEnabled", "doryBlockEnabled", "noticeBlockEnabled", "compactListEnabled", "contentCenteringEnabled",
   "userMemoEnabled", "userMemos",
@@ -211,6 +212,7 @@ const BACKUP_KEYS = [
 
 const BACKUP_DEFAULTS = {
   blockedIds: [],
+  dcbestFilterEnabled: false, dcbestBlockedIds: [], userBlockReplyMode: "show",
   removeSelectors: [],
   removeSelectorsGall: [],
   removeSelectorsSearch: [],
@@ -894,6 +896,7 @@ async function exportSettings() {
     ]);
 
     const sync = { ...BACKUP_DEFAULTS, ...(syncSnapshot && typeof syncSnapshot === "object" ? syncSnapshot : {}) };
+    DCBDcbestSettings.normalizePatch(sync);
     sync.readPostsHighlightEnabled = normalizeReadPostsHighlightValue(sync.readPostsHighlightEnabled);
     [
       "blockedUids",
@@ -1007,13 +1010,13 @@ function parseBackupPayload(raw) {
     sync.readPostsHighlightEnabled = Object.prototype.hasOwnProperty.call(sync, "readPostsHighlightEnabled")
       ? normalizeReadPostsHighlightValue(sync.readPostsHighlightEnabled)
       : true;
-    return { sync, local, blockedUids };
+    return { sync: DCBDcbestSettings.normalizePatch(sync), local, blockedUids };
   }
 
   // 7.3.38 이하 백업 파일도 그대로 불러올 수 있게 유지한다.
   const legacy = sanitizeImport(raw);
   const local = {};
-  const sync = { ...legacy };
+  const sync = DCBDcbestSettings.normalizePatch({ ...legacy });
   sync.keywordBlockCategories = globalThis.DCBKeywordCategoryUI.normalize(sync.keywordBlockCategories);
   sync.keywordHideCategories = globalThis.DCBKeywordCategoryUI.normalize(sync.keywordHideCategories);
   const blockedUids = Object.prototype.hasOwnProperty.call(sync, "blockedUids") ? sync.blockedUids : null;
@@ -1110,7 +1113,7 @@ function importSettingsFromFile(file) {
       const { sync, local, blockedUids } = parseBackupPayload(parsed);
 
       // 저장 완료를 기다리기 전에 화면을 먼저 바꾼다. 강제 새로고침도 하지 않는다.
-      UI_SETTINGS_CACHE?.replace?.(sync);
+      UI_SETTINGS_CACHE?.merge?.(sync);
       applyOptionsSettings({ ...BACKUP_DEFAULTS, ...sync }, { refreshAsync: false });
 
       const originalImportLabel = importBtn?.textContent || "백업 불러오기";
@@ -1128,6 +1131,8 @@ function importSettingsFromFile(file) {
           broadcastQuickBlockPosition(pickQuickBlockPosition(sync, local));
         }
 
+        const bestStatus = document.getElementById("dcbestStatus");
+        if (bestStatus) bestStatus.textContent = "";
         alert("백업을 불러왔습니다.");
 
         // 목록/메모 다시 그리기와 sync 검증은 백업 적용 완료 이후 수행한다. 사용자가
