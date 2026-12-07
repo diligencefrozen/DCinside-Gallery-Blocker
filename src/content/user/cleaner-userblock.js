@@ -10,6 +10,9 @@
   const REPLY_THREAD_SELECTOR = ".reply_box,.reply_list,[id^='reply_list_']";
   const REPLY_HIDDEN_CLASS = "dcb-userblock-thread-hidden";
   const siblingThreads = new WeakMap();
+  const INHERITED_REPLY_CLASS = "dcb-userblock-inherited-hidden";
+  const inheritedReplies = new Set();
+  const NATIVE_REPLY_ROWS = ".cmt_info,.reply_info,.reply_item,li[id^='comment_li_'],li[id^='reply_li_']";
   const commentSurfaces = new WeakMap();
   const OLD_MASKED_CLASS = "dcb-masked";
   const UNBLOCK_BUTTON_CLASS = "dcb-userblock-unblock";
@@ -565,7 +568,7 @@
 
     lines.push(`
       .${BLOCKED_CLASS}:not([${COMMENT_SURFACES_ATTR}]),
-      .${REPLY_HIDDEN_CLASS}, .${COMMENT_SURFACE_CLASS} { display:none!important; }
+      .${REPLY_HIDDEN_CLASS}, .${INHERITED_REPLY_CLASS}, .${COMMENT_SURFACE_CLASS} { display:none!important; }
 
       .dcb-blocked {
         display:block; margin:6px 0 8px; padding:8px 10px;
@@ -621,6 +624,8 @@
   }
 
   function clearDomBlocks() {
+    inheritedReplies.forEach(row => row.classList.remove(INHERITED_REPLY_CLASS));
+    inheritedReplies.clear();
     document.querySelectorAll(`.${BLOCKED_CLASS}`).forEach((el) => {
       clearCommentBlock(el);
     });
@@ -722,13 +727,85 @@
     owner.classList.remove(BLOCKED_CLASS);
   }
 
+  function nativeCommentId(raw) {
+    const id = String(raw ?? "").trim().replace(/^(?:comment|reply)(?:_li)?_/, "");
+    return /^[1-9]\d*$/.test(id) ? id : "";
+  }
+
+  function nativeCommentInfo(owner) {
+    return owner.matches(".cmt_info,.reply_info") ? owner :
+      owner.querySelector(":scope > .cmt_info,:scope > .reply_info");
+  }
+
+  function nativeRowAttr(owner, ...names) {
+    const info = nativeCommentInfo(owner);
+    return names.map(name => owner.getAttribute(name) || info?.getAttribute(name)).find(Boolean);
+  }
+
+  function nativeRowId(owner) {
+    return nativeCommentId(nativeRowAttr(owner, "data-no", "data-comment-no") || owner.id);
+  }
+
+  // Flat native replies may refer to any earlier reply, not just the root.
+  // Follow only explicit parent IDs; never hide unrelated siblings by position.
+  function cascadeNativeBlockedReplies() {
+    const nextHidden = new Set();
+    if (activeConf?.userBlockEnabled && activeConf.userBlockReplyMode === "hide") {
+      const groups = new Map();
+      const seen = new Set();
+      document.querySelectorAll(NATIVE_REPLY_ROWS).forEach(node => {
+        if (node.closest("#dcb-preview-overlay,.dcbpv-panel,[data-dcb-owned='preview']")) return;
+        const owner = findCommentOwner(node);
+        if (!owner || seen.has(owner)) return;
+        const id = nativeRowId(owner);
+        if (!id) return;
+        seen.add(owner);
+        const scope = owner.closest(".cmt_list") || owner.closest("#focus_cmt,.comment_box") || document;
+        if (!groups.has(scope)) groups.set(scope, { byId: new Map(), children: new Map() });
+        const { byId, children } = groups.get(scope);
+        byId.set(id, byId.has(id) ? null : owner);
+        const thread = owner.closest(REPLY_THREAD_SELECTOR);
+        const root = nativeCommentId(thread?.getAttribute("p-no") || thread?.id.match(/^reply_list_(\d+)$/)?.[1]);
+        const parentIds = new Set([
+          nativeCommentId(nativeRowAttr(owner, "data-reply-no", "reply_no", "data-reply-to")),
+          nativeCommentId(nativeRowAttr(owner, "data-parent-no", "data-p-no", "p-no")),
+          root
+        ]);
+        for (const parent of parentIds) {
+          if (!parent || parent === id) continue;
+          if (!children.has(parent)) children.set(parent, []);
+          children.get(parent).push(owner);
+        }
+      });
+      for (const { byId, children } of groups.values()) {
+        const pending = [...byId.values()].filter(row => row?.classList.contains(BLOCKED_CLASS));
+        const visited = new Set(pending);
+        while (pending.length) {
+          for (const child of children.get(nativeRowId(pending.pop())) || []) {
+            nextHidden.add(child);
+            if (visited.has(child)) continue;
+            visited.add(child);
+            if (byId.get(nativeRowId(child)) === child) pending.push(child);
+          }
+        }
+      }
+    }
+    inheritedReplies.forEach(row => {
+      if (!nextHidden.has(row)) row.classList.remove(INHERITED_REPLY_CLASS);
+    });
+    inheritedReplies.clear();
+    nextHidden.forEach(row => {
+      row.classList.add(INHERITED_REPLY_CLASS);
+      inheritedReplies.add(row);
+    });
+  }
+
   // A separate native reply group must name this parent. Adjacency alone
   // is ambiguous after a partial comment refresh.
   function markSiblingThread(owner) {
     const previous = siblingThreads.get(owner);
     const next = owner.nextElementSibling;
-    const id = owner.dataset.no || owner.id.match(/^comment_li_(\d+)$/)?.[1]
-      || owner.querySelector(":scope > .cmt_info[data-no]")?.dataset.no;
+    const id = nativeRowId(owner);
     const listSelector = ".reply_list,[id^='reply_list_']";
     let thread = null;
     if (next?.matches(listSelector)) thread = next;
@@ -1224,6 +1301,7 @@
   let activeMatcher = buildMatcher([]);
   let debounceTimer = null;
   let incrementalTimer = null;
+  let nativeReplyDirty = false;
   const pendingRoots = new Set();
 
   async function readConfiguration() {
@@ -1254,6 +1332,7 @@
     activeMatcher = buildMatcher(conf.blockedUids || []);
     ensureStyle().textContent = buildCss(conf);
     pendingRoots.clear();
+    nativeReplyDirty = false;
 
     if (!conf.userBlockEnabled) {
       clearDomBlocks();
@@ -1266,6 +1345,7 @@
     visibleOwners = new WeakSet();
     clearUnblockControls();
     applyDomBlocks(activeMatcher, document, { reset: true });
+    cascadeNativeBlockedReplies();
   }
 
   function scheduleApply(delay = 80) {
@@ -1287,7 +1367,7 @@
 
   function flushIncrementalRoots() {
     incrementalTimer = null;
-    if (!activeConf || !pendingRoots.size) return;
+    if (!activeConf || (!pendingRoots.size && !nativeReplyDirty)) return;
 
     const roots = Array.from(pendingRoots).filter((root) => root?.isConnected !== false);
     pendingRoots.clear();
@@ -1306,6 +1386,11 @@
         applyUnblockControls(activeMatcher, root, false);
       }
     });
+    if (nativeReplyDirty || (activeConf.userBlockReplyMode === "hide" && roots.some(root =>
+      root.closest?.(COMMENT_ROOT_SELECTOR) || root.querySelector?.(NATIVE_REPLY_ROWS)))) {
+      nativeReplyDirty = false;
+      cascadeNativeBlockedReplies();
+    }
   }
 
   function queueIncrementalApply(root) {
@@ -1384,6 +1469,12 @@
   function handleDomMutations(records) {
     records.forEach((record) => {
       const hideReplies = activeConf?.userBlockEnabled && activeConf.userBlockReplyMode === "hide";
+      if (hideReplies && (record.target.closest?.(COMMENT_ROOT_SELECTOR) ||
+          (record.type === "childList" && [...record.addedNodes, ...record.removedNodes].some(node =>
+            node.nodeType === 1 && (node.matches?.(NATIVE_REPLY_ROWS + "," + REPLY_THREAD_SELECTOR) || node.querySelector?.(NATIVE_REPLY_ROWS)))))) {
+        nativeReplyDirty = true;
+        if (!incrementalTimer) incrementalTimer = setTimeout(flushIncrementalRoots, 60);
+      }
       if (hideReplies && (record.type === "childList" || record.attributeName === "p-no")) {
         const group = record.target.closest?.("li.reply") || record.target.closest?.(".reply_box") || record.target.closest?.(".reply_list");
         const owner = group?.previousElementSibling;
@@ -1425,7 +1516,7 @@
     handleDomMutations,
     {
       types: ["childList", "attributes"],
-      attributes: ["data-uid", "data-full-uid", "data-ip", "data-nick", "data-memo-uid", "data-memo-ip", "title", "href", "p-no"]
+      attributes: ["data-uid", "data-full-uid", "data-ip", "data-nick", "data-memo-uid", "data-memo-ip", "title", "href", "p-no", "data-no", "data-comment-no", "data-parent-no", "data-p-no", "data-reply-no", "reply_no", "data-reply-to"]
     }
   );
 

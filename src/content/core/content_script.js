@@ -4633,13 +4633,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       for (const row of rows) {
         const id = row.dataset.dcbpvNativeId;
         if (id) byId.set(id, byId.has(id) ? null : row);
-        const parent = row.dataset.dcbpvNativeParent;
-        if (!parent) continue;
-        if (!children.has(parent)) children.set(parent, []);
-        children.get(parent).push(row);
+        for (const parent of new Set([row.dataset.dcbpvNativeParent, row.dataset.dcbpvNativeRoot])) {
+          if (!parent || parent === id) continue;
+          if (!children.has(parent)) children.set(parent, []);
+          children.get(parent).push(row);
+        }
       }
-      const parents = [...byId.values()].filter(row => row?.dataset.dcbpvUserBlocked
-        && !row.dataset.dcbpvNativeParent && !previewCommentIsReplyRow(row));
+      // A blocked reply is also a cascade root, not just a top-level comment.
+      const parents = [...byId.values()].filter(row => row?.dataset.dcbpvUserBlocked === "1");
       while (parents.length) {
         for (const child of children.get(parents.pop().dataset.dcbpvNativeId) || []) {
           if (inherited.has(child)) continue;
@@ -4959,18 +4960,22 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
     const element = source instanceof Element;
     const cleanId = (raw) => {
       const id = String(raw ?? "").trim().replace(/^(?:comment|reply)(?:_li)?_/, "");
-      return id !== "0" && /^[\w:.-]+$/.test(id) ? id : "";
+      return !["0", "undefined", "null"].includes(id) && /^[\w:.-]+$/.test(id) ? id : "";
     };
+    const info = element && (source.matches(".cmt_info,.reply_info") ? source : source.querySelector(":scope > .cmt_info,:scope > .reply_info"));
+    const attr = (...names) => names.map(name => source.getAttribute(name) || info?.getAttribute(name)).find(Boolean);
     const id = cleanId(element
-      ? source.getAttribute("data-no") || source.getAttribute("data-comment-no") || source.id
+      ? attr("data-no", "data-comment-no") || source.id
       : source.no ?? source.comment_no ?? source.c_no);
     const thread = element && source.closest(".reply_list,.reply_box,[id^=reply_list_]");
-    const parent = cleanId(element
-      ? source.getAttribute("data-parent-no") || source.getAttribute("data-p-no") || source.getAttribute("p-no") || thread?.getAttribute?.("p-no") || thread?.id?.match(/^reply_list_(\d+)$/)?.[1] || thread?.parentElement?.closest("li[id^=comment_li_]")?.id
-      : source.parent_no ?? source.p_no ?? source.parent_id ?? (Number(source.depth ?? source.c_depth) > 0 ? source.c_no : null));
-    const rawDepth = element ? source.getAttribute("data-depth") ?? source.getAttribute("data-c-depth") : source.c_depth ?? source.depth;
+    const root = cleanId(element
+      ? attr("data-parent-no", "data-p-no", "p-no") || thread?.getAttribute?.("p-no") || thread?.id?.match(/^reply_list_(\d+)$/)?.[1] || thread?.parentElement?.closest("li[id^=comment_li_]")?.id
+      : source.parent_no ?? source.p_no ?? source.parent_id ?? source.c_no);
+    const target = cleanId(element ? attr("data-reply-no", "reply_no", "data-reply-to") : source.reply_no ?? source.reply_to);
+    const parent = target && target !== id ? target : root !== id ? root : "";
+    const rawDepth = element ? attr("data-depth", "data-c-depth") : source.c_depth ?? source.depth;
     const depth = rawDepth != null && String(rawDepth).trim() !== "" ? Number(rawDepth) : NaN;
-    return `${id ? ` data-dcbpv-native-id="${escapeText(id)}"` : ""}${parent ? ` data-dcbpv-native-parent="${escapeText(parent)}"` : ""}${Number.isInteger(depth) && depth >= 0 ? ` data-dcbpv-native-depth="${depth}"` : ""}`;
+    return `${id ? ` data-dcbpv-native-id="${escapeText(id)}"` : ""}${parent ? ` data-dcbpv-native-parent="${escapeText(parent)}"` : ""}${root && root !== id && root !== parent ? ` data-dcbpv-native-root="${escapeText(root)}"` : ""}${Number.isInteger(depth) && depth >= 0 ? ` data-dcbpv-native-depth="${depth}"` : ""}`;
   }
 
   function previewHasPseudoReplyPrefix(body){
