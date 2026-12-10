@@ -1164,9 +1164,9 @@
   :is(.hint,.muted,.status){font-size:12.5px!important;line-height:1.55}
   :is(.user-block-title strong,.quick-gallery-head,.quick-guide-title,.theme-copy strong,.quick-toggle-head strong,.dccon-block-manager-copy strong,.donation-copy strong,.media-essentials-copy strong){font-size:14px;line-height:1.35}
   :is(.user-block-title span,.quick-gallery-status,.theme-copy small,.dccon-block-manager-copy span,.donation-copy span,.media-essentials-copy span,.font-title-stack span,.font-toggle-copy small,.dcb-font-actions small){font-size:12px;line-height:1.5}
-  :is(.media-row > span,.font-toggle-copy span,.keyword-target-item,.user-memo-body,.dcb-detection-options label,.dcb-detection-sensitivity){font-size:13px;line-height:1.4}
+  :is(.media-row > span,.font-toggle-copy span,.keyword-target-item,.user-memo-body){font-size:13px;line-height:1.4}
   .quick-toggle-panel .quick-toggle-grid .row > span{font-size:14px;font-weight:750;line-height:1.4}
-  :is(.quick-guide p,.donation-message,.dccon-block-guide,.dcb-detection-card p,.dcb-detection-card details,.keyword-empty,.uid-empty){font-size:12.5px;line-height:1.55}
+  :is(.quick-guide p,.donation-message,.dccon-block-guide,.keyword-empty,.uid-empty){font-size:12.5px;line-height:1.55}
   :is(.user-block-count,.user-block-status,.uid-kind,.user-memo-chip,.quick-toggle-head span,.quick-guide .mini-note,.user-block-off-hint,.donation-badge,.media-pill,.media-row small,.media-status,.media-risk-note,.media-risk-actions button,.media-risk-status,.keyword-list-panel-title small,.keyword-sync-count,.dccon-block-count,.dccon-block-clear,.dccon-block-remove,.dccon-block-manager-badge,.dccon-block-empty,.dccon-block-status){font-size:11.5px;line-height:1.45}
   .quick-toggle-panel .quick-guide .mini-note{font-size:12px;line-height:1.5}
 
@@ -1544,22 +1544,6 @@
   </label>
   <p class="hint">게시글 제목을 마우스 오른쪽 버튼으로 클릭해 본문·댓글·영상을 확인합니다. 기본으로 켜져 있습니다.</p>
 
-  <section class="dcb-detection-card" data-text-detection-settings aria-label="공격적 표현 감지 설정">
-    <div class="dcb-detection-heading">
-      <strong class="dcb-detection-title">🧪 공격적 표현 감지 <span class="dcb-detection-badge">기기 내 AI · 실험</span></strong>
-      <label class="switch" aria-label="공격적 표현 감지 사용"><input type="checkbox" data-detection-field="enabled"><span class="slider"></span></label>
-    </div>
-    <p>공격적 표현이 의심되는 글과 댓글을 기기 안에서 자동으로 접습니다. 일부 표현을 잘못 판단할 수 있으며, 글과 댓글은 외부로 보내지 않습니다.</p>
-    <div class="dcb-detection-options">
-      <label><input type="checkbox" data-detection-field="comments">댓글</label>
-      <label><input type="checkbox" data-detection-field="posts">게시글 본문 · 시험 기능</label>
-    </div>
-    <label class="dcb-detection-sensitivity">감지 수준<select data-detection-field="sensitivity"><option value="careful">낮음 · 오탐을 줄이고 명확한 표현 위주</option><option value="balanced">보통 · 균형 있게 감지</option><option value="sensitive">높음 · 넓게 감지, 오탐 가능성 증가</option></select></label>
-    <p><strong data-detection-state-label>READY</strong> · <span data-detection-model>모델 정보를 불러오는 중입니다.</span></p>
-    <details><summary>개인정보와 한계</summary><p>이 기능은 문장의 표현만 보조적으로 분류합니다. 작성자의 성격·의도·신원을 판단하거나 신고·계정 조치를 수행하지 않습니다. 오탐과 누락이 있을 수 있으며 긴 게시글은 최대 3개 구간으로 확인합니다.</p><p>모델과 실행 엔진은 현재 확장 프로그램에 함께 포함되어 있어 별도 다운로드·삭제 대상이 아닙니다. 기능을 끄면 로컬 분석 런타임·DOM 검사·추론 캐시를 시작하지 않습니다.</p><p><a href="../../../docs/text-detection.html" target="_blank" rel="noopener">자세한 사용 안내</a></p></details>
-    <p data-detection-status role="status" aria-live="polite">설정을 불러오는 중입니다.</p>
-    <button type="button" data-detection-retry>기기 내 AI 다시 시도</button>
-  </section>
 
   <hr class="divider">
 
@@ -1932,7 +1916,5 @@
   <script src="../shared/dccon-block-options.js"></script>
   <script src="../shared/keyword-hide-ui.js"></script>
   <script src="../shared/image-account-settings-ui.js"></script>
-  <script src="../../shared/detection-config.js"></script>
-  <script src="../shared/text-detection-ui.js"></script>
 </body>
 </html>

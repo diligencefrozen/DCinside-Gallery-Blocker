@@ -1,15 +1,7 @@
-import { cp, mkdir, lstat, mkdtemp, realpath, rename, rm, stat } from "node:fs/promises";
+import { cp, mkdir, lstat, mkdtemp, realpath, rename, rm } from "node:fs/promises";
 import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { modelFile, tokenizerFile, verifyModel, verifyTokenizer } from "./model-artifact.mjs";
-
 const root = new URL("../", import.meta.url);
-await verifyModel(modelFile);
-await verifyTokenizer(tokenizerFile);
-await import("./build-detector.mjs");
-for (const name of ["inference-worker.js", "ort-wasm-simd-threaded.mjs", "ort-wasm-simd-threaded.wasm"]) {
-  await stat(new URL(`vendor/detector/${name}`, root));
-}
 const workspace = await realpath(fileURLToPath(root));
 const outputDirectory = join(workspace, "dist");
 await mkdir(outputDirectory, { recursive: true });
@@ -31,7 +23,7 @@ async function removeGenerated(folder) {
 }
 
 try {
-  for (const name of ["manifest.json", "icons", "src", "models/conflict", "vendor/detector", "licenses", "LICENSE", "PRIVACY.md", "THIRD_PARTY_NOTICES.md", "docs/text-detection.html"]) {
+  for (const name of ["manifest.json", "icons", "src", "LICENSE", "PRIVACY.md", "THIRD_PARTY_NOTICES.md"]) {
     await cp(new URL(name, root), join(staging, name), { recursive: true });
   }
   await removeGenerated(target);

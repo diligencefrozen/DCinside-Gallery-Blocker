@@ -1,27 +1,3 @@
-.dcb-detection-card {
-  --reading-muted: #aebbd0;
-  display: grid; gap: 14px; min-width: 0;
-  padding: 18px; border: 1px solid #364258; border-radius: 14px;
-  background: #141c29; color: #edf2fb; line-height: 1.6;
-}
-.dcb-detection-card * { box-sizing: border-box; }
-.dcb-detection-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
-.dcb-detection-heading strong { font-size: 16px; }
-.dcb-detection-title { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; min-width: 0; }
-.dcb-detection-badge { display: inline-flex; align-items: center; min-height: 22px; padding: 2px 7px; border: 1px solid #465a7a; border-radius: 999px; background: #101b2d; color: #a9c7ff; font-size: 10.5px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-.dcb-detection-card p { margin: 0; font-size: 12px; color: var(--reading-muted); }
-.dcb-detection-card .dcb-detection-options { display: flex; flex-wrap: wrap; gap: 10px 18px; }
-.dcb-detection-options label { display: flex; align-items: center; gap: 7px; font-size: 13px; }
-.dcb-detection-card input[type=checkbox] { accent-color: #799fff; }
-.dcb-detection-sensitivity { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; font-size: 13px; }
-.dcb-detection-card select { width: 100%; min-width: 0; min-height: 36px; padding: 7px; color: #edf2fb; background: #0e1521; border: 1px solid #485570; border-radius: 7px; font: inherit; }
-.dcb-detection-card :disabled { opacity: .5; }
-.dcb-detection-card details { font-size: 12px; color: var(--reading-muted); }
-.dcb-detection-card summary { cursor: pointer; color: #c4d3ee; }
-.dcb-detection-card details p { margin-top: 8px; }
-.dcb-detection-card a { color: #a8c4ff; }
-.dcb-detection-card [data-detection-status] { padding-top: 12px; border-top: 1px solid #364258; color: #b7d2ff; overflow-wrap: anywhere; }
-.dcb-detection-card [data-error=true] { color: #ffb9aa; }
 .font-panel, .font-card { min-width: 0; }
 .font-panel .font-panel-head { gap: 8px; }
 .font-panel .font-brand { min-width: 0; }

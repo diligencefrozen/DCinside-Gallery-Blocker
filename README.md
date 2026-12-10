@@ -105,7 +105,7 @@ While enabled, the extension automatically keeps **DC's own external-link warnin
 
 ## Why I Built It
 
-Current reading-related work includes enabling previews by default, adjusting comment wrapping, video playback, and text-con hiding, adding reversible font settings, and offering optional on-device text analysis. See the [development and validation guide](docs/reading-and-detection.md) for model-inclusive setup and the [user guide](docs/text-detection.html) for the analysis scope.
+Current reading-related work includes enabling previews by default, adjusting comment wrapping, video playback, and text-con hiding, and adding reversible font settings.
 
 DCinside is a fast-moving community. Even if you avoid a particular gallery, its posts, users, or links can still show up in search results, sidebars, recently visited lists, and the site's popular posts page.
 
@@ -292,11 +292,11 @@ In this project:
 - **Extension storage** keeps settings and personal block data. The shared code uses the `chrome.*` compatibility namespace, which is also available in Firefox for these APIs.
 - **Declarative Net Request** handles strict network-level gallery blocking through the browser's supported extension API.
 
-The extension UI and filtering logic are built with plain JavaScript, HTML, and CSS. Most features need no external service. The optional on-device aggressive-expression detector also runs locally, and the verified ONNX model plus pinned browser runtime are included in the repository.
+The extension UI and filtering logic are built with plain JavaScript, HTML, and CSS. Most features need no external service.
 
 ### Browser-specific execution paths
 
-Both builds share the popup and settings UI, DCinside content filters, extension storage, background messaging, and the local text detector. The integration path differs by browser:
+Both builds share the popup and settings UI, DCinside content filters, extension storage, and background messaging. The integration path differs by browser:
 
 | Chrome | Firefox |
 | --- | --- |
@@ -502,13 +502,11 @@ Then:
 
 The Firefox installation is temporary and normally lasts until Firefox restarts. The repository's static Firefox bootstrap is designed to restore the content entrypoint when a temporary add-on is reloaded.
 
-No dependency installation or build step is required to load the checked-out extension in either browser. The repository includes the verified local detector model and browser runtime used by the optional on-device aggressive-expression detection feature.
+No dependency installation or build step is required to load the checked-out extension in either browser.
 
-If you want to rebuild the detector runtime or create a fresh release folder, install the pinned dependencies and run:
+To create a fresh release folder, run:
 
 ```bash
-pnpm install --frozen-lockfile
-npm run build:detector
 npm run package:extension
 ```
 

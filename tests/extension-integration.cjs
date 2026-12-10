@@ -46,9 +46,6 @@ async function until(check, description, timeout = 30_000) {
   }, 'installation defaults');
   assert.deepEqual(defaults, { previewEnabled: true, dcbApplyFontToDc: false });
 
-  const commentText = '내용이 길어도 정해진 토큰 길이 안에서 분석합니다. '.repeat(200).slice(0, 6000);
-  // Keep the long neutral input for runtime scoring and use the known positive
-  // runtime fixture for the independent hiding assertion.
   const positiveComment = '너 같은 쓰레기들은 입 다물고 꺼져라. 개소리하지 마.';
   const fixture = `<!doctype html><html lang="ko"><meta charset="utf-8"><title>긴 댓글</title>
     <style>body{font:14px Arial;padding:25px;color:#111;background:#fff}.write_div{padding:12px;border:1px solid #ddd}
@@ -68,10 +65,6 @@ async function until(check, description, timeout = 30_000) {
     return route.fulfill({ contentType: 'application/json', body: '{}' });
   });
   await worker.evaluate(async () => {
-    globalThis.testDetectionMessages = [];
-    chrome.runtime.onMessage.addListener((message, sender) => {
-      if (message?.type === 'DCB_DETECT_TEXT') testDetectionMessages.push({ sender: { id: sender.id, url: sender.url, tabId: sender.tab?.id }, count: message.items?.length });
-    });
     await chrome.storage.sync.set({
       enabled: false, galleryBlockEnabled: false, builtinDcbestBlockEnabled: false, userBlockEnabled: false,
       hideDCGray: false, showMemberIpInfo: false, showUidBadge: false, userMemoEnabled: false,
@@ -82,57 +75,16 @@ async function until(check, description, timeout = 30_000) {
   });
   const dc = await context.newPage();
   await dc.goto('https://gall.dcinside.com/board/view/?id=codex_fixture&no=1');
-  await until(async () => {
-    const value = await worker.evaluate(() => chrome.storage.session.get('dcbDetectionStatus'));
-    if (value.dcbDetectionStatus?.state === 'error') throw new Error(`Actual extension inference failed: ${JSON.stringify(value)}`);
-    return value.dcbDetectionStatus?.state === 'ready';
-  }, 'visible page inference ready', 90_000);
-  await dc.locator('[data-dcb-text-detection-placeholder]').waitFor({ timeout: 10_000 });
-  const hiddenCount = await dc.locator('[data-dcb-text-detection-hidden="1"]').count();
-  assert.ok(hiddenCount > 0);
-  assert.equal(await dc.locator('[data-dcb-text-detection-placeholder]').first().getAttribute('data-dcb-text-detection-label'), 'AI가 공격적 표현 가능성을 감지해 댓글을 가렸어요');
-  assert.equal(await worker.evaluate(() => typeof globalThis.DCBLocalInference?.analyze), "function");
-
-  const cdp = await context.newCDPSession(dc);
-  const worlds = [];
-  cdp.on('Runtime.executionContextCreated', ({ context }) => worlds.push(context));
-  await cdp.send('Runtime.enable');
-  let contentWorld;
-  for (const world of worlds) {
-    const value = await cdp.send('Runtime.evaluate', { expression: 'globalThis.chrome?.runtime?.id || null', contextId: world.id, returnByValue: true });
-    if (value.result.value === extensionId) { contentWorld = world; break; }
-  }
-  assert.ok(contentWorld, 'real extension content script isolated world exists');
-  const message = { type: 'DCB_DETECT_TEXT', items: [{ kind: 'comment', title: '긴 댓글', body: commentText }] };
-  const scoreResponse = await cdp.send('Runtime.evaluate', {
-    expression: `chrome.runtime.sendMessage(${JSON.stringify(message)})`, contextId: contentWorld.id, awaitPromise: true, returnByValue: true
-  });
-  assert.equal(scoreResponse.result.value?.ok, true, JSON.stringify(scoreResponse));
-  const score = scoreResponse.result.value.results[0].score;
-  assert.ok(Number.isFinite(score) && score >= 0 && score <= 1);
-  const seen = await worker.evaluate(() => globalThis.testDetectionMessages);
-  assert.ok(seen.some(item => item.sender.id === extensionId && Number.isInteger(item.sender.tabId) && item.sender.url.startsWith('https://gall.dcinside.com/')));
-
+  await dc.locator('#fixture-comment').waitFor();
+  assert.equal(await dc.locator('[data-dcb-text-detection-placeholder], [data-dcb-text-detection-hidden="1"]').count(), 0);
+  assert.equal(await worker.evaluate(() => typeof globalThis.DCBLocalInference), 'undefined');
   const popup = await context.newPage();
   await popup.goto(extensionOrigin + '/src/ui/popup/popup.html');
-  await popup.locator('[data-detection-status]').filter({ hasText: '준비 완료' }).waitFor();
-  assert.equal(await popup.locator('[data-detection-field="enabled"]').isChecked(), true);
+  assert.equal(await popup.locator('[data-text-detection-settings], .dcb-detection-card').count(), 0);
   await popup.screenshot({ path: path.join(resultsDir, 'extension-popup.png'), fullPage: true });
   const options = await context.newPage();
   await options.goto(extensionOrigin + '/src/ui/options/options.html');
-  await options.locator('[data-detection-status]').filter({ hasText: '준비 완료' }).waitFor();
-  assert.equal(await options.locator('[data-detection-field="enabled"]').isChecked(), true);
-  await options.locator('[data-text-detection-settings]').screenshot({ path: path.join(resultsDir, 'extension-options-detection.png') });
-  await popup.locator('[data-text-detection-settings] label.switch').click();
-  await until(async () => (await worker.evaluate(() => chrome.storage.sync.get('dcbTextDetection'))).dcbTextDetection?.enabled === false, 'popup toggle storage update');
-  await until(async () => await dc.locator('[data-dcb-text-detection-placeholder]').count() === 0, 'detected-content placeholders removed on OFF');
-  assert.equal(await dc.locator('[data-dcb-text-detection-hidden="1"]').count(), 0);
-  await until(async () => (await worker.evaluate(() => chrome.storage.session.get('dcbDetectionStatus'))).dcbDetectionStatus?.state === 'idle', 'worker detection idle on OFF');
-  await options.locator('[data-detection-status]').filter({ hasText: '꺼짐' }).waitFor();
-  const disabled = await cdp.send('Runtime.evaluate', {
-    expression: `chrome.runtime.sendMessage(${JSON.stringify(message)})`, contextId: contentWorld.id, awaitPromise: true, returnByValue: true
-  });
-  assert.deepEqual(disabled.result.value, { ok: false, error: 'disabled' });
+  assert.equal(await options.locator('[data-text-detection-settings], #settingsDetection').count(), 0);
 
   // Verify the manifest-delivered author stylesheet alongside real storage updates.
   // The native column fitter runs only for visible authors and uses rAF.
@@ -179,6 +131,5 @@ async function until(check, description, timeout = 30_000) {
   assert.ok(authorLayout.withinColumn, JSON.stringify(authorLayout));
   assert.deepEqual(errors, [], `unexpected page errors: ${JSON.stringify(errors)}`);
   console.log(JSON.stringify({ ok: true, extensionId, installationDefaults: defaults, elapsedMs: Date.now() - start,
-    hiddenCommentCount: hiddenCount, score, contentMessages: seen.length, sender: seen[0].sender,
-    popupAndOptions: true, disableCleanup: true, authorLayout, profile, intercepted }, null, 2));
+    retiredDetectionAbsent: true, popupAndOptions: true, authorLayout, profile, intercepted }, null, 2));
 })().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => { await context?.close(); });

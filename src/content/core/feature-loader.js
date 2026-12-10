@@ -20,7 +20,7 @@
   let rerun = false;
   // These switches decide which scripts to load. Changes to the contents
   // of block lists, memos and other data are handled by the loaded scripts.
-  const configKeys = new Set(["dcbImageBlockConfig", "dcbImageAccountRules", "dcbTextDetection"]);
+  const configKeys = new Set(["dcbImageBlockConfig", "dcbImageAccountRules"]);
   const planKeys = [
     "enabled", "galleryBlockEnabled", "keywordBlockEnabled", "keywordHideEnabled",
     "showMemberIpInfo", "hideForeignIpEnabled", "hideAnonymousEnabled", "showUidBadge",
@@ -72,7 +72,6 @@
       add("auto-refresh", isList && settings.autoRefreshEnabled === true, "idle");
       add("image-blocker", settings.dcbImageBlockConfig?.enabled === true, "critical");
       add("image-tools", !globalThis.__DCB_ACCOUNT_ACTIVITY_BLOCKER__ && (settings.dcbShowWriterActivity === true || settings.dcbImageAccountRules?.enabled === true), settings.dcbImageAccountRules?.enabled === true ? "critical" : "idle");
-      add("text-detector", settings?.dcbTextDetection?.enabled === true && isView, "idle");
       add("preview", settings.previewEnabled !== false, "background");
     }
 

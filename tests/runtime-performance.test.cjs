@@ -8,7 +8,7 @@ const source = file => fs.readFileSync(file, 'utf8');
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 test('only feature switches rebuild the injection plan', async () => {
-  const settings = { blockedIds: Array(1000).fill('gallery'), dcbTextDetection: {enabled: false} };
+  const settings = { blockedIds: Array(1000).fill('gallery'), dcbImageAccountRules: {enabled: false} };
   const reads = [], injected = [];
   let change;
   const context = {
@@ -39,11 +39,11 @@ test('only feature switches rebuild the injection plan', async () => {
   change({dcbTextDetection: {oldValue: {enabled: false}, newValue: {enabled: false, posts: true}}}, 'sync');
   await tick();
   assert.equal(reads.length, 1);
-  settings.dcbTextDetection = {enabled: true};
-  change({dcbTextDetection: {oldValue: {enabled: false}, newValue: settings.dcbTextDetection}}, 'sync');
+  settings.dcbImageAccountRules = {enabled: true};
+  change({dcbImageAccountRules: {oldValue: {enabled: false}, newValue: settings.dcbImageAccountRules}}, 'sync');
   await tick();
   assert.equal(reads.length, 2);
-  assert.deepEqual(injected.filter(id => id === 'text-detector'), ['text-detector']);
+  assert.ok(!injected.includes('text-detector'));
   assert.equal(new Set(injected).size, injected.length);
 });
 

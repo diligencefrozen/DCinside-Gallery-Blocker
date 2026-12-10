@@ -42,7 +42,6 @@ async function run() {
       const nativeUrl=url.replace('/lists/','/view/')+'&no=777';
       const variants=[
         ['restored',{}],
-        ['without-ai',{dcbTextDetection:{...sync.dcbTextDetection,enabled:false}}],
         ['without-account',{dcbImageAccountRules:{...sync.dcbImageAccountRules,enabled:false}}],
         ['without-author-ui',{showUidBadge:false,showMemberIpInfo:false,userMemoEnabled:false}],
         ['without-font',{dcbApplyFontToDc:false}],['without-keywords',{keywordHideEnabled:false}],

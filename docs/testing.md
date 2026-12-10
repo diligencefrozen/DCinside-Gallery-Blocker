@@ -7,10 +7,8 @@ Run from the repository root after completing [local setup](development.md).
 | `npm test` | Node unit and storage/manifest contracts, including Best ID normalization |
 | `npm run test:browser` | Playwright DOM, layout, dynamic updates and installed-extension regression cases |
 | `npm run test:preview` | Real Chromium preview rendering, live reply policy changes, media and focus |
-| `npm run test:runtime` | Local loopback fixture and bundled inference execution |
-| `npm run test:extension` | Unpacked Chromium MV3 service worker, visible-page detection and extension UI |
-| `npm run build:detector` | Rebuild the bundled browser runtime |
-| `npm run package:extension` | Verify model and tokenizer, build runtime and stage the local extension directory |
+| `npm run test:extension` | Unpacked Chromium MV3 service worker, extension UI and author layout |
+| `npm run package:extension` | Stage the local extension directory |
 
 The browser script runs two test files at a time to bound the number of simultaneous browser processes. To isolate a timing failure, run its file alone with `node --test tests/runtime-performance.test.cjs`. Keep failed assertions and record the first failing case. Distinguish missing executables, denied process launches and product failures. The browser suite includes opt-in profiling cases. Report skip counts alongside pass counts.
 

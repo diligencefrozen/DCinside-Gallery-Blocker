@@ -165,8 +165,7 @@
     "svg",
     "iframe",
     "object",
-    "embed",
-    '[data-dcb-text-detection-placeholder="1"]'
+    "embed"
   ].join(",");
 
   let currentState = Store.emptyState();

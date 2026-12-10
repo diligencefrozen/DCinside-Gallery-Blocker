@@ -13,7 +13,7 @@
   if (globalThis.DCBContentScriptProfiles) return;
 
   globalThis.DCBContentScriptProfiles = Object.freeze({
-    version: 16,
+    version: 17,
     chrome: Object.freeze([
     {
         "id": "dcb-profile-chrome-00",
@@ -67,26 +67,6 @@
             "src/shared/block-stats.js"
         ],
         "runAt": "document_start",
-        "allFrames": false
-    },
-    {
-        "id": "dcb-profile-chrome-03",
-        "matches": [
-            "*://gall.dcinside.com/board/view*",
-            "*://gall.dcinside.com/mgallery/board/view*",
-            "*://gall.dcinside.com/mini/board/view*",
-            "*://gall.dcinside.com/person/board/view*",
-            "*://gall.dcinside.com/board/lists*",
-            "*://gall.dcinside.com/mgallery/board/lists*",
-            "*://gall.dcinside.com/mini/board/lists*",
-            "*://gall.dcinside.com/person/board/lists*"
-        ],
-        "persistAcrossSessions": true,
-        "js": [
-            "src/shared/detection-config.js",
-            "src/content/detection/text-detector.js"
-        ],
-        "runAt": "document_end",
         "allFrames": false
     },
     {

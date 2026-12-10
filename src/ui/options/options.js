@@ -209,7 +209,7 @@ const BACKUP_KEYS = [
   "keywordBlockEnabled", "blockedKeywords", "keywordBlockTargets", "keywordBlockCategories",
   "keywordHideEnabled", "hiddenKeywords", "keywordHideTargets", "keywordHideCategories",
   "dcbMaskWriterNames", "dcbMaskLastScope", "dcbShowWriterActivity",
-  "dcbFontFamily", "dcbFontCustomFamily", "dcbFontScale", "dcbApplyFontToDc", "dcbTextDetection"
+  "dcbFontFamily", "dcbFontCustomFamily", "dcbFontScale", "dcbApplyFontToDc"
 ];
 
 const BACKUP_DEFAULTS = {
@@ -271,8 +271,7 @@ const BACKUP_DEFAULTS = {
   dcbFontFamily: "Noto Sans KR",
   dcbFontCustomFamily: "",
   dcbFontScale: 100,
-  dcbApplyFontToDc: false,
-  dcbTextDetection: { enabled: false, posts: false, comments: true, sensitivity: "careful" }
+  dcbApplyFontToDc: false
 };
 
 const PERSISTENT_LOCAL_BACKUP_KEYS = [
@@ -871,6 +870,7 @@ function downloadJson(filename, data) {
 
 function buildBackupSnapshot(syncSnapshot = {}, localSnapshot = {}) {
   const snapshot = { ...BACKUP_DEFAULTS, ...syncSnapshot };
+  delete snapshot.dcbTextDetection;
   const localPos = String(localSnapshot[QUICK_BLOCK_POSITION_KEY] || "").trim();
   const hasLocalQuickBlockPosition = QUICK_BLOCK_POSITION_VALUES.has(localPos.toLowerCase());
 
@@ -898,6 +898,7 @@ async function exportSettings() {
     ]);
 
     const sync = { ...BACKUP_DEFAULTS, ...(syncSnapshot && typeof syncSnapshot === "object" ? syncSnapshot : {}) };
+    delete sync.dcbTextDetection;
     DCBDcbestSettings.normalizePatch(sync);
     sync.readPostsHighlightEnabled = normalizeReadPostsHighlightValue(sync.readPostsHighlightEnabled);
     [
@@ -953,6 +954,7 @@ function parseBackupPayload(raw) {
     const sync = raw.storage.sync && typeof raw.storage.sync === "object" && !Array.isArray(raw.storage.sync)
       ? { ...raw.storage.sync }
       : {};
+    delete sync.dcbTextDetection;
     [
       "blockedUids",
       "userMemos",

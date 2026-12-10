@@ -39,7 +39,6 @@
     { selector: ".dcb-account-activity-hidden", category: "lowActivity" },
     { selector: ".dcb-anonymous-hidden", category: "anonymous" },
     { selector: '[data-dcb-keyword-hidden="1"],[data-dcb-keyword-soft-hidden="1"]', category: "keywords" },
-    { selector: '[data-dcb-text-detection-hidden="1"]', category: "aggressive" },
     { selector: ".dcb-cleaner-textcon-comment-hidden,.dcb-cleaner-textcon-content-hidden,.dcbpv-textcon-hidden", category: "textcon", canonicalComment: true },
     {
       selector: '.dcb-selective-dccon-hidden,[data-dcb-selective-dccon-hidden="true"]',
@@ -95,7 +94,6 @@
     "reqpath",
     "data-dcb-keyword-hidden",
     "data-dcb-keyword-soft-hidden",
-    "data-dcb-text-detection-hidden",
     "data-dcb-selective-dccon-hidden",
     "data-dcb-dccon-hidden",
     "data-dcb-area-hidden",

@@ -278,7 +278,6 @@ const DCB_LAZY_FEATURE_FILES = Object.freeze({
   "auto-refresh": ["src/content/tools/auto-refresh.js"],
   "image-tools": ["src/content/image/image-account-filter.js", "src/content/user/account-activity-blocker.js"],
   "image-blocker": ["src/content/image/image-blocker.js"],
-  "text-detector": ["src/shared/detection-config.js", "src/content/detection/text-detector.js"],
   "preview": ["src/shared/keyword-matcher.js", "src/content/core/content_script.js"],
   "quick-block": ["src/content/gallery/gallery-quick-block.js"],
   "ctx-probe": ["src/content/user/block-target.js", "src/content/user/ctx-probe.js"],
@@ -1540,6 +1539,13 @@ function resetContextMenus() {
 /* ───── 설치/업데이트: 기본값 주입 ───── */
 async function applyInstalledSettings({ reason, previousVersion }, epoch) {
   resetContextMenus();
+
+  // Remove obsolete local inference settings without touching other user data.
+  await Promise.allSettled([
+    Promise.resolve().then(() => chrome.storage.sync.remove("dcbTextDetection")),
+    Promise.resolve().then(() => chrome.storage.local.remove("dcbTextDetectionHotCacheV1")),
+    Promise.resolve().then(() => chrome.storage.session?.remove("dcbDetectionStatus"))
+  ]);
 
   if (reason === "update") {
     try {

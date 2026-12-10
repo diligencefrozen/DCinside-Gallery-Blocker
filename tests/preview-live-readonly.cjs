@@ -247,7 +247,7 @@ async function compareOriginal(context,run){
      await options.locator('#importFile').setInputFiles({name:'performance-backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
      assert.equal(await imported,true,'Restore through the normal options UI');
      const expected=Object.entries(backup.storage.sync).filter(([,value])=>typeof value==='boolean');
-     for(const key of ['dcbImageAccountRules','dcbTextDetection'])for(const [field,value] of Object.entries(backup.storage.sync[key]||{})){
+     for(const key of ['dcbImageAccountRules'])for(const [field,value] of Object.entries(backup.storage.sync[key]||{})){
       if(typeof value==='boolean')expected.push([key+'.'+field,value]);
      }
      const mismatch=await worker.evaluate(async expected=>{

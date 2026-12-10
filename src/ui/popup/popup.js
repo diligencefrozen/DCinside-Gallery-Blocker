@@ -208,7 +208,6 @@ const BLOCK_STATS_LABELS = Object.freeze({
   anonymous: "비회원",
   keywords: "키워드",
   images: "이미지",
-  aggressive: "공격적 표현",
   lowActivity: "활동 적은 회원",
   ads: "댓글돌이",
   notices: "운영자 글",
@@ -224,6 +223,7 @@ function formatBlockCount(value) {
 function renderBlockBreakdown(stats = {}) {
   if (!blockStatsBreakdownEl) return;
   const items = Object.entries(stats.byCategory || {})
+    .filter(([key]) => key !== "aggressive")
     .map(([key, count]) => [key, Math.max(0, Number.parseInt(count, 10) || 0)])
     .filter(([, count]) => count > 0)
     .sort((a, b) => b[1] - a[1]);

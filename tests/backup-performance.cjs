@@ -13,7 +13,7 @@ assert.ok(input, 'Set DCB_BACKUP_PATH to the backup being measured');
 assert.match(label, /^[a-zA-Z0-9_-]+$/);
 const backup = require('./helpers/synthetic-profile-backup.cjs')(JSON.parse(fs.readFileSync(input, 'utf8')));
 const expected = Object.entries(backup.storage.sync).filter(([, value]) => typeof value === 'boolean');
-for (const key of ['dcbImageAccountRules', 'dcbTextDetection']) {
+for (const key of ['dcbImageAccountRules']) {
   for (const [field, value] of Object.entries(backup.storage.sync[key] || {})) {
     if (typeof value === 'boolean') expected.push([key + '.' + field, value]);
   }
@@ -67,8 +67,7 @@ async function sample(context, page, phase, scroll = false) {
       return { mutations, observedMs: Math.round(performance.now() - start), frames: frames.length, frameP95Ms: frames[Math.ceil(frames.length * .95) - 1],
         longTasks: longTasks.length, maxLongTaskMs: Math.max(0, ...longTasks),
         nodes: document.querySelectorAll('*').length,
-        memoControls: document.querySelectorAll('.dcb-user-memo-trigger').length,
-        detectionBadges: document.querySelectorAll('[data-dcb-text-detection-placeholder]').length };
+        memoControls: document.querySelectorAll('.dcb-user-memo-trigger').length };
     }, scroll);
     const after = await metrics();
     const row = { phase, ...stats, taskMs: Math.round((after.TaskDuration - before.TaskDuration) * 1000),
@@ -150,7 +149,6 @@ async function sample(context, page, phase, scroll = false) {
     if (process.argv.includes('--groups')) {
       const sync = backup.storage.sync;
       for (const [name, off] of [
-        ['without-ai', { dcbTextDetection: { ...sync.dcbTextDetection, enabled: false } }],
         ['without-account', { dcbImageAccountRules: { ...sync.dcbImageAccountRules, enabled: false } }],
         ['without-author-ui', { dcbApplyFontToDc: false, showUidBadge: false, showMemberIpInfo: false, userMemoEnabled: false }],
         ['without-keyword-hide', { keywordHideEnabled: false }]
@@ -160,11 +158,9 @@ async function sample(context, page, phase, scroll = false) {
         await sample(context, page, name);
       }
     }
-    const status = await worker.evaluate(() => chrome.storage.session.get('dcbDetectionStatus'));
-    const detection = status.dcbDetectionStatus;
     fs.writeFileSync(path.join(root, `test-results/${label}.json`), JSON.stringify({
       fixture: true, comments: 500, credentialMetadataOmitted: true, results,
-      detectionState: detection?.state, enabledSwitches: expected.filter(([, value]) => value).map(([key]) => key)
+      enabledSwitches: expected.filter(([, value]) => value).map(([key]) => key)
     }, null, 2));
   } finally { await context.close(); }
 })().catch(error => { console.error(error.name + ': ' + error.message); process.exitCode = 1; });

@@ -34,7 +34,6 @@ async function fixture(kind) {
         onChanged: { addListener: fn => listeners.push(fn) }
       }
     };
-    window.runtimeStatus = (state, details = {}) => listeners.forEach(fn => fn({ dcbDetectionStatus: { newValue: { state, ...details } } }, 'session'));
   });
   await page.route('**/*', async route => {
     const url = new URL(route.request().url());
@@ -42,7 +41,7 @@ async function fixture(kind) {
     const relative = decodeURIComponent(url.pathname).replace(/^\//, '');
     let body = fs.readFileSync(path.join(root, relative), 'utf8');
     if (relative.endsWith('.html')) {
-      body = body.replace(/<script\b[^>]*src="([^"]+)"[^>]*><\/script>/g, (tag, src) => /(?:font-config|font-ui|detection-config|text-detection-ui)\.js$/.test(src) ? tag : '');
+      body = body.replace(/<script\b[^>]*src="([^"]+)"[^>]*><\/script>/g, (tag, src) => /(?:font-config|font-ui)\.js$/.test(src) ? tag : '');
     }
     await route.fulfill({ contentType: relative.endsWith('.js') ? 'text/javascript' : relative.endsWith('.css') ? 'text/css' : 'text/html', body });
   });
@@ -52,29 +51,14 @@ async function fixture(kind) {
 }
 
 for (const kind of ['popup', 'options']) {
-  test(`${kind}: Korean reading controls fit, restore defaults, and sync detection settings`, async () => {
+  test(`${kind}: Korean reading controls fit, restore defaults, and omit retired detection settings`, async () => {
     const { page, errors } = await fixture(kind);
     try {
       assert.equal(await page.locator('#dcbApplyFontToDc').isChecked(), false);
-      assert.equal(await page.locator('[data-detection-field="enabled"]').isChecked(), false);
-      assert.equal(await page.locator('[data-detection-field="sensitivity"]').isDisabled(), true);
-      assert.equal(await page.locator('.dcb-detection-card').getAttribute('data-detection-state'), 'READY');
-      assert.match(await page.locator('[data-detection-model]').innerText(), /1\.0\.0.*확장에 포함됨/);
-      await page.locator('[data-detection-field="enabled"] + .slider').click();
-      await page.locator('[data-detection-field="sensitivity"]').selectOption('sensitive');
-      assert.equal(await page.evaluate(() => savedSettings.dcbTextDetection.sensitivity), 'sensitive');
-      await page.evaluate(() => runtimeStatus('limited', { mode: 'basic', reason: 'model-unavailable' }));
-      assert.match(await page.locator('[data-detection-status]').innerText(), /기본 감지 사용 중/);
-      assert.match(await page.locator('[data-detection-status]').innerText(), /비-AI 규칙/);
-      assert.equal(await page.locator('.dcb-detection-card').getAttribute('data-detection-state'), 'FALLBACK');
-      await page.evaluate(() => runtimeStatus('error'));
-      assert.match(await page.locator('[data-detection-status]').innerText(), /시작하지 못/);
-      assert.equal(await page.locator('.dcb-detection-card').getAttribute('data-detection-state'), 'ERROR');
-      await page.locator('[data-detection-field="enabled"] + .slider').click();
-      assert.match(await page.locator('[data-detection-status]').innerText(), /꺼짐/);
+      assert.equal(await page.locator('[data-text-detection-settings], #settingsDetection, .dcb-detection-card').count(), 0);
+      assert.equal(await page.getByText('공격적 표현 감지', { exact: false }).count(), 0);
       const output = path.join(root, 'test-results');
       fs.mkdirSync(output, { recursive: true });
-      await page.locator('.dcb-detection-card').screenshot({ path: path.join(output, `${kind}-detection-settings.png`) });
       if (kind === 'popup') {
         await page.evaluate(() => {
           document.querySelectorAll('[data-popup-panel]').forEach(panel => { panel.hidden = panel.dataset.popupPanel !== 'display'; });
@@ -86,7 +70,7 @@ for (const kind of ['popup', 'options']) {
       await page.locator('#dcbFontReset').click();
       assert.equal(await page.locator('#dcbApplyFontToDc').isChecked(), false);
       assert.equal(await page.locator('#dcbFontScale').inputValue(), '100');
-      const overflow = await page.evaluate(() => [...document.querySelectorAll('.font-panel, .font-card, .dcb-detection-card')].some(node => node.scrollWidth > node.clientWidth + 1));
+      const overflow = await page.evaluate(() => [...document.querySelectorAll('.font-panel, .font-card')].some(node => node.scrollWidth > node.clientWidth + 1));
       assert.equal(overflow, false);
       assert.deepEqual(errors, []);
       await page.locator(kind === 'popup' ? '.font-panel' : '.font-card').screenshot({ path: path.join(output, `${kind}-font-settings.png`) });
