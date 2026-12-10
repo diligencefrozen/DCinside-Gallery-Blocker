@@ -43,7 +43,7 @@
   function detectContext(value) {
     const writer = getWriter(value);
     if (!writer) return "unknown";
-    if (writer.closest("#dcb-preview-overlay,.dcbpv-panel")) {
+    if (writer.closest(":is(#dcb-preview-overlay,#dcb-preview-lite),.dcbpv-panel")) {
       return writer.closest(".dcbpv-comment-item,.dcbpv-comment-html") ? "preview-comment" : "preview-post";
     }
     if (writer.closest(COMMENT_ROOT_SELECTOR)) return "comment";

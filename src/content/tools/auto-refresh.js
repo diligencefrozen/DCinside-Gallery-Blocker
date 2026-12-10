@@ -12,6 +12,9 @@
   let countdownInterval = null;
   let refreshing = false;
   let pausedByPreview = false;
+  let pausedByLitePreview = false;
+  let previewPauseGeneration = 0;
+  let refreshController = null;
   let countdownElement = null;
   let lastHref = location.href;
   let lastStatus = "대기 중";
@@ -45,7 +48,7 @@
   };
 
   const isListView = () => /\/board\/lists(?:\/|$)/.test(location.pathname) && !!new URLSearchParams(location.search).get("id");
-  const isPreviewActive = () => pausedByPreview || !!window.isPreviewOpen;
+  const isPreviewActive = () => pausedByPreview || pausedByLitePreview || !!window.isPreviewOpen || !!window.isPreviewLiteOpen;
   const shouldPause = () => !document.visibilityState || document.hidden || isPreviewActive() || !isListView();
 
   function ensureAnimation(){
@@ -242,11 +245,11 @@
     }
   }
 
-  function delayWhileActive(ms){
+  function delayWhileActive(ms, generation){
     const deadline = Date.now() + Math.max(0, ms);
     return new Promise((resolve) => {
       const check = () => {
-        if (!autoRefreshEnabled || shouldPause()) {
+        if (!autoRefreshEnabled || shouldPause() || generation !== previewPauseGeneration) {
           resolve(false);
           return;
         }
@@ -261,10 +264,10 @@
     });
   }
 
-  async function requestAutoRefreshPermit(){
+  async function requestAutoRefreshPermit(generation){
     const deadline = Date.now() + PERMIT_MAX_WAIT_MS;
 
-    while (autoRefreshEnabled && !shouldPause() && Date.now() < deadline) {
+    while (autoRefreshEnabled && !shouldPause() && generation === previewPauseGeneration && Date.now() < deadline) {
       let timeoutId = null;
       try {
         const permit = await Promise.race([
@@ -281,7 +284,7 @@
           timeoutId = null;
         }
 
-        if (!permit?.ok) return false;
+        if (!permit?.ok || generation !== previewPauseGeneration) return false;
         if (permit.granted) {
           const grantAgeMs = Date.now() - Number(permit.grantedAt);
           if (grantAgeMs >= 0 && grantAgeMs <= PERMIT_FRESHNESS_MS) return true;
@@ -296,7 +299,7 @@
         if (retryAfterMs <= 0) return false;
         lastStatus = "다른 창의 새로고침과 간격 조정 중";
         updateCountdown();
-        if (!await delayWhileActive(retryAfterMs)) return false;
+        if (!await delayWhileActive(retryAfterMs, generation)) return false;
       } catch (_) {
         return false;
       } finally {
@@ -326,21 +329,24 @@
     lastStatus = "자동 실행 중";
     updateCountdown();
     let timeoutId = null;
+    const generation = previewPauseGeneration;
+    const interrupted = () => generation !== previewPauseGeneration;
 
     try {
-      const permitted = await requestAutoRefreshPermit();
+      const permitted = await requestAutoRefreshPermit(generation);
       if (!permitted) {
         lastStatus = autoRefreshEnabled && !shouldPause()
           ? "다른 창에서 새로고침 중 · 다음 주기에 재시도"
           : "일시중지";
         return;
       }
-      if (!autoRefreshEnabled || shouldPause()) {
+      if (!autoRefreshEnabled || shouldPause() || interrupted()) {
         lastStatus = "일시중지";
         return;
       }
 
       const controller = new AbortController();
+      refreshController = controller;
       timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
       const requestHref = location.href;
       const requestUrl = listUrl();
@@ -359,12 +365,12 @@
         error.code = "INVALID_LIST_RESPONSE";
         throw error;
       }
-      if (location.href !== requestHref || !autoRefreshEnabled || shouldPause()) {
+      if (location.href !== requestHref || !autoRefreshEnabled || shouldPause() || interrupted()) {
         lastStatus = "주소 변경 감지 · 이전 응답 건너뜀";
         return;
       }
       const html = await response.text();
-      if (location.href !== requestHref || !autoRefreshEnabled || shouldPause()) {
+      if (location.href !== requestHref || !autoRefreshEnabled || shouldPause() || interrupted()) {
         lastStatus = "주소 변경 감지 · 이전 응답 건너뜀";
         return;
       }
@@ -373,6 +379,7 @@
       consecutiveFailures = 0;
       lastStatus = result.message;
     } catch (error) {
+      if (interrupted()) { lastStatus = "일시중지"; return; }
       consecutiveFailures += 1;
       const throttled = THROTTLE_STATUSES.has(Number(error?.status));
       const invalidResponse = error?.code === "INVALID_LIST_RESPONSE";
@@ -395,6 +402,7 @@
       }
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
+      refreshController = null;
       refreshing = false;
       if (autoRefreshEnabled) resetCountdown();
       else stopCountdown();
@@ -452,12 +460,23 @@
     );
   });
 
-  document.addEventListener("dcb-preview-state", (event) => {
-    pausedByPreview = !!event.detail?.open;
+  function onPreviewPauseChange(open){
+    if (open) {
+      previewPauseGeneration += 1;
+      refreshController?.abort();
+    }
     if (autoRefreshEnabled) {
       resetCountdown();
       showCountdown();
     }
+  }
+  document.addEventListener("dcb-preview-state", (event) => {
+    pausedByPreview = !!event.detail?.open;
+    onPreviewPauseChange(pausedByPreview);
+  });
+  document.addEventListener("dcb-preview-lite-state", (event) => {
+    pausedByLitePreview = !!event.detail?.open;
+    onPreviewPauseChange(pausedByLitePreview);
   });
 
   document.addEventListener("visibilitychange", () => {

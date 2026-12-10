@@ -119,7 +119,7 @@
     const behavior = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto":"smooth";
     function native(selector) {
       for (const el of document.querySelectorAll(selector)) {
-        if (el.closest("[data-dcb-owned],#dcb-preview-overlay,.dcbpv-overlay,[hidden]")) continue;
+        if (el.closest("[data-dcb-owned],:is(#dcb-preview-overlay,#dcb-preview-lite),.dcbpv-overlay,[hidden]")) continue;
         const r=el.getBoundingClientRect(); if(r.width>0 && r.height>0 && getComputedStyle(el).visibility!=="hidden") return el;
       }
       return null;
@@ -204,7 +204,7 @@
     launcher.addEventListener("click",()=>{expanded=!expanded;launcher.setAttribute("aria-expanded",String(expanded));status.textContent="";dirty=true;schedule();});
     document.addEventListener("pointerdown",event=>{if(expanded && !event.composedPath().includes(host))collapse();},true);
     document.addEventListener("keydown",event=>{
-      if(!enabled() || event.defaultPrevented || event.repeat || event.isComposing || event.composedPath().some(n=>n.matches?.('input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],#dcb-preview-overlay,.dcbpv-overlay')))return;
+      if(!enabled() || event.defaultPrevented || event.repeat || event.isComposing || event.composedPath().some(n=>n.matches?.('input,textarea,select,[contenteditable]:not([contenteditable=false]),[role=textbox],:is(#dcb-preview-overlay,#dcb-preview-lite),.dcbpv-overlay')))return;
       if(event.key==="Escape" && expanded){event.preventDefault();collapse();launcher.focus({preventScroll:true});return;}
       if(!prefs.shortcuts || !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey)return;
       const id={KeyT:"top",KeyB:"bottom",KeyR:"back",KeyL:"list",KeyC:"comments"}[event.code];if(id && !prefs.hidden.includes(id) && available(id)){event.preventDefault();run(id);}
@@ -217,7 +217,7 @@
       if (!isView()) return null;
       const no = new URL(location.href).searchParams.get("no");
       const matches = node => {
-        if (!node || node.closest('[data-dcb-owned], #dcb-preview-overlay, .dcbpv-overlay, [hidden]')) return false;
+        if (!node || node.closest('[data-dcb-owned], :is(#dcb-preview-overlay,#dcb-preview-lite), .dcbpv-overlay, [hidden]')) return false;
         const idNo = node.id.match(/^comment_wrap_(\d+)$/)?.[1], dataNo = node.getAttribute("data-article-no");
         if (no && ((idNo && idNo !== no) || (dataNo && dataNo !== no))) return false;
         const rect = node.getBoundingClientRect();
@@ -241,7 +241,7 @@
         return Number.isSafeInteger(count) && count >= 0 ? count : null;
       };
       const no = new URL(location.href).searchParams.get("no") || target.getAttribute("data-article-no") || target.id.match(/^comment_wrap_(\d+)$/)?.[1];
-      const own = node => node.closest(".comment_wrap, #comment_wrap, [id^=comment_wrap_]") === target && !node.closest("#dcb-preview-overlay, .dcbpv-overlay, [data-dcb-owned]");
+      const own = node => node.closest(".comment_wrap, #comment_wrap, [id^=comment_wrap_]") === target && !node.closest(":is(#dcb-preview-overlay,#dcb-preview-lite), .dcbpv-overlay, [data-dcb-owned]");
       const byId = no && document.getElementById("comment_total_" + no);
       const named = byId && own(byId) ? [byId] : [...target.querySelectorAll('[id^="comment_total_"]')].filter(own);
       if (no) {
@@ -253,7 +253,7 @@
           const loaded = target.classList.contains("show") && target.dataset.articleNo === no && target.hasAttribute("data-comment-cnt");
           if (count === 0 && !updatedTotals.has(exact) && !loaded) {
             const form = document.getElementById("_view_form_");
-            if (form?.elements.namedItem("gallery_no")?.value === no && !form.closest("[data-dcb-owned],#dcb-preview-overlay")) {
+            if (form?.elements.namedItem("gallery_no")?.value === no && !form.closest("[data-dcb-owned],:is(#dcb-preview-overlay,#dcb-preview-lite)")) {
               // The article response includes its count even on empty threads
               // where the site never requests a separate comment list.
               return parse(form.elements.namedItem("comment_cnt")?.value);
@@ -372,7 +372,7 @@
       target.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
     });
     document.addEventListener("scroll", event => {
-      if (event.target.closest?.("#dcb-preview-overlay")) return;
+      if (event.target.closest?.(":is(#dcb-preview-overlay,#dcb-preview-lite)")) return;
       const target = event.target === document ? root() : event.target;
       if (target instanceof HTMLElement && (target === root() || (target.clientHeight >= 160 && target.scrollHeight > target.clientHeight + 160))) active = target;
       schedule();
@@ -381,17 +381,17 @@
     window.addEventListener("popstate", schedule);
     document.addEventListener("dcb-auto-refresh-ui-change", () => {dirty=true;schedule();});
     document.addEventListener("transitionrun", event => {
-      if (event.target===host || host.contains(event.target) || event.target.closest?.("#dcb-preview-overlay")) return;
+      if (event.target===host || host.contains(event.target) || event.target.closest?.(":is(#dcb-preview-overlay,#dcb-preview-lite)")) return;
       if (candidates.some(node=>node===event.target || node.contains(event.target))) {movingUntil=performance.now()+1000;schedule();}
     },true);
     document.addEventListener("transitionend", event => {
-      if (event.target.closest?.("#dcb-preview-overlay")) return;
+      if (event.target.closest?.(":is(#dcb-preview-overlay,#dcb-preview-lite)")) return;
       dirty=true;schedule();
     },true);
     const observer = new MutationObserver(changes => {
       const nativeChanges = changes.filter(change => {
         const node = change.target.nodeType === Node.TEXT_NODE ? change.target.parentElement : change.target;
-        return node && node !== host && !node.closest?.("#dcb-preview-overlay");
+        return node && node !== host && !node.closest?.(":is(#dcb-preview-overlay,#dcb-preview-lite)");
       });
       if (!nativeChanges.length) return;
       let totalsOnly = true;

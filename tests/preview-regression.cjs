@@ -8,7 +8,7 @@ const source = fs.readFileSync(path.join(__dirname, '../src/content/core/content
 const previewSource = source.slice(source.indexOf('(function dcBlockPostPreview(){')).replace(/\}\)\(\);\s*$/, `
   window.previewTest = { renderPreview, normalizeDcMedia, stripUnsafe, dcMoviePlayerUrl, dcMovieMediaUrl,
     loadPreviewMovie, dcPollFrameUrl, normalizePreviewPollFrame, loadPreviewPoll, renderLoading, renderError, closePreview, openPreview,
-    previewUrlFromTarget, isWeakPreviewData, mergePreviewData, buildCommentsHTML, commentRecordsToHtml, summarizeHiddenComments };
+    previewUrlFromTarget, isWeakPreviewData, mergePreviewData, buildCommentsHTML, commentRecordsToHtml, summarizeHiddenComments, articleHTMLFromElement, liteSnapshotFromData };
 })();`);
 const articleUrl = 'https://gall.dcinside.com/board/view/?id=fixture&no=10';
 const listUrl = 'https://gall.dcinside.com/board/lists/?id=fixture';
@@ -477,6 +477,43 @@ let browser;
   }));
   assert.deepEqual(summaryAfter, { marker: 'keep', count: 1 }, 'DCCon observer settles without repeatedly recreating the summary DOM');
 
+  const cleanedVideoHint = await page.evaluate((url) => {
+    const source = document.createElement('div');
+    source.innerHTML = `<p>정상 본문</p><div style="display:none"><span>갤러리 상단 [설정 &gt; 동영상 설정]에서</span><br>자동 재생과 음소거 설정이 가능합니다.</div><p>동영상 설정에 대한 실제 게시글입니다.</p><img src="https://example.invalid/photo.jpg"><video src="https://example.invalid/video.mp4" controls></video>`;
+    const full = window.previewTest.articleHTMLFromElement(source, url);
+    const lite = window.previewTest.liteSnapshotFromData({articleHTML:source.innerHTML,url,counts:{}}).articleHTML;
+    return {full,lite};
+  }, articleUrl);
+  for (const html of Object.values(cleanedVideoHint)) {
+    assert.doesNotMatch(html, /갤러리 상단/);
+    assert.match(html, /정상 본문/);
+    assert.match(html, /동영상 설정에 대한 실제 게시글입니다/);
+    assert.match(html, /<img\b/);
+    assert.match(html, /<video\b/);
+  }
+
+  // The full-preview loader is decorative and indeterminate, with no fake progress percentage.
+  await page.evaluate(() => { window.previewTest.closePreview(); window.previewTest.renderLoading(); });
+  const loaderMotion = await page.evaluate(() => {
+    const root = document.querySelector('#dcb-preview-overlay');
+    const style = (selector, pseudo) => getComputedStyle(root.querySelector(selector), pseudo);
+    return {
+      ring: style('.dcbpv-load-ring').animationName,
+      halo: style('.dcbpv-load-halo').animationName,
+      track: style('.dcbpv-load-track', '::after').animationName,
+      shimmer: style('.dcbpv-load-skeleton i', '::after').animationName,
+      status: root.querySelector('.dcbpv-load-copy').getAttribute('role'),
+      skeleton: root.querySelectorAll('.dcbpv-load-skeleton i').length
+    };
+  });
+  assert.deepEqual(loaderMotion, {ring:'dcbpv-load-orbit', halo:'dcbpv-load-halo', track:'dcbpv-load-sweep', shimmer:'dcbpv-load-shimmer', status:'status', skeleton:5});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  assert.deepEqual(await page.evaluate(() => {
+    const root = document.querySelector('#dcb-preview-overlay');
+    return [['.dcbpv-load-ring',null],['.dcbpv-load-halo',null],['.dcbpv-load-track','::after'],['.dcbpv-load-skeleton i','::after']].map(([selector,pseudo]) => getComputedStyle(root.querySelector(selector),pseudo).animationName);
+  }), ['none','none','none','none']);
+  await page.emulateMedia({reducedMotion:'no-preference'});
+
   const previewAnimationLifecycle = await page.evaluate((fixture) => {
     window.previewTest.closePreview();
     window.previewTest.renderLoading();
@@ -492,7 +529,8 @@ let browser;
     const contentSwap = {
       entering: contentOverlay.classList.contains('dcbpv-enter'),
       overlayAnimation: getComputedStyle(contentOverlay).animationName,
-      panelAnimation: getComputedStyle(contentOverlay.querySelector('.dcbpv-panel')).animationName
+      panelAnimation: getComputedStyle(contentOverlay.querySelector('.dcbpv-panel')).animationName,
+      contentAnimation: getComputedStyle(contentOverlay.querySelector('.dcbpv-header')).animationName
     };
 
     window.previewTest.renderLoading();
@@ -506,9 +544,9 @@ let browser;
   }, data);
   assert.deepEqual(previewAnimationLifecycle, {
     initial: { entering: true, overlayAnimation: 'dcbpv-fade', panelAnimation: 'dcbpv-pop' },
-    contentSwap: { entering: false, overlayAnimation: 'none', panelAnimation: 'none' },
+    contentSwap: { entering: false, overlayAnimation: 'none', panelAnimation: 'none', contentAnimation: 'dcbpv-content-reveal' },
     navigationSwap: { entering: false, overlayAnimation: 'none', panelAnimation: 'none' }
-  }, 'preview only animates once per open session, so loading/content/navigation swaps do not flash');
+  }, 'the panel enters once per session; loading-to-content uses only a subtle content fade');
 
   await page.evaluate(() => { window.previewTest.closePreview(); document.querySelector('#origin').focus(); window.previewTest.renderLoading(); });
   assert.equal(await page.evaluate(() => document.documentElement.style.overflow), 'hidden');

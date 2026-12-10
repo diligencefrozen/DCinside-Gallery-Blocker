@@ -63,7 +63,7 @@
   }
 
   function read(element) {
-    if (!(element instanceof Element) || element.closest("[data-dcb-keyword-soft-placeholder],#dcb-preview-overlay")) return null;
+    if (!(element instanceof Element) || element.closest("[data-dcb-keyword-soft-placeholder],:is(#dcb-preview-overlay,#dcb-preview-lite)")) return null;
     let titleNode;
     let linkScope;
     let surface;

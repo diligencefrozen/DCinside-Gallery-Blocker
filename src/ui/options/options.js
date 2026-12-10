@@ -202,7 +202,7 @@ const BACKUP_KEYS = [
   "hideMainEnabled", "hideGallEnabled", "hideSearchEnabled",
   "enabled", "galleryBlockEnabled", "dcbestFilterEnabled", "dcbestBlockedIds", "userBlockReplyMode", "builtinDcbestBlockEnabled", "blockMode", "quickBlockButtonPosition", "quickBlockButtonPositionSavedAt", "autoRefreshEnabled",
   "autoRefreshInterval", "delay", "showUidBadge", "showMemberIpInfo", "linkWarnEnabled", "hideDCGray",
-  "previewEnabled", "readPostsHighlightEnabled", "hideAnonymousEnabled", "hideForeignIpEnabled", "gamemecaBlockEnabled", "doryBlockEnabled", "noticeBlockEnabled", "compactListEnabled", "contentCenteringEnabled", "dcbQuickMenu",
+  "previewEnabled", "previewLiteEnabled", "readPostsHighlightEnabled", "hideAnonymousEnabled", "hideForeignIpEnabled", "gamemecaBlockEnabled", "doryBlockEnabled", "noticeBlockEnabled", "compactListEnabled", "contentCenteringEnabled", "dcbQuickMenu",
   "userMemoEnabled", "userMemos",
   IMAGE_BLOCK_CONFIG_KEY, IMAGE_BLOCK_RECORD_KEY, IMAGE_BLOCK_AUTHOR_TARGET_KEY, IMAGE_ACCOUNT_RULE_KEY,
   DCCON_BLOCK_STATE_KEY,
@@ -243,6 +243,7 @@ const BACKUP_DEFAULTS = {
   linkWarnEnabled: true,
   hideDCGray: undefined,
   previewEnabled: true,
+  previewLiteEnabled: true,
   readPostsHighlightEnabled: true,
   hideAnonymousEnabled: false,
   hideForeignIpEnabled: false,
@@ -343,6 +344,7 @@ const contentCenteringEl = document.getElementById("contentCenteringEnabled");
 const userMemoEnabledEl = document.getElementById("userMemoEnabled");
 
 const previewEnabledEl = document.getElementById("previewEnabled");
+const previewLiteEnabledEl = document.getElementById("previewLiteEnabled");
 const readPostsHighlightEnabledEl = document.getElementById("optionReadPostsHighlightEnabled");
 const readPostsHighlightController = UI_SETTINGS_CACHE?.booleanSetting?.(
   "readPostsHighlightEnabled",
@@ -2200,6 +2202,12 @@ if (hideTextConEl) {
   });
 }
 
+if (previewLiteEnabledEl) {
+  previewLiteEnabledEl.addEventListener("change", e => {
+    chrome.storage.sync.set({ previewLiteEnabled: !!e.target.checked });
+  });
+}
+
 if (previewEnabledEl) {
   previewEnabledEl.addEventListener("change", e => {
     chrome.storage.sync.set({ previewEnabled: !!e.target.checked });
@@ -2382,6 +2390,7 @@ function applyOptionsSettings(conf = {}, { refreshAsync = true } = {}) {
     hideDccon = false,
     hideTextCon = false,
     previewEnabled = true,
+    previewLiteEnabled = true,
     readPostsHighlightEnabled = true,
     hideAnonymousEnabled = false,
     hideForeignIpEnabled = false,
@@ -2437,6 +2446,10 @@ function applyOptionsSettings(conf = {}, { refreshAsync = true } = {}) {
   if (hideDcconEl) hideDcconEl.checked = !!hideDccon;
   if (hideTextConEl) hideTextConEl.checked = !!hideTextCon;
   if (previewEnabledEl) previewEnabledEl.checked = !!previewEnabled;
+  if (previewLiteEnabledEl) {
+    previewLiteEnabledEl.checked = previewLiteEnabled !== false;
+    previewLiteEnabledEl.disabled = previewEnabled === false;
+  }
   if (readPostsHighlightController) {
     readPostsHighlightController.render(readPostsHighlightEnabled !== false);
   } else if (readPostsHighlightEnabledEl) {
@@ -2595,6 +2608,8 @@ chrome.storage.onChanged.addListener((changes, area) => {
       hideTextConEl.checked = !!changes.hideTextCon.newValue;
     }
 
+    if (changes.previewLiteEnabled && previewLiteEnabledEl) previewLiteEnabledEl.checked = changes.previewLiteEnabled.newValue !== false;
+    if (changes.previewEnabled && previewLiteEnabledEl) previewLiteEnabledEl.disabled = changes.previewEnabled.newValue === false;
     if (changes.previewEnabled && previewEnabledEl) {
       previewEnabledEl.checked = changes.previewEnabled.newValue !== false;
     }

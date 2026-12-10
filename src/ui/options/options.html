@@ -1453,12 +1453,25 @@
       </div>
   </section>
 
-  <section class="card">
+  <section class="card stack">
     <h2>🖥️ 페이지 미리보기</h2>
-    <div class="row" style="justify-content:space-between;align-items:center">
-      <span class="note">게시글을 새 탭 없이 오버레이로 미리봅니다. 사용하고싶지 않으면 끌 수 있습니다.</span>
+    <div class="setting-row">
+      <div class="setting-copy">
+        <strong id="previewEnabledLabel">페이지 미리보기</strong>
+        <span id="previewEnabledDescription">게시글 제목을 우클릭하면 제목·본문·댓글을, 댓글 수를 우클릭하면 제목과 댓글만 새 탭 없이 오버레이로 미리봅니다.</span>
+      </div>
       <label class="switch" title="페이지 미리보기">
-        <input type="checkbox" id="previewEnabled">
+        <input type="checkbox" id="previewEnabled" aria-labelledby="previewEnabledLabel" aria-describedby="previewEnabledDescription">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <div class="setting-row">
+      <div class="setting-copy">
+        <strong id="previewLiteEnabledLabel">미리보기 라이트</strong>
+        <span id="previewLiteEnabledDescription">제목에 마우스를 1초 이상 올리면 제목·본문·사진·움짤·동영상·개추/비추 수와 댓글을 확인합니다. 댓글 수에 올리면 제목과 댓글만 표시합니다. 댓글은 자동으로 불러오며, 미리보기 중 자동 새로고침을 일시중지합니다. 기본으로 켜져 있습니다.</span>
+      </div>
+      <label class="switch" title="미리보기 라이트">
+        <input type="checkbox" id="previewLiteEnabled" aria-labelledby="previewLiteEnabledLabel" aria-describedby="previewLiteEnabledDescription">
         <span class="slider"></span>
       </label>
     </div>

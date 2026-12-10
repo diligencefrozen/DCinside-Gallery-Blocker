@@ -1124,6 +1124,13 @@
     applyState(changes[Store.STATE_KEY].newValue || Store.emptyState());
   });
 
+  // Preview Lite is an owned subtree, so the generic mutation scanner skips it.
+  // Its explicit content event applies saved individual/group DCCon blocks.
+  document.addEventListener("dcb-preview-content", event => {
+    const root = event.detail?.root;
+    if (root?.closest?.("#dcb-preview-lite")) processScope(root);
+  });
+
   ensureStyle();
   setInitialGuard(true);
 

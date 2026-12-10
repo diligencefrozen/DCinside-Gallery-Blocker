@@ -162,9 +162,9 @@
       .${UI}-info strong{color:#e5edf8;font-size:12px;line-height:1.3}
       .${UI}-info button{width:100%;min-height:30px;background:#ff4d6d;color:#fff}
       .${UI}-empty{padding:42px 20px;text-align:center;color:#94a3b8;font-weight:750}
-      #dcb-preview-overlay .dcbpv-article .${UI}-frame{display:block;width:max-content;max-width:100%;margin:10px auto}
-      #dcb-preview-overlay .dcbpv-article .${UI}-frame>img,#dcb-preview-overlay .dcbpv-article .${UI}-frame>video,#dcb-preview-overlay .dcbpv-article .${UI}-frame>iframe{margin:0!important}
-      #dcb-preview-overlay .dcbpv-article>.${UI}-notice{margin:10px 0}
+      :is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-article .${UI}-frame{display:block;width:max-content;max-width:100%;margin:10px auto}
+      :is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-article .${UI}-frame>img,:is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-article .${UI}-frame>video,:is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-article .${UI}-frame>iframe{margin:0!important}
+      :is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-article>.${UI}-notice{margin:10px 0}
     `;
     const host = document.head || document.documentElement;
     if (!host) {
@@ -181,7 +181,7 @@
   function previewRootFor(subject) {
     if (!subject || subject === document) return null;
     const node = subject.nodeType === 1 ? subject : subject.parentElement;
-    return node?.closest?.("#dcb-preview-overlay") || null;
+    return node?.closest?.(":is(#dcb-preview-overlay,#dcb-preview-lite)") || null;
   }
 
   function authorBox(subject = null) {
@@ -299,9 +299,9 @@
     const selector = [
       ".writing_view_box img", ".writing_view_box video", ".writing_view_box iframe",
       ".write_div img", ".write_div video", ".write_div iframe",
-      "#dcb-preview-overlay .dcbpv-article img",
-      "#dcb-preview-overlay .dcbpv-article video",
-      "#dcb-preview-overlay .dcbpv-article iframe"
+      ":is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-article img",
+      ":is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-article video",
+      ":is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-article iframe"
     ].join(",");
     if (base.nodeType === 9 || base.nodeType === 11) return $$(selector, base);
     if (base.nodeType !== 1) return [];
@@ -532,7 +532,7 @@
     const src = mediaUrl(el);
     frame.dataset.ibxSource = src;
     frame.dataset.ibxAuthorPeek = frame.dataset.ibxPeek = "1";
-    const overlay = el.closest("#dcb-preview-overlay");
+    const overlay = el.closest(":is(#dcb-preview-overlay,#dcb-preview-lite)");
     if (overlay) {
       if (peekPost !== overlay.dataset.dcbpvUrl) previewPeeks.clear();
       peekPost = overlay.dataset.dcbpvUrl;
@@ -767,7 +767,7 @@
       delete frame.dataset.ibxAuthorPeek;
       frame.dataset.ibxSource = src;
     }
-    const overlay = el.closest("#dcb-preview-overlay");
+    const overlay = el.closest(":is(#dcb-preview-overlay,#dcb-preview-lite)");
     if (overlay && peekPost === overlay.dataset.dcbpvUrl && previewPeeks.has(src)) {
       frame.dataset.ibxAuthorPeek = frame.dataset.ibxPeek = "1";
     }
@@ -986,18 +986,20 @@
 
   let pendingArticle = null;
   let previewFrame = 0;
-  document.addEventListener("dcb-preview-state", event => {
+  const onPreviewClosed = event => {
     if (event.detail?.open) return;
     previewPeeks.clear();
     peekPost = "";
     cancelAnimationFrame(previewFrame);
     previewFrame = 0;
     pendingArticle = null;
-  });
+  };
+  document.addEventListener("dcb-preview-state", onPreviewClosed);
+  document.addEventListener("dcb-preview-lite-state", onPreviewClosed);
   document.addEventListener("dcb-preview-content", event => {
     if (!config.enabled) return;
     const root = event.detail?.root;
-    const post = root?.closest?.("#dcb-preview-overlay")?.dataset.dcbpvUrl;
+    const post = root?.closest?.(":is(#dcb-preview-overlay,#dcb-preview-lite)")?.dataset.dcbpvUrl;
     if (post && peekPost && post !== peekPost) { previewPeeks.clear(); peekPost = ""; }
     const article = root?.closest?.(".dcbpv-article") || root?.querySelector?.(".dcbpv-article");
     if (!article) return;

@@ -1579,6 +1579,7 @@ async function applyInstalledSettings({ reason, previousVersion }, epoch) {
       "dcbFontScale",
       "dcbApplyFontToDc",
       "previewEnabled",
+      "previewLiteEnabled",
       "showMemberIpInfo",
       "userMemoEnabled",
       "recentPostsEnabled",
@@ -1652,6 +1653,7 @@ async function applyInstalledSettings({ reason, previousVersion }, epoch) {
     }
 
     if (typeof seed.previewEnabled === "undefined") patch.previewEnabled = true;
+    if (typeof seed.previewLiteEnabled === "undefined") patch.previewLiteEnabled = true;
 
     if (typeof seed.showMemberIpInfo === "undefined") {
       patch.showMemberIpInfo = true;
@@ -2704,6 +2706,25 @@ const DCB_FETCH_ALLOWED_HOSTS = new Set([
 ]);
 const DCB_FETCH_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const dcbReadRequests = new Map();
+// Automatic hover reads are deliberately more conservative than manual preview.
+const DCB_LITE_MIN_GAP_MS = 5000;
+const DCB_LITE_BACKOFF_MS = 120000;
+let dcbPreviewLastReadAt = 0;
+let dcbLiteCooldownUntil = 0;
+const DCB_LITE_SESSION_KEY = 'dcbPreviewLiteGuardV1';
+// MV3 workers can be suspended before a two-minute backoff expires.
+const dcbLiteGuardReady = chrome.storage?.session?.get
+  ? Promise.resolve(chrome.storage.session.get(DCB_LITE_SESSION_KEY)).then(stored => {
+      const guard = stored?.[DCB_LITE_SESSION_KEY];
+      dcbPreviewLastReadAt = Math.max(dcbPreviewLastReadAt, Number(guard?.lastReadAt) || 0);
+      dcbLiteCooldownUntil = Math.max(dcbLiteCooldownUntil, Number(guard?.cooldownUntil) || 0);
+    }).catch(() => {}) : null;
+function dcbPersistLiteGuard(){
+  if (!chrome.storage?.session?.set) return;
+  void Promise.resolve(chrome.storage.session.set({[DCB_LITE_SESSION_KEY]:{
+    lastReadAt:dcbPreviewLastReadAt,cooldownUntil:dcbLiteCooldownUntil
+  }})).catch(() => {});
+}
 function dcbReadAllowed(target, method, body = '') {
   if (!/^https?:$/.test(target.protocol) || target.username || target.password || target.port) return false;
   if (target.hostname === 'gall.dcinside.com') {
@@ -2852,23 +2873,64 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (dcbReadRequests.has(key) || [...dcbReadRequests.values()].filter(entry => entry.owner === owner).length >= 8) {
     sendResponse({ok:false,status:0,error:'동시 요청 제한입니다.',text:''}); return;
   }
+  const lite = msg.previewLite === true;
+  let liteArticle = false;
+  if (lite) {
+    let target;
+    try { target = new URL(msg.url); } catch (_) {}
+    const method = msg.method || 'GET';
+    const article = target && /^\/(?:mgallery\/|mini\/|person\/)?board\/view\/?$/.test(target.pathname) && method === 'GET';
+    const fields = new URLSearchParams(msg.body || '');
+    let ref;
+    try { ref = new URL(msg.referrer); } catch (_) {}
+    const comments = target && /^\/board\/comment\/?$/.test(target.pathname) && method === 'POST' && !target.search
+      && ref?.protocol === 'https:' && ref.hostname === 'gall.dcinside.com' && dcbReadAllowed(ref,'GET')
+      && /^\/(?:mgallery\/|mini\/|person\/)?board\/view\/?$/.test(ref.pathname)
+      && fields.get('id') === ref.searchParams.get('id') && fields.get('no') === ref.searchParams.get('no')
+      && /^[1-9]\d{0,5}$/.test(fields.get('comment_page') || '');
+    if (sender.frameId !== 0 || !target || target.protocol !== 'https:' || target.hostname !== 'gall.dcinside.com'
+      || !(article || comments) || String(msg.body || '').length > 16384 || !dcbReadAllowed(target, method, msg.body || '')) {
+      sendResponse({ok:false,status:0,error:'허용되지 않은 라이트 미리보기 요청입니다.',text:''}); return;
+    }
+    liteArticle = Boolean(article);
+  }
   const controller = new AbortController();
   dcbReadRequests.set(key, {owner, tabId:sender.tab.id, controller});
-
-  dcbFetchDcinsideHtml(msg.url, {
-    signal: controller.signal,
-    cache: msg.cache,
-    method: msg.method,
-    body: msg.body,
-    headers: msg.headers,
-    accept: msg.accept,
-    referrer: msg.referrer
-  })
-    .then((result) => sendResponse(result))
-    .catch((error) => {
-      const message = error?.message || String(error);
-      sendResponse({ ok: false, status: 0, error: message, text: "" });
-    }).finally(() => dcbReadRequests.delete(key));
+  const run = async () => {
+    try {
+      if (lite) {
+        if (dcbLiteGuardReady) await dcbLiteGuardReady;
+        if (controller.signal.aborted) { sendResponse({ok:false,status:0,error:'요청 취소',text:''}); return; }
+        const now = Date.now();
+        if (now < dcbLiteCooldownUntil) {
+          sendResponse({ok:false,status:0,error:'미리보기 사용 불가',text:''}); return;
+        }
+        // Validated read-only comments are a continuation of an open article,
+        // not a new hover read. Fetch them without artificial pacing.
+        if (liteArticle) {
+          const gap = DCB_LITE_MIN_GAP_MS - (now - dcbPreviewLastReadAt);
+          const busy = [...dcbReadRequests.keys()].some(id=>id!==key);
+          if (gap > 0 || busy) {
+            sendResponse({ok:false,status:0,error:'미리보기 대기',liteGateWaitMs:Math.max(gap,busy?500:0,50),text:''}); return;
+          }
+        }
+      }
+      dcbPreviewLastReadAt = Date.now();
+      if (lite) dcbPersistLiteGuard();
+      const result = await dcbFetchDcinsideHtml(msg.url, {
+        signal: controller.signal, cache: msg.cache, method: msg.method, body: msg.body,
+        headers: msg.headers, accept: msg.accept, referrer: msg.referrer
+      });
+      if ([403, 429, 503].includes(result.status)) {
+        dcbLiteCooldownUntil = Date.now() + DCB_LITE_BACKOFF_MS;
+        dcbPersistLiteGuard();
+      }
+      sendResponse(result);
+    } catch(error) {
+      sendResponse({ok:false,status:0,error:error?.message || String(error),text:''});
+    } finally { dcbReadRequests.delete(key); }
+  };
+  void run();
 
   return true;
 });

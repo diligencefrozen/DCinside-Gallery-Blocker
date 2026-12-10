@@ -11,6 +11,7 @@ const hideImgCmtToggle = document.getElementById("hideImgComment");
 const hideDcconToggle = document.getElementById("hideDccon");
 const hideTextConToggle = document.getElementById("hideTextCon");
 const previewToggle = document.getElementById("previewEnabled");
+const previewLiteToggle = document.getElementById("previewLiteEnabled");
 const autoRefreshToggle = document.getElementById("autoRefreshEnabled");
 const readPostsHighlightToggle = document.getElementById("popupReadPostsHighlightEnabled");
 const autoRefreshIntervalNum = document.getElementById("autoRefreshIntervalNum");
@@ -114,6 +115,7 @@ const DEFAULTS = {
   hideDccon: false,
   hideTextCon: false,
   previewEnabled: true,
+  previewLiteEnabled: true,
 
   keywordBlockEnabled: false,
   blockedKeywords: [],
@@ -1585,6 +1587,7 @@ function applyPopupSettings(conf = {}, { refreshAsync = true } = {}) {
     hideDccon,
     hideTextCon,
     previewEnabled,
+    previewLiteEnabled,
     keywordBlockEnabled,
     blockedKeywords,
     keywordBlockTargets,
@@ -1622,6 +1625,8 @@ function applyPopupSettings(conf = {}, { refreshAsync = true } = {}) {
   setChecked(hideDcconToggle, hideDccon);
   setChecked(hideTextConToggle, hideTextCon);
   setChecked(previewToggle, previewEnabled);
+  setChecked(previewLiteToggle, previewLiteEnabled !== false);
+  if (previewLiteToggle) previewLiteToggle.disabled = previewEnabled === false;
 
   setChecked(keywordBlockToggle, keywordBlockEnabled);
   renderKeywordTargets(keywordBlockTargets);
@@ -1790,6 +1795,10 @@ if (hideDcconToggle) {
 
 if (hideTextConToggle) {
   hideTextConToggle.onchange = (e) => chrome.storage.sync.set({ hideTextCon: !!e.target.checked });
+}
+
+if (previewLiteToggle) {
+  previewLiteToggle.onchange = e => chrome.storage.sync.set({ previewLiteEnabled: !!e.target.checked });
 }
 
 if (previewToggle) {
@@ -2181,7 +2190,11 @@ chrome.storage.onChanged.addListener((c, a) => {
     if (c.hideImgComment) setChecked(hideImgCmtToggle, c.hideImgComment.newValue);
     if (c.hideDccon) setChecked(hideDcconToggle, c.hideDccon.newValue);
     if (c.hideTextCon) setChecked(hideTextConToggle, c.hideTextCon.newValue);
-    if (c.previewEnabled) setChecked(previewToggle, c.previewEnabled.newValue !== false);
+    if (c.previewEnabled) {
+      setChecked(previewToggle, c.previewEnabled.newValue !== false);
+      if (previewLiteToggle) previewLiteToggle.disabled = c.previewEnabled.newValue === false;
+    }
+    if (c.previewLiteEnabled) setChecked(previewLiteToggle, c.previewLiteEnabled.newValue !== false);
 
     if (c.keywordBlockEnabled) {
       setChecked(keywordBlockToggle, c.keywordBlockEnabled.newValue);

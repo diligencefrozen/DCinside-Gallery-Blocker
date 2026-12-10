@@ -373,7 +373,7 @@
 
     if (!key) return null;
     if (hasGalleryMemos) {
-      const url = writer.closest("#dcb-preview-overlay")?.dataset.dcbpvUrl || location.href;
+      const url = writer.closest(":is(#dcb-preview-overlay,#dcb-preview-lite)")?.dataset.dcbpvUrl || location.href;
       const gallery = new URL(url, location.href).searchParams.get("id");
       const scoped = `gallery:${gallery}:${key}`;
       if (gallery && Object.hasOwn(memoMap, scoped)) key = scoped;

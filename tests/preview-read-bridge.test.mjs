@@ -5,11 +5,11 @@ import fs from 'node:fs';
 import {randomUUID} from 'node:crypto';
 const source=fs.readFileSync('src/background/background.js','utf8');
 const bridge=source.slice(source.indexOf('const DCB_FETCH_ALLOWED_HOSTS'),source.indexOf('/* ───── 실베 원출처 확인'));
-function fixture(fetch){
+function fixture(fetch,session){
   const listeners=[],removed=[],updated=[];
   const context=vm.createContext({URL,URLSearchParams,Headers,TextDecoder,AbortController,setTimeout,clearTimeout,DCB_FETCH_TIMEOUT_MS:500,
     accountSignalSenderAllowed:sender=>new URL(sender.url).origin==='https://gall.dcinside.com',fetch,
-    chrome:{runtime:{id:'extension',onMessage:{addListener:fn=>listeners.push(fn)}},tabs:{onRemoved:{addListener:fn=>removed.push(fn)},onUpdated:{addListener:fn=>updated.push(fn)}}}});
+    chrome:{storage:{session},runtime:{id:'extension',onMessage:{addListener:fn=>listeners.push(fn)}},tabs:{onRemoved:{addListener:fn=>removed.push(fn)},onUpdated:{addListener:fn=>updated.push(fn)}}}});
   vm.runInContext(bridge+';globalThis.read={dcbReadAllowed,dcbReadBoundedText,dcbReadRequests};',context);
   const sender={id:'extension',tab:{id:7},frameId:0,documentId:'document',url:'https://gall.dcinside.com/board/lists/?id=test'};
   return {read:context.read,sender,removed,updated,request:(message,from=sender)=>new Promise(resolve=>listeners[0](message,from,resolve))};
@@ -48,4 +48,55 @@ test('bounded response reader rejects oversized streaming data and malformed sen
   await assert.rejects(()=>app.read.dcbReadBoundedText(new Response(new Uint8Array(8*1024*1024+1))),/크기/);
   for(const sender of [{...app.sender,id:'other'},{...app.sender,tab:null},{...app.sender,url:'https://example.com/'}])assert.equal((await app.request({type:'dcb.fetchText',requestId:randomUUID(),url},sender)).ok,false);
   assert.equal(calls,0);
+});
+
+test('lite preview uses one globally paced read and backs off after a server restriction',async()=>{
+  let calls=0;const app=fixture(async()=>{calls++;return new Response('limited',{status:429});});
+  const lite={type:'dcb.fetchText',url,previewLite:true};
+  assert.equal((await app.request({...lite,requestId:randomUUID()})).status,429);
+  assert.equal((await app.request({...lite,requestId:randomUUID()},{...app.sender,tab:{id:8}})).ok,false);
+  assert.equal((await app.request({...lite,requestId:randomUUID(),method:'POST'})).ok,false);
+  assert.equal(calls,1);
+});
+
+test('lite preview is refused while another tab is reading and manual reads remain available',async()=>{
+  let calls=0,finish;const app=fixture(()=>{calls++;return new Promise(resolve=>{finish=()=>resolve(new Response('ok'));});});
+  const pending=app.request({type:'dcb.fetchText',url,requestId:randomUUID()});
+  const other={...app.sender,tab:{id:8}};
+  const gate=await app.request({type:'dcb.fetchText',url,requestId:randomUUID(),previewLite:true},other);
+  assert.equal(gate.ok,false);assert.ok(gate.liteGateWaitMs>0);
+  assert.equal(calls,1);finish();await pending;
+  const manual=app.request({type:'dcb.fetchText',url,requestId:randomUUID()},other);finish();assert.equal((await manual).ok,true);
+  assert.equal(calls,2);
+});
+
+ test('lite cooldown is restored after a background worker restart',async()=>{
+  let calls=0;const store={dcbPreviewLiteGuardV1:{lastReadAt:Date.now()-30000,cooldownUntil:Date.now()+90000}};
+  const app=fixture(async()=>{calls++;return new Response('ok');},{get:async()=>store,set:async patch=>Object.assign(store,patch)});
+  const result=await app.request({type:'dcb.fetchText',url,previewLite:true,requestId:randomUUID()});
+  assert.equal(result.ok,false);assert.equal(result.liteGateWaitMs,undefined);assert.equal(calls,0);
+});
+
+test('lite comment pages are read-only, article-bound and bypass article pacing',async()=>{
+  let calls=0;const app=fixture(async()=>{calls++;return new Response('{"total_cnt":0}');});
+  const comment={type:'dcb.fetchText',url:'https://gall.dcinside.com/board/comment/',previewLite:true,method:'POST',referrer:url,body:'id=test&no=123&comment_page=1'};
+  for(const invalid of [{...comment,body:'id=test&no=999&comment_page=1'}, {...comment,body:'id=test&no=123&comment_page=0'}, {...comment,referrer:'https://example.com/'}, {...comment,url:'https://gall.dcinside.com/board/forms/comment_submit'}, {...comment,body:'id=test&no=123&comment_page=1&mode=delete'}]){
+    assert.equal((await app.request({...invalid,requestId:randomUUID()})).ok,false);
+  }
+  assert.equal(calls,0);
+  assert.equal((await app.request({type:'dcb.fetchText',url,previewLite:true,requestId:randomUUID()})).ok,true);
+  assert.equal((await app.request({...comment,requestId:randomUUID()})).ok,true);
+  assert.equal((await app.request({...comment,body:'id=test&no=123&comment_page=2',requestId:randomUUID()})).ok,true);
+  assert.equal((await app.request({type:'dcb.fetchText',url,previewLite:true,requestId:randomUUID()},{...app.sender,tab:{id:8}})).ok,false);
+  assert.equal(calls,3);
+});
+test('actual server restriction blocks both lite article and comment requests after restart',async()=>{
+  let calls=0;const store={};const session={get:async()=>store,set:async patch=>Object.assign(store,patch)};
+  const app=fixture(async()=>{calls++;return new Response('limited',{status:503});},session);
+  const comment={type:'dcb.fetchText',url:'https://gall.dcinside.com/board/comment/',previewLite:true,method:'POST',referrer:url,body:'id=test&no=123&comment_page=2'};
+  assert.equal((await app.request({...comment,requestId:randomUUID()})).status,503);
+  const restarted=fixture(async()=>{calls++;return new Response('ok');},session);
+  assert.equal((await restarted.request({type:'dcb.fetchText',url,previewLite:true,requestId:randomUUID()})).ok,false);
+  assert.equal((await restarted.request({...comment,requestId:randomUUID()})).ok,false);
+  assert.equal(calls,1);
 });

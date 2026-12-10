@@ -158,7 +158,7 @@
     );
     if (listPost) return { kind: "post", target: listPost, showNotice: false };
 
-    const preview = writer.closest?.("#dcb-preview-overlay");
+    const preview = writer.closest?.(":is(#dcb-preview-overlay,#dcb-preview-lite)");
     if (preview) {
       const article = preview.querySelector(".dcbpv-article");
       if (article) return { kind: "post", target: article, showNotice: true };
@@ -980,7 +980,7 @@
     for (const uid of event.detail || []) refreshUid(uid);
     if (uidQueue.size) void drainUidQueue();
   });
-  document.addEventListener("dcb-preview-state", event => {
+  const onPreviewClosed = event => {
     if (event.detail?.open !== false || !uidQueue.size) return;
     for (const [key, entry] of uidQueue) {
       for (const [target] of entry.targets) {
@@ -989,7 +989,9 @@
       if (!entry.targets.size) uidQueue.delete(key);
     }
     scheduleQueueWake();
-  });
+  };
+  document.addEventListener("dcb-preview-state",onPreviewClosed);
+  document.addEventListener("dcb-preview-lite-state",onPreviewClosed);
   document.addEventListener("dcb-preview-content", event => {
     if (!enabled) return;
     applyCachedRoots(event.detail?.addedRows || [event.detail?.root]);

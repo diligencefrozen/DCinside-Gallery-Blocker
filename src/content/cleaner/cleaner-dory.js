@@ -58,14 +58,14 @@
         display: none !important;
       }
 
-      #dcb-preview-overlay .dcbpv-comment-item.dory,
-      #dcb-preview-overlay .dcbpv-comment-item.issuefeed,
-      #dcb-preview-overlay .dcbpv-comment-item:has(.gall_writer[data-nick="${BLOCKED_NICK}"]),
-      #dcb-preview-overlay .dcbpv-comment-item:has(.nickname.cmtboy),
-      #dcb-preview-overlay .dcbpv-comment-item:has(.comment_dory),
-      #dcb-preview-overlay .dcbpv-comment-item:has(.dory_txt),
-      #dcb-preview-overlay .dcbpv-comment-item:has([class*="issuefeed"]),
-      #dcb-preview-overlay .dcbpv-comment-item:has([id*="issuefeed"]) {
+      :is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-comment-item.dory,
+      :is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-comment-item.issuefeed,
+      :is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-comment-item:has(.gall_writer[data-nick="${BLOCKED_NICK}"]),
+      :is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-comment-item:has(.nickname.cmtboy),
+      :is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-comment-item:has(.comment_dory),
+      :is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-comment-item:has(.dory_txt),
+      :is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-comment-item:has([class*="issuefeed"]),
+      :is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-comment-item:has([id*="issuefeed"]) {
         display: none !important;
       }
     `;
@@ -131,7 +131,7 @@
     const commentLi = node.closest(
       "#focus_cmt li, .comment_wrap li, .cmt_list li, .reply_box li, .reply_list li, " +
       ".dccon_comment_box li, li.ub-content, li[id^='comment_li_'], li.dory, " +
-      "#dcb-preview-overlay .dcbpv-comment-item"
+      ":is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-comment-item"
     );
     if (commentLi) return commentLi;
 
@@ -149,7 +149,7 @@
   const COMMENT_CONTAINER_SELECTOR = [
     "#focus_cmt li", ".comment_wrap li", ".cmt_list li", ".reply_box li", ".reply_list li",
     ".dccon_comment_box li", "li.ub-content", "li[id^='comment_li_']", "li.dory",
-    "#dcb-preview-overlay .dcbpv-comment-item"
+    ":is(#dcb-preview-overlay,#dcb-preview-lite) .dcbpv-comment-item"
   ].join(",");
 
   const DORY_CANDIDATE_SELECTOR = '.dory, .comment_dory, .dory_txt, .nickname.cmtboy, .issuefeed, [class*="issuefeed"], [id*="issuefeed"], [data-type*="issuefeed"], [data-comment-type*="issuefeed"], .gall_writer, .ub-writer';

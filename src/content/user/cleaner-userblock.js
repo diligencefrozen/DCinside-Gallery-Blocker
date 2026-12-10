@@ -754,7 +754,7 @@
       const groups = new Map();
       const seen = new Set();
       document.querySelectorAll(NATIVE_REPLY_ROWS).forEach(node => {
-        if (node.closest("#dcb-preview-overlay,.dcbpv-panel,[data-dcb-owned='preview']")) return;
+        if (node.closest(":is(#dcb-preview-overlay,#dcb-preview-lite),.dcbpv-panel,[data-dcb-owned='preview']")) return;
         const owner = findCommentOwner(node);
         if (!owner || seen.has(owner)) return;
         const id = nativeRowId(owner);
@@ -869,7 +869,7 @@
     const scope = writer.closest?.(".view_content_wrap,.gallview_wrap,.view_wrap,.gallview,article") || writer.ownerDocument;
     const surfaces = new Set([owner]);
     scope.querySelectorAll?.("#write_div,.write_div,.writing_view_box,.write_view,#dgn_content_de").forEach((body) => {
-      if (body.closest?.("#dcb-preview-overlay,.dcbpv-panel,[data-dcb-owned='preview']")) return;
+      if (body.closest?.(":is(#dcb-preview-overlay,#dcb-preview-lite),.dcbpv-panel,[data-dcb-owned='preview']")) return;
       if (body.closest?.(COMMENT_ROOT_SELECTOR) || body.querySelector?.(COMMENT_ROOT_SELECTOR)) return;
       surfaces.add(body);
     });
@@ -903,7 +903,7 @@
     candidates.forEach((node) => {
       // Preview author matching belongs to the preview bridge. A native full
       // scan must never resolve preview identities to the underlying page.
-      if (node.closest?.("#dcb-preview-overlay,.dcbpv-panel,[data-dcb-owned='preview']")) return;
+      if (node.closest?.(":is(#dcb-preview-overlay,#dcb-preview-lite),.dcbpv-panel,[data-dcb-owned='preview']")) return;
       const writer =
         (node.matches?.(authorSelector) ? node : null) ||
         node.closest?.(authorSelector) ||
