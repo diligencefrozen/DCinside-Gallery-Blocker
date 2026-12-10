@@ -189,6 +189,11 @@
         align-items: center !important;
         justify-content: flex-start;
         position: relative !important;
+        /* The compacted gallery header or list sibling can retain a transparent
+           positioned layer over the toolbar. Keep native controls above it. */
+        z-index: 10 !important;
+        pointer-events: auto !important;
+        overflow: visible !important;
         width: 100% !important;
         min-width: 0 !important;
         max-width: 100% !important;
@@ -213,6 +218,16 @@
       }
       #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array) > :is(.array_tab,.left_box) {
         flex-shrink: 0 !important;
+      }
+      /* Preserve the native inline handlers and popup anchors. The subject
+         list lives inside .center_box > .inner in minor galleries. */
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array) > .center_box > .inner {
+        position: relative !important;
+        overflow: visible !important;
+        pointer-events: auto !important;
+      }
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array) :is(.array_tab button,.list_array a,.center_box a,.btn_subject_more,.select_area a,.option_box a,.btn_write) {
+        pointer-events: auto !important;
       }
       /* Decorative/clearfix pseudo-elements must never intercept a click.
          Keep native handlers and dropdowns intact. */
