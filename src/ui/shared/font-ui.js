@@ -60,8 +60,8 @@
     if (fontPreview) fontPreview.title = `${family} · ${scale}% 미리보기`;
     if (fontHint) {
       fontHint.textContent = conf.dcbApplyFontToDc === true
-        ? `제목·본문·댓글에 ${scale}%로 적용 중. 끄면 원래 글꼴과 크기로 돌아갑니다.`
-        : "디시 기본 글꼴 사용 중. 켜면 선택한 글꼴과 크기를 적용합니다.";
+        ? (scale === 100 ? "글꼴만 변경 중 · 원래 글자 크기 유지(100%)." : `선택한 글꼴 적용 중 · 원래 글자 크기의 ${scale}%.`)
+        : "디시 기본 글꼴 사용 중. 100%에서는 글꼴만 변경합니다.";
     }
   }
 

@@ -62,8 +62,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
   const previewMovieRequests = new Set();
   const previewMovieSources = new WeakMap();
   const previewImageFallbacks = new WeakMap();
-  const previewVideoControls = new WeakMap();
   let previewVideoId = 0;
+  let previewVideoObserver = null;
+  const activePreviewVideos = new Map();
   let parkedImages = null;
   let parkedImageTimer = 0;
 
@@ -316,9 +317,12 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
     style.textContent = `
       #${OVERLAY_ID}{--dcbpv-page:#fbfcfe;--dcbpv-surface:#f1f5f9;--dcbpv-line:#d8e0ea;--dcbpv-text:#253047;--dcbpv-muted:#526176;--dcbpv-link:#3158a6}
       #${OVERLAY_ID}{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(2,6,23,.58);backdrop-filter:blur(9px);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light}
+      /* Use a larger reading surface; the existing board-wide style is mounted
+         only while contentCenteringEnabled is active. No extra storage read. */
+      :root:has(> head > #dcb-board-wide-style, > #dcb-board-wide-style) > #${OVERLAY_ID}{--dcbpv-panel-max-width:1440px}
       #${OVERLAY_ID} *{box-sizing:border-box}
       #${OVERLAY_ID}.dcbpv-enter{animation:dcbpv-fade .16s ease-out}
-      #${OVERLAY_ID} .dcbpv-panel{--dcbpv-thread-indent:32px;width:min(1000px,100%);min-width:0;max-height:94dvh;display:flex;flex-direction:column;overflow:hidden;border-radius:16px;background:#fbfcfe;color:#1f2937;box-shadow:0 24px 80px rgba(0,0,0,.28)}
+      #${OVERLAY_ID} .dcbpv-panel{--dcbpv-thread-indent:32px;width:min(var(--dcbpv-panel-max-width,1240px),100%);min-width:0;height:min(92dvh,100%);max-height:100%;display:flex;flex-direction:column;overflow:hidden;border-radius:8px;background:#fbfcfe;color:#1f2937;box-shadow:0 24px 80px rgba(0,0,0,.28)}
       #${OVERLAY_ID}.dcbpv-enter .dcbpv-panel{animation:dcbpv-pop .18s ease-out}
       #${OVERLAY_ID} .dcbpv-header{display:grid;grid-template-columns:minmax(0,1fr) auto;flex-shrink:0;gap:10px 16px;align-items:start;padding:24px 32px 20px;border-bottom:1px solid #e2e8f0;background:#fbfcfe}
       #${OVERLAY_ID} .dcbpv-heading{display:contents}
@@ -332,7 +336,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       #${OVERLAY_ID} .dcbpv-icons{grid-column:2;grid-row:1;display:flex;gap:6px;flex:0 0 auto}
       #${OVERLAY_ID} .dcbpv-icon{width:34px;height:34px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;color:#64748b;cursor:pointer;font-size:16px;line-height:1;transition:.12s}
       #${OVERLAY_ID} .dcbpv-icon:hover{background:#f8fafc;border-color:#cbd5e1;color:#0f172a;transform:translateY(-1px)}
-      #${OVERLAY_ID} .dcbpv-scroll{min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;padding:28px 32px 12px;background:#fbfcfe;overscroll-behavior:contain;scrollbar-gutter:stable}
+      #${OVERLAY_ID} .dcbpv-scroll{flex:1 1 auto;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;padding:28px 32px 12px;background:#fbfcfe;overscroll-behavior:contain;scrollbar-gutter:stable}
       #${OVERLAY_ID} :is(button,a,input,[tabindex]):focus-visible{outline:3px solid #2563eb;outline-offset:3px}
       #${OVERLAY_ID} .dcbpv-scroll::-webkit-scrollbar{width:8px}#${OVERLAY_ID} .dcbpv-scroll::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:999px}
       #${OVERLAY_ID} .dcbpv-section{margin:0 0 24px}
@@ -362,6 +366,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       #${OVERLAY_ID} .dcbpv-composer button:disabled,#${OVERLAY_ID} .dcbpv-reply-button:disabled{opacity:.5;cursor:default}
       #${OVERLAY_ID} .dcbpv-html{font-size:15.5px;line-height:1.8;color:#273449;word-break:normal;overflow-wrap:anywhere;min-width:0;max-width:100%;white-space:normal}
       #${OVERLAY_ID} .dcbpv-article{max-width:820px;margin:0 auto}
+      #${OVERLAY_ID} .dcbpv-article:has(.dcbpv-video-player,.dcbpv-movie-wrap,.dcbpv-youtube-wrap){max-width:1120px}
+      :root:has(> head > #dcb-board-wide-style, > #dcb-board-wide-style) #${OVERLAY_ID} .dcbpv-article:has(.dcbpv-video-player,.dcbpv-movie-wrap,.dcbpv-youtube-wrap){max-width:1280px}
       #${OVERLAY_ID} .dcbpv-article :is(div,p,span,a,blockquote,ul,ol,li){max-width:100%;overflow-wrap:anywhere}
       #${OVERLAY_ID} .dcbpv-article pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
       #${OVERLAY_ID} .dcbpv-article table{display:block;max-width:100%;overflow-x:auto}
@@ -383,8 +389,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       #${OVERLAY_ID} .dcbpv-html img.dcbpv-img-broken{min-height:80px;background:repeating-linear-gradient(45deg,#f8fafc,#f8fafc 8px,#eef2f7 8px,#eef2f7 16px);border:1px dashed #cbd5e1}
       #${OVERLAY_ID} .dcbpv-html iframe{display:block;width:min(100%,720px)!important;aspect-ratio:16/9;min-height:0;margin:10px auto;border-radius:10px;background:#000}
       #${OVERLAY_ID} .dcbpv-html iframe.dcbpv-poll-frame{width:min(100%,var(--dcbpv-poll-width,459px))!important;height:min(var(--dcbpv-poll-height,437px),75dvh)!important;min-height:min(var(--dcbpv-poll-height,437px),75dvh)!important;aspect-ratio:auto!important;margin:10px auto;border:1px solid #e5e7eb;border-radius:10px;background:#fff;overflow:auto}
-      #${OVERLAY_ID} .dcbpv-html .dcbpv-youtube-wrap{display:block!important;width:100%!important;max-width:720px!important;margin:14px auto!important}
-      #${OVERLAY_ID} .dcbpv-html .dcbpv-youtube-player{position:relative!important;width:100%!important;height:auto!important;aspect-ratio:16/9;overflow:hidden!important;border-radius:10px;background:#000}
+      #${OVERLAY_ID} .dcbpv-html .dcbpv-youtube-wrap{--dcbpv-youtube-ratio:1.7777778;--dcbpv-youtube-height:max(80px,min(70dvh,calc(92dvh - 210px)));display:block!important;width:min(100%,calc(var(--dcbpv-youtube-ratio) * var(--dcbpv-youtube-height)))!important;max-width:100%!important;margin:14px auto!important}
+      #${OVERLAY_ID} .dcbpv-html .dcbpv-youtube-wrap[data-dcbpv-youtube-shorts="1"]{--dcbpv-youtube-ratio:.5625}
+      #${OVERLAY_ID} .dcbpv-html .dcbpv-youtube-player{position:relative!important;width:100%!important;height:auto!important;aspect-ratio:var(--dcbpv-youtube-ratio);overflow:hidden!important;border-radius:10px;background:#000}
       #${OVERLAY_ID} .dcbpv-html iframe.dcbpv-youtube-frame{position:absolute!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;margin:0!important;border:0!important;border-radius:0;transform:none!important;pointer-events:auto!important}
       #${OVERLAY_ID} .dcbpv-html .dcbpv-youtube-note{margin:6px 0 0!important;color:#64748b;font-size:11px!important;line-height:1.5!important;text-align:right}
       #${OVERLAY_ID} .dcbpv-youtube-note a{color:#475569;text-decoration:underline;text-underline-offset:2px}
@@ -399,16 +406,25 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       #${OVERLAY_ID} .dcbpv-pum-card .cloned_subject h4{margin:0 0 8px;color:#0f172a;font-size:15px;line-height:1.5}
       #${OVERLAY_ID} .dcbpv-pum-card .cloned_card_body p{display:block!important;margin:0;color:#475569;line-height:1.65;white-space:normal!important}
       #${OVERLAY_ID} .dcbpv-pum-card .cloned_media:empty{display:none}
-      #${OVERLAY_ID} .dcbpv-movie-wrap{width:min(100%,720px);margin:14px auto;overflow:hidden;border:1px solid #e5e7eb;border-radius:10px;background:#000}
+      #${OVERLAY_ID} .dcbpv-movie-wrap{width:min(100%,720px);margin:14px auto;overflow:hidden;border:1px solid #e5e7eb;border-radius:8px;background:#000}
+      #${OVERLAY_ID} .dcbpv-movie-wrap:has(> .dcbpv-video-player){width:100%;overflow:visible;border:0;background:transparent}
+      #${OVERLAY_ID} .dcbpv-movie-wrap:not([data-dcbpv-native-fallback]) > iframe{display:none!important}
+      #${OVERLAY_ID} .dcbpv-movie-wrap:not([data-dcbpv-native-fallback]):not(:has(> .dcbpv-video-player)){aspect-ratio:16/9;position:relative}
+      #${OVERLAY_ID} .dcbpv-movie-wrap:not([data-dcbpv-native-fallback]):not(:has(> .dcbpv-video-player))::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;border:2px solid #ffffff50;border-top-color:#fff;border-radius:50%;animation:dcbpv-video-spin .8s linear infinite}
+      #${OVERLAY_ID} .dcbpv-movie-wrap:not([data-dcbpv-native-fallback]) > .dcbpv-movie-note{display:none!important}
       #${OVERLAY_ID} .dcbpv-movie-wrap iframe{width:100%!important;height:440px!important;max-height:75dvh;margin:0;border-radius:0;min-height:0;transform:none}
-      #${OVERLAY_ID} .dcbpv-movie-wrap video{width:100%!important;max-height:70dvh;margin:0;border-radius:0;background:#000}
-      #${OVERLAY_ID} .dcbpv-video-player{display:block;width:min(100%,720px);max-width:100%;margin:14px auto;overflow:hidden;border:1px solid var(--dcbpv-line);border-radius:10px;background:#000}
-      #${OVERLAY_ID} .dcbpv-movie-wrap > .dcbpv-video-player{width:100%;margin:0;border:0;border-radius:0}
-      #${OVERLAY_ID} .dcbpv-video-player > video{display:block;width:100%!important;max-width:100%!important;max-height:max(120px,min(52dvh,calc(94dvh - 280px)))!important;margin:0!important;border:0!important;border-radius:0!important;object-fit:contain;background:#000}
-      #${OVERLAY_ID} .dcbpv-video-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:42px;margin:0;padding:7px 10px;background:var(--dcbpv-surface);color:var(--dcbpv-text);font:12px/1.4 system-ui}
-      #${OVERLAY_ID} .dcbpv-video-toolbar button{flex:0 0 auto;min-height:30px;min-width:86px;height:auto;margin:0;padding:5px 10px;border:1px solid var(--dcbpv-line);border-radius:6px;background:var(--dcbpv-page);color:var(--dcbpv-text);font:600 13px/1.4 system-ui;cursor:pointer}
-      #${OVERLAY_ID} .dcbpv-video-toolbar [role=status]{flex:1 1 150px;min-width:0;overflow-wrap:anywhere}
-      #${OVERLAY_ID} .dcbpv-video-toolbar a{margin-left:auto;color:var(--dcbpv-link);text-decoration:underline;text-underline-offset:2px;white-space:nowrap}
+      #${OVERLAY_ID} .dcbpv-video-player{--dcbpv-video-ratio:1.7777778;--dcbpv-video-height:max(80px,min(70dvh,calc(92dvh - 210px)));display:block;position:relative;width:min(100%,calc(var(--dcbpv-video-height) * var(--dcbpv-video-ratio)));max-width:100%;margin:14px auto;border-radius:6px;background:#000}
+      #${OVERLAY_ID} .dcbpv-movie-wrap > .dcbpv-video-player{margin:0 auto}
+      #${OVERLAY_ID} .dcbpv-video-player > video{display:block;width:100%!important;max-width:100%!important;height:auto!important;aspect-ratio:var(--dcbpv-video-ratio);margin:0!important;border:0!important;border-radius:6px!important;object-fit:contain;background:#000}
+      #${OVERLAY_ID} .dcbpv-video-player > video:fullscreen{width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border-radius:0!important}
+      #${OVERLAY_ID} .dcbpv-video-player[data-video-state="loading"]::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;border:2px solid #ffffff50;border-top-color:#fff;border-radius:50%;animation:dcbpv-video-spin .8s linear infinite;pointer-events:none}
+      #${OVERLAY_ID}[data-motion-paused] :is(.dcbpv-video-player,.dcbpv-movie-wrap)::after{animation-play-state:paused!important}
+      @keyframes dcbpv-video-spin{to{transform:rotate(360deg)}}
+      @media(prefers-reduced-motion:reduce){#${OVERLAY_ID} .dcbpv-video-player::after,#${OVERLAY_ID} .dcbpv-movie-wrap::after{animation:none!important}}
+      #${OVERLAY_ID} .dcbpv-video-assist{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;background:var(--dcbpv-surface);color:var(--dcbpv-text);font:12px/1.4 system-ui;border-radius:0 0 6px 6px}
+      #${OVERLAY_ID} .dcbpv-video-assist[hidden]{display:none!important}
+      #${OVERLAY_ID} .dcbpv-video-assist button{padding:6px 10px;border:1px solid var(--dcbpv-line);border-radius:6px;background:var(--dcbpv-page);color:var(--dcbpv-text);cursor:pointer}
+      #${OVERLAY_ID} .dcbpv-video-assist a{margin-left:auto;color:var(--dcbpv-link);text-decoration:underline}
       #${OVERLAY_ID} .dcbpv-movie-note{margin:0;padding:8px 12px;background:#f8fafc;color:#64748b;font-size:12px;line-height:1.5}
       #${OVERLAY_ID} .dcbpv-movie-note a{color:#2563eb;text-decoration:underline;text-underline-offset:2px}
       #${OVERLAY_ID} .dcbpv-dccon,#${OVERLAY_ID} img.dcbpv-dccon,#${OVERLAY_ID} video.dcbpv-dccon,#${OVERLAY_ID} img[src*="dccon.php"]{display:inline-block!important;max-width:min(120px,32vw)!important;height:auto!important;margin:4px!important;border-radius:6px;box-shadow:none}
@@ -468,8 +484,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       #${OVERLAY_ID} .dcbpv-btn.primary{min-width:min(220px,48%);margin-right:auto;background:#315fe5;border-color:#315fe5;color:#fff}#${OVERLAY_ID} .dcbpv-btn.primary:hover{background:#254dbe}
       #${OVERLAY_ID} .dcbpv-btn.warn{color:#b91c1c;border-color:#fecaca;background:transparent}
       #${OVERLAY_ID} .dcbpv-center{min-height:240px;display:grid;place-items:center;text-align:center;color:#64748b;padding:28px}
-      #${OVERLAY_ID} .dcbpv-loading-panel{width:min(1000px,100%)}
-      #${OVERLAY_ID} .dcbpv-loading-panel .dcbpv-center{min-height:220px;padding:28px}
+      #${OVERLAY_ID} .dcbpv-panel > .dcbpv-center{flex:1 1 auto;min-height:0;min-width:0;overflow:auto}
       #${OVERLAY_ID} .dcbpv-spinner{width:34px;height:34px;border-radius:50%;border:3px solid #dbeafe;border-top-color:#2563eb;margin:0 auto 14px;animation:dcbpv-spin .8s linear infinite}
       #${OVERLAY_ID} .dcbpv-inline-loading{display:flex;align-items:center;justify-content:center;gap:9px;min-height:62px;padding:14px;color:#64748b;font-size:13px}
       #${OVERLAY_ID} .dcbpv-inline-spinner{width:16px;height:16px;flex:0 0 auto;border-radius:50%;border:2px solid #dbeafe;border-top-color:#2563eb;animation:dcbpv-spin .8s linear infinite}
@@ -518,7 +533,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       #${OVERLAY_ID} .dcbpv-share-row{display:flex;gap:8px;margin:10px 0}.dcbpv-share-row button{flex:1;padding:10px;border:1px solid #e5e7eb;border-radius:10px;background:#f8fafc;cursor:pointer;font-weight:700;color:#334155}
       #${OVERLAY_ID} .dcbpv-copy{display:flex;gap:8px;margin-top:12px}.dcbpv-copy input{min-width:0;flex:1;border:1px solid #e5e7eb;border-radius:10px;padding:10px;background:#f8fafc}.dcbpv-copy button{border:1px solid #2563eb;border-radius:10px;padding:0 14px;background:#2563eb;color:#fff;cursor:pointer;font-weight:800}
       @keyframes dcbpv-fade{from{opacity:0}to{opacity:1}}@keyframes dcbpv-pop{from{transform:translateY(8px) scale(.985);opacity:.6}to{transform:none;opacity:1}}@keyframes dcbpv-spin{to{transform:rotate(360deg)}}
-      @media(max-width:540px){#${OVERLAY_ID}{padding:8px}#${OVERLAY_ID} .dcbpv-panel{--dcbpv-thread-indent:20px;max-height:96dvh;border-radius:12px}#${OVERLAY_ID} .dcbpv-header{padding:18px 14px}#${OVERLAY_ID} .dcbpv-title{font-size:18px}#${OVERLAY_ID} .dcbpv-scroll{padding:20px 14px 8px}#${OVERLAY_ID} .dcbpv-actions{padding:10px 14px}#${OVERLAY_ID} .dcbpv-thread-count,#${OVERLAY_ID} .dcbpv-writer > .dcbpv-chip:nth-child(n+3){display:none}#${OVERLAY_ID} .dcbpv-comments-header{align-items:flex-start!important;gap:6px 10px!important}#${OVERLAY_ID} .dcbpv-comments-actions{margin-left:auto!important;gap:10px!important}#${OVERLAY_ID} .dcbpv-comments-actions :is(button,a){padding:4px 0!important}#${OVERLAY_ID} .dcbpv-comment-item{margin-left:calc(min(var(--dcb-thread-depth),2) * var(--dcbpv-thread-indent))}#${OVERLAY_ID} .dcbpv-comment-item[data-dcb-thread-depth="3"]::before{box-shadow:calc(-1 * var(--dcbpv-thread-indent)) 0 var(--dcbpv-line,#ced9eb)}#${OVERLAY_ID} .dcbpv-comment-item::before,#${OVERLAY_ID} .dcbpv-comment-item::after{left:-12px!important}#${OVERLAY_ID} .dcbpv-comment-item::after{width:8px!important}#${OVERLAY_ID} .dcbpv-movie-wrap iframe{height:360px!important}}
+      @media(max-width:540px){#${OVERLAY_ID}{padding:8px}#${OVERLAY_ID} .dcbpv-panel{--dcbpv-thread-indent:20px;height:min(96dvh,100%);border-radius:8px}#${OVERLAY_ID} .dcbpv-header{padding:18px 14px}#${OVERLAY_ID} .dcbpv-title{font-size:18px}#${OVERLAY_ID} .dcbpv-scroll{padding:20px 14px 8px}#${OVERLAY_ID} .dcbpv-actions{padding:10px 14px}#${OVERLAY_ID} .dcbpv-thread-count,#${OVERLAY_ID} .dcbpv-writer > .dcbpv-chip:nth-child(n+3){display:none}#${OVERLAY_ID} .dcbpv-comments-header{align-items:flex-start!important;gap:6px 10px!important}#${OVERLAY_ID} .dcbpv-comments-actions{margin-left:auto!important;gap:10px!important}#${OVERLAY_ID} .dcbpv-comments-actions :is(button,a){padding:4px 0!important}#${OVERLAY_ID} .dcbpv-comment-item{margin-left:calc(min(var(--dcb-thread-depth),2) * var(--dcbpv-thread-indent))}#${OVERLAY_ID} .dcbpv-comment-item[data-dcb-thread-depth="3"]::before{box-shadow:calc(-1 * var(--dcbpv-thread-indent)) 0 var(--dcbpv-line,#ced9eb)}#${OVERLAY_ID} .dcbpv-comment-item::before,#${OVERLAY_ID} .dcbpv-comment-item::after{left:-12px!important}#${OVERLAY_ID} .dcbpv-comment-item::after{width:8px!important}#${OVERLAY_ID} .dcbpv-movie-wrap iframe{height:360px!important}}
       @media(prefers-reduced-motion:reduce){#${OVERLAY_ID},#${OVERLAY_ID} .dcbpv-panel{animation:none}#${OVERLAY_ID} button{transition:none}#${OVERLAY_ID} .dcbpv-scroll{scroll-behavior:auto!important}#${OVERLAY_ID} :is(.dcbpv-status-dots i,.dcbpv-spinner,.dcbpv-inline-spinner){animation:none!important;transform:none!important;opacity:1}}
 
       html:is(:has(#css-darkmode), [data-theme="dark"], :has(> body.dark)) #${OVERLAY_ID}{
@@ -732,7 +747,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       previewFilterRerenderTimer = 0;
     }
     const overlay = document.getElementById(OVERLAY_ID);
-    overlay?.querySelectorAll(".dcbpv-video-player > video").forEach(video => video.pause());
+    disposePreviewVideos();
     if (overlay && currentPreviewData) parkPreviewImages(overlay, currentPreviewData);
     (previewMediaSettleTimers.get(overlay) || []).forEach(clearTimeout);
     (previewMediaSettleTimers.get(overlay?.querySelector(".dcbpv-comment-html")) || []).forEach(clearTimeout);
@@ -1024,7 +1039,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
     watch.searchParams.set("v", id);
     if (start !== null && start > 0) watch.searchParams.set("t", `${start}s`);
     if (/^[A-Za-z0-9_-]{2,100}$/.test(list || "")) watch.searchParams.set("list", list);
-    return { id, embedUrl: embed.href, watchUrl: watch.href };
+    return { id, embedUrl: embed.href, watchUrl: watch.href, shorts: /^\/shorts\//.test(path) };
   }
 
   function previewYouTubeMediaFromFrame(iframe, baseUrl){
@@ -1126,6 +1141,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       const iframe = factory.createElement("iframe");
       iframe.className = "dcbpv-youtube-frame";
       iframe.dataset.dcbpvYoutubeSource = "1";
+      if (media.shorts) iframe.dataset.dcbpvYoutubeShortId = media.id;
       iframe.src = media.embedUrl;
       iframe.title = "YouTube 동영상 플레이어";
       element.replaceWith(iframe);
@@ -1173,6 +1189,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
         const iframe = factory.createElement("iframe");
         iframe.className = "dcbpv-youtube-frame";
         iframe.dataset.dcbpvYoutubeSource = "1";
+        if (media.shorts) iframe.dataset.dcbpvYoutubeShortId = media.id;
         iframe.src = media.embedUrl;
         iframe.title = "YouTube 동영상 플레이어";
         holder.append(iframe);
@@ -1235,6 +1252,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
         wrapper.appendChild(player);
         player.appendChild(iframe);
       }
+      // The normalized embed URL no longer contains /shorts/. Preserve an
+      // explicit, matching source marker across serialization and reprocessing.
+      const shorts = media.shorts || iframe.dataset.dcbpvYoutubeShortId === media.id;
+      if (shorts) { iframe.dataset.dcbpvYoutubeShortId = media.id; wrapper.dataset.dcbpvYoutubeShorts = "1"; }
+      else { delete iframe.dataset.dcbpvYoutubeShortId; delete wrapper.dataset.dcbpvYoutubeShorts; }
       let note = wrapper.querySelector(":scope > .dcbpv-youtube-note");
       if (!note) {
         note = (iframe.ownerDocument || document).createElement("p");
@@ -1397,6 +1419,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
     if (!playerUrl) return;
     wrapper.dataset.dcbpvMovieRequested = "1";
     const useNativePlayer = () => {
+      wrapper.dataset.dcbpvNativeFallback = "1";
       if (frame.src !== playerUrl.href) frame.src = playerUrl.href;
     };
     if (playerUrl.origin !== location.origin) { useNativePlayer(); return; }
@@ -1427,7 +1450,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
         const sources = [original.getAttribute("src"), ...Array.from(original.querySelectorAll("source[src]"), source => source.getAttribute("src"))]
           .filter(Boolean).map(source => dcMovieMediaUrl(source, playerUrl.href)).filter(Boolean);
         if (!sources.length) return;
-        media = { sources, poster: dcMovieMediaUrl(original.getAttribute("poster"), playerUrl.href), expiresAt: Date.now() + CACHE_TTL };
+        media = { sources, loop: original.hasAttribute("loop"), poster: dcMovieMediaUrl(original.getAttribute("poster"), playerUrl.href), expiresAt: Date.now() + CACHE_TTL };
         if (movies) {
           movies.set(playerUrl.href, media);
           if (movies.size > CACHE_MAX_ENTRIES) movies.delete(movies.keys().next().value);
@@ -1435,34 +1458,38 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       }
       const {sources, poster} = media;
       const video = document.createElement("video");
-      video.controls = true;
-      video.playsInline = true;
-      video.preload = "metadata";
+      configureOrdinaryPreviewVideo(video);
+      video.loop = !!media.loop;
       video.setAttribute("aria-label", "게시글 동영상");
       video.dataset.dcbpvMediaSettled = "1";
       if (poster) video.poster = poster;
       let sourceIndex = 0;
       video.src = sources[sourceIndex];
       video.addEventListener("error", () => {
-        if (!wrapper.isConnected) return;
+        if (!wrapper.isConnected || video.dataset.dcbpvVideoReleased === "1") return;
         if (++sourceIndex < sources.length) {
+          const state = activePreviewVideos.get(video);
+          if (state) { state.blocked = false; state.policyPause = !video.paused; }
           video.src = sources[sourceIndex];
           return;
         }
         if (movies?.get(playerUrl.href) === media) movies.delete(playerUrl.href);
         useNativePlayer();
         const controls = video.closest(".dcbpv-video-player");
-        if (controls) controls.replaceWith(video);
-        video.replaceWith(frame);
+        const errorCode = video.error?.code;
+        releasePreviewVideo(video);
+        if (controls) controls.replaceWith(frame);
+        else video.replaceWith(frame);
         const note = wrapper.querySelector(".dcbpv-movie-note");
-        if (note) note.firstChild.textContent = `동영상 재생 오류${video.error?.code ? ` ${video.error.code}` : ""}. 원문에서 다시 시도하려면 `;
+        if (note) note.firstChild.textContent = `동영상 재생 오류${errorCode ? ` ${errorCode}` : ""}. 원문에서 다시 시도하려면 `;
       });
       frame.replaceWith(video);
       preparePreviewVideoControls(wrapper,articleUrl);
     } catch (_) {
       // The original player is the fallback for an unreadable media response.
     } finally {
-      if (wrapper.isConnected && wrapper.contains(frame)) useNativePlayer();
+      if (!document.hidden && wrapper.isConnected && wrapper.contains(frame)) useNativePlayer();
+      else if (wrapper.isConnected && wrapper.contains(frame)) delete wrapper.dataset.dcbpvMovieRequested;
       clearTimeout(timer);
       previewMovieRequests.delete(controller);
     }
@@ -1566,6 +1593,17 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
     video.setAttribute("muted", "");
     video.setAttribute("playsinline", "");
     video.removeAttribute("controls");
+  }
+
+  function configureOrdinaryPreviewVideo(video){
+    // Autoplay is requested by the shared viewport controller, not by an HTML
+    // autoplay attribute that could start every offscreen video on insertion.
+    video.autoplay = false;
+    video.defaultMuted = true;
+    video.muted = true;
+    video.controls = true;
+    video.preload = "metadata";
+    video.playsInline = true;
   }
 
   function normalizeDcMedia(root, baseUrl){
@@ -1678,18 +1716,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       const animatedSticker = video.classList.contains("dcbpv-dccon");
       const animatedMedia = video.dataset.dcbpvAnimated === "1" || video.classList.contains(PREVIEW_ANIMATED_MEDIA_CLASS) || hasAnimatedMediaHint(video);
       if (animatedMedia || animatedSticker) configureAnimatedPreviewVideo(video);
-      else {
-        video.autoplay = false;
-        video.loop = false;
-        video.muted = false;
-        video.defaultMuted = false;
-        video.controls = true;
-        video.preload = "metadata";
-        video.playsInline = true;
-        video.removeAttribute("autoplay");
-        video.removeAttribute("loop");
-        video.removeAttribute("muted");
-      }
+      else configureOrdinaryPreviewVideo(video);
       video.querySelectorAll("source[src]").forEach((source) => {
         const src = source.getAttribute("src"), absolute = makeAbsolute(src, baseUrl);
         if (src !== absolute) source.src = absolute;
@@ -3946,12 +3973,74 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
     return !(img.complete && img.naturalWidth > 0 && img.naturalHeight > 0 && Math.max(img.naturalWidth,img.naturalHeight) <= 48);
   }
 
+  function releasePreviewVideo(video){
+    const state = activePreviewVideos.get(video);
+    if (state) {
+      previewVideoObserver?.unobserve(video);
+      activePreviewVideos.delete(video);
+      state.abort.abort();
+    }
+    video.pause();
+    // Do not retain the decoder or a pending media request after replacement.
+    video.dataset.dcbpvVideoReleased = "1";
+    video.removeAttribute("src");
+    video.querySelectorAll("source[src]").forEach(source => source.removeAttribute("src"));
+    video.load();
+  }
+
+  function disposePreviewVideos(){
+    for (const video of activePreviewVideos.keys()) releasePreviewVideo(video);
+    previewVideoObserver?.disconnect();
+    previewVideoObserver = null;
+  }
+
+  function previewVideoMayPlay(state){
+    return state.video.isConnected && !document.hidden && (state.visible || document.fullscreenElement === state.video || document.pictureInPictureElement === state.video) &&
+      !state.video.closest("[data-dcbpv-filter-pending],.dcbpv-filter-hidden,[data-dcb-hidden='1']");
+  }
+
+  function pausePreviewVideo(state){
+    if (state.video.paused) return;
+    state.policyPause = true;
+    state.video.pause();
+  }
+
+  function updatePreviewVideoPlayback(state){
+    const video = state.video;
+    if (!video.isConnected) { releasePreviewVideo(video); return; }
+    if (!previewVideoMayPlay(state)) { pausePreviewVideo(state); return; }
+    if (state.manualPause || state.blocked || state.pending || video.ended || !video.paused || video.error) return;
+    requestPreviewVideoPlay(state);
+  }
+
+  function requestPreviewVideoPlay(state, retry = false){
+    if (state.pending || !state.video.isConnected) return;
+    const video = state.video;
+    if (retry) { state.manualPause = false; state.blocked = false; if (video.error) video.load(); }
+    state.pending = true;
+    const failed = error => {
+      if (!activePreviewVideos.has(video) || error?.name === "AbortError") return;
+      state.blocked = true;
+      state.showAssist(error?.name === "NotAllowedError" ? "자동재생이 제한되었습니다. 재생을 눌러 주세요." : "동영상을 재생하지 못했습니다.", !!video.error);
+    };
+    try {
+      Promise.resolve(video.play()).catch(failed).finally(() => {
+        state.pending = false;
+        if (activePreviewVideos.get(video) !== state) return;
+        if (!previewVideoMayPlay(state)) pausePreviewVideo(state);
+      });
+    } catch (error) { state.pending = false; failed(error); }
+  }
+
   function preparePreviewVideoControls(root,articleUrl){
+    // Replaced article/comment nodes must not retain observers or playback.
+    for (const video of activePreviewVideos.keys()) if (!video.isConnected) releasePreviewVideo(video);
     for (const video of root.querySelectorAll("video")) {
-      if (video.matches(".dcbpv-dccon,.dcbpv-animated-media") || previewVideoControls.has(video)) continue;
+      if (video.matches(".dcbpv-dccon,.dcbpv-animated-media") || video.dataset.dcbpvVideoReleased === "1" || activePreviewVideos.has(video)) continue;
       if (!video.getAttribute("src") && !video.querySelector("source[src]")) continue;
-      video.controls = true;
-      video.playsInline = true;
+      const overlay = video.closest(`#${OVERLAY_ID}`);
+      if (!overlay) continue;
+      configureOrdinaryPreviewVideo(video);
       video.setAttribute("webkit-playsinline", "");
       let wrapper = video.parentElement;
       if (!wrapper?.matches(".dcbpv-video-player[data-dcb-owned='video-controls']")) {
@@ -3959,43 +4048,61 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
         wrapper.className = "dcbpv-video-player"; wrapper.dataset.dcbOwned = "video-controls";
         video.before(wrapper); wrapper.append(video);
       }
-      let toolbar = wrapper.querySelector(":scope > .dcbpv-video-toolbar");
-      if (!toolbar) {
-        toolbar = document.createElement("div"); toolbar.className = "dcbpv-video-toolbar";
-        toolbar.innerHTML = '<button type="button" class="dcbpv-video-toggle"></button><span role="status" aria-live="polite"></span><a target="_blank" rel="noopener noreferrer">원문에서 보기</a>';
-        wrapper.prepend(toolbar);
-      }
-      const button = toolbar.querySelector("button"), status = toolbar.querySelector("[role='status']"), original = toolbar.querySelector("a");
       video.id = `dcbpv-video-${++previewVideoId}`;
-      button.setAttribute("aria-controls",video.id);
-      // Reuse the already-validated original post link, never a media key URL.
-      const postLink = video.closest(`#${OVERLAY_ID}`)?.querySelector(".dcbpv-title a")?.href;
-      if (postLink) original.href = postLink;
-      else { original.removeAttribute("href"); original.hidden = true; }
-      const sync = () => {
-        const failed = !!video.error, playing = !video.paused && !video.ended;
-        const label = failed ? "동영상 다시 시도" : playing ? "동영상 일시정지" : "동영상 재생";
-        button.textContent = failed ? "↻ 다시 시도" : playing ? "❚❚ 일시정지" : video.ended ? "▶ 다시 재생" : "▶ 재생";
-        button.setAttribute("aria-label",label); button.setAttribute("aria-pressed",String(playing));
-        status.textContent = failed ? `동영상을 재생하지 못했습니다 (오류 ${video.error.code}).` :
-          playing ? video.readyState >= 3 ? "재생 중" : "동영상을 불러오는 중…" :
-          video.ended ? "재생이 끝났습니다." : video.readyState >= 1 ? "재생할 수 있습니다." : "재생을 준비하고 있습니다.";
-      };
-      button.addEventListener("click",async event => {
-        event.preventDefault();event.stopPropagation();
-        if (!video.paused && !video.ended) {video.pause();return;}
-        if (video.error) video.load();
-        try {await video.play();}
-        catch(error) {
-          if (!video.isConnected || error?.name === "AbortError" && video.paused) return;
-          status.textContent = error?.name === "NotAllowedError" ? "브라우저에서 동영상 재생을 허용하지 않았습니다. 원문에서 확인해 주세요." :
-            `동영상을 재생하지 못했습니다${video.error?.code ? ` (오류 ${video.error.code})` : ""}. 원문에서 확인해 주세요.`;
-          button.textContent = "↻ 다시 시도";button.setAttribute("aria-label","동영상 다시 시도");button.setAttribute("aria-pressed","false");
+      const abort = new AbortController();
+      const state = {video,wrapper,abort,visible:false,manualPause:false,blocked:false,pending:false,policyPause:false};
+      const setState = value => { if (wrapper.dataset.videoState !== value) wrapper.dataset.videoState = value; };
+      const hideAssist = () => { const assist = wrapper.querySelector(":scope > .dcbpv-video-assist"); if (assist) assist.hidden = true; };
+      state.showAssist = (message, failed) => {
+        setState("idle");
+        let assist = wrapper.querySelector(":scope > .dcbpv-video-assist");
+        if (!assist) {
+          assist = document.createElement("div"); assist.className = "dcbpv-video-assist";
+          const button = document.createElement("button"), status = document.createElement("span"), original = document.createElement("a");
+          button.type = "button"; button.setAttribute("aria-controls",video.id);
+          status.setAttribute("role","status"); original.textContent = "원문에서 보기";
+          original.target = "_blank"; original.rel = "noopener noreferrer";
+          const postLink = overlay.querySelector(".dcbpv-title a")?.href;
+          if (postLink) original.href = postLink; else original.hidden = true;
+          button.addEventListener("click", () => requestPreviewVideoPlay(state,true), {signal:abort.signal});
+          assist.append(button,status,original); wrapper.append(assist);
         }
-      });
-      for (const event of ["loadedmetadata","canplay","play","playing","pause","waiting","ended","error"]) video.addEventListener(event,sync);
-      previewVideoControls.set(video,{wrapper,button,status});sync();
+        assist.querySelector("button").textContent = failed ? "다시 시도" : "재생";
+        assist.querySelector("[role=status]").textContent = message;
+        assist.hidden = false;
+      };
+      const ratio = () => {
+        if (video.videoWidth > 0 && video.videoHeight > 0) {
+          const value = String(video.videoWidth / video.videoHeight);
+          if (wrapper.style.getPropertyValue("--dcbpv-video-ratio") !== value) wrapper.style.setProperty("--dcbpv-video-ratio",value);
+        }
+      };
+      const on = (event, listener) => video.addEventListener(event,listener,{signal:abort.signal});
+      on("loadedmetadata",() => { ratio(); updatePreviewVideoPlayback(state); }); on("resize",ratio);
+      on("play",() => { state.manualPause = false; state.blocked = false; hideAssist(); if (!previewVideoMayPlay(state)) pausePreviewVideo(state); });
+      on("playing",() => { hideAssist(); setState("idle"); });
+      on("waiting",() => { if (!video.paused && previewVideoMayPlay(state)) setState("loading"); });
+      on("canplay",() => { setState("idle"); });
+      on("pause",() => { if (state.policyPause) state.policyPause = false; else if (!video.ended) state.manualPause = true; setState("idle"); });
+      on("ended",() => { state.manualPause = true; setState("idle"); });
+      on("error",() => { if (video.error && video.isConnected) { state.blocked = true; state.showAssist(`동영상을 재생하지 못했습니다 (오류 ${video.error.code}).`,true); } });
+      activePreviewVideos.set(video,state); ratio();
+      if (video.error) state.showAssist(`동영상을 재생하지 못했습니다 (오류 ${video.error.code}).`,true);
+      else if (video.readyState < 1) setState("loading");
+      if (typeof IntersectionObserver === "function") {
+        previewVideoObserver ||= new IntersectionObserver(entries => {
+          for (const entry of entries) {
+            const current = activePreviewVideos.get(entry.target);
+            if (!current) continue;
+            current.visible = entry.isIntersecting && entry.intersectionRatio >= .15;
+            updatePreviewVideoPlayback(current);
+          }
+        },{root:overlay.querySelector(".dcbpv-scroll"),threshold:[0,.15]});
+        previewVideoObserver.observe(video);
+      } else { state.visible = true; updatePreviewVideoPlayback(state); }
     }
+    // Filter passes may have made a visible video temporarily inert.
+    for (const state of activePreviewVideos.values()) updatePreviewVideoPlayback(state);
   }
 
   function numberPreviewArticlePhotos(article){
@@ -4826,6 +4933,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
         scope.removeAttribute("data-dcbpv-filter-pending");
         previewFilterPasses.delete(scope);
       }
+      for (const state of activePreviewVideos.values()) updatePreviewVideoPlayback(state);
     };
     try {
     const conf = await previewSettings();
@@ -6002,6 +6110,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true }, (settings) => {
       previewComposerObserver?.disconnect();
       mediaObserver?.disconnect();
       mediaObserver = null;
+      for (const state of activePreviewVideos.values()) pausePreviewVideo(state);
       if (activeOpenPromise) {
         resumeCommentsUrl = activeRequestUrl;
         previewRequestVersion++;

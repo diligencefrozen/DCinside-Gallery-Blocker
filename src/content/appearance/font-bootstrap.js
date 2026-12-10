@@ -7,7 +7,7 @@
  * - Never hold the site's first render for extension storage or Google Fonts.
  * - Reuse the last confirmed enabled font synchronously on the next navigation.
  * - Keep that sticky font until the user explicitly disables the font feature.
- * - Leave expensive size/layout measurement to font-manager.js at document_end/idle.
+ * - Apply only font-family; explicit size scaling belongs to font-manager.js.
  */
 (() => {
   "use strict";
@@ -19,33 +19,13 @@
   const storage = (typeof browser !== "undefined" ? browser : chrome)?.storage;
   if (!fontApi || !cache || !storage) return;
 
-  const STYLE_ID = "dcb-page-font-bootstrap-style";
-  // Shared with font-manager. The detailed manager can promote this preload to
-  // a normal stylesheet later without issuing a separate URL.
-  const LINK_ID = "dcb-page-google-font";
   const STICKY_KEY = "dcbFontStickyV1";
   const STICKY_VERSION = 1;
-  const ROOTS = fontApi.PAGE_ROOTS;
 
   let conf = { ...fontApi.STORAGE_DEFAULTS };
   let requestVersion = 0;
   let stickyActive = false;
   let settingsReady = false;
-
-  function mountPoint() {
-    return document.head || document.documentElement;
-  }
-
-  function ensureNode(id, tagName) {
-    let node = document.getElementById(id);
-    if (!node) {
-      node = document.createElement(tagName);
-      node.id = id;
-      node.setAttribute("data-dcb-owned", "font-bootstrap");
-      mountPoint()?.appendChild(node);
-    }
-    return node;
-  }
 
   function normalizeSticky(settings = {}) {
     const merged = { ...fontApi.STORAGE_DEFAULTS, ...settings };
@@ -90,36 +70,11 @@
   }
 
   function clearEarlyFont({ clearSticky = false } = {}) {
-    document.getElementById(STYLE_ID)?.remove();
-    document.getElementById(LINK_ID)?.remove();
+    fontApi.clearPageFamily();
     if (clearSticky) {
       try { localStorage.removeItem(STICKY_KEY); } catch (_) {}
       stickyActive = false;
     }
-  }
-
-  function ensureGoogleFontNonBlocking(familyName) {
-    const href = fontApi.googleFontHref(familyName);
-    const link = ensureNode(LINK_ID, "link");
-    if (link.dataset.dcbFontHref === href && (link.rel === "preload" || link.rel === "stylesheet")) return;
-
-    // A document_start stylesheet can delay first paint. Preload the CSS instead;
-    // when it is ready, promote it to a stylesheet. Cached fonts therefore become
-    // available very quickly without putting the site behind a render-blocking URL.
-    link.onload = () => {
-      if (link.dataset.dcbFontHref !== href) return;
-      link.onload = null;
-      link.rel = "stylesheet";
-      link.removeAttribute("as");
-    };
-    link.onerror = () => {
-      link.onload = null;
-      link.onerror = null;
-    };
-    link.dataset.dcbFontHref = href;
-    link.rel = "preload";
-    link.as = "style";
-    link.href = href;
   }
 
   function applyEarlyFont(settings, { persist = true } = {}) {
@@ -131,22 +86,16 @@
     }
 
     if (persist) writeSticky(conf);
-    const familyName = fontApi.getEffectiveFontFamily(conf);
-    const family = fontApi.cssFontStack(familyName);
-    const scale = fontApi.normalizeFontScale(conf.dcbFontScale) / 100;
-    const style = ensureNode(STYLE_ID, "style");
-    const excluded = fontApi.PAGE_EXCLUDED;
-    style.textContent = `:is(${ROOTS}):not(:is(${excluded}, :is(${excluded}) *)),
-      :is(${ROOTS}) :not(:is(${excluded}, :is(${excluded}) *)) { font-family:${family} !important; }
-      :is(${ROOTS}):not(:is(${excluded}, :is(${excluded}) *)) { font-size:${scale}em !important; }`;
-    ensureGoogleFontNonBlocking(familyName);
+    fontApi.applyPageFamily(fontApi.getEffectiveFontFamily(conf));
   }
 
   function validateFromRuntime({ delay = 0 } = {}) {
     const version = ++requestVersion;
     const run = () => {
+      if (version !== requestVersion) return;
       const hot = cache.peek(fontApi.STORAGE_DEFAULTS);
       if (hot) {
+        if (stickyActive && hot.dcbApplyFontToDc !== true && cache.source === "empty") return;
         applyEarlyFont(hot);
         return;
       }
@@ -197,6 +146,7 @@
       ++requestVersion;
       if (next.dcbApplyFontToDc !== true) {
         conf = { ...fontApi.STORAGE_DEFAULTS, ...next };
+        settingsReady = true;
         clearEarlyFont({ clearSticky: true });
         return;
       }

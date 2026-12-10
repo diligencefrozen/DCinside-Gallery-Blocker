@@ -1,20 +1,21 @@
 (function (scope) {
   "use strict";
   const key = "dcbTextDetection";
-  const defaults = Object.freeze({ enabled: false, posts: false, comments: true, sensitivity: "careful" });
+  const defaults = Object.freeze({ enabled: true, posts: false, comments: true, sensitivity: "careful" });
   const model = Object.freeze({
-    id: "conflict-int8",
-    version: "1.0.0",
+    id: "dcb-conflict-kr-20261210",
+    name: "DCB Conflict KR 20261210",
+    version: "2026.12.10.1-alpha",
     delivery: "bundled",
-    onnxBytes: 2404471
+    onnxBytes: 24075
   });
-  // Selected on the training pipeline's validation split, never on evaluation examples.
-  const thresholds = Object.freeze({ careful: 0.86, balanced: 0.66, sensitive: 0.49 });
+  // Experimental model: selected on synthetic validation families, not the existing evaluation fixture.
+  const thresholds = Object.freeze({ careful: 0.79, balanced: 0.745, sensitive: 0.585 });
   const basicThresholds = Object.freeze({ careful: 0.65, balanced: 0.55, sensitive: 0.45 });
   function normalize(input) {
     const value = input && typeof input === "object" ? input : {};
     return {
-      enabled: value.enabled === true,
+      enabled: value.enabled === undefined ? defaults.enabled : value.enabled === true,
       posts: value.posts === true,
       comments: value.comments !== false,
       sensitivity: Object.hasOwn(thresholds, value.sensitivity) ? value.sensitivity : defaults.sensitivity

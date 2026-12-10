@@ -123,6 +123,7 @@ const recSelectors = [
   "div.content_box.new_gall",
   "div.time_best",
   "section#rtb10",
+  "section#rtb10-more",
   "div.trend.vote"
 ];
 
@@ -130,7 +131,8 @@ const recGallSelectors = [
   "div.ad_bottom_list[style]",
   "div.content_box.r_recommend[data-rand]",
   "div.content_box.r_timebest",
-  "div.content_box.r_dcmedia"
+  "div.content_box.r_dcmedia",
+  "div#gall_top_recom"
 ];
 
 const recSearchSelectors = [

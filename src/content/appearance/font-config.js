@@ -108,7 +108,7 @@
   const PAGE_ROOTS = [
     ".gall_list .gall_tit", ".title_subject", ".write_div",
     ".cmt_txtbox", ".reply_txtbox", ".usertxt",
-    ".dcbpv-title", ".dcbpv-html", ".dcbpv-comment-body"
+    ".dcbpv-title", ".dcbpv-html:not(.dcbpv-comment-html)", ".dcbpv-comment-body"
   ].join(",");
   const PAGE_EXCLUDED = [
     "button", "input", "textarea", "select", "svg", "iframe", "video", "audio",
@@ -120,8 +120,68 @@
     '[data-dcb-ui]', '[contenteditable="true"]'
   ].join(",");
 
+  const PAGE_STYLE_ID = "dcb-page-font-bootstrap-style";
+  const PAGE_LINK_ID = "dcb-page-google-font";
+
+  // Family-only layer. Never override native font-size, weight or line-height.
+  // Keep preview comment metadata outside reading roots; only the body is text.
+  function pageFamilyCss(familyName) {
+    const root = `:is(${PAGE_ROOTS})`;
+    const allowed = `:not(:is(${PAGE_EXCLUDED}, :is(${PAGE_EXCLUDED}) *))`;
+    return `${root}${allowed}, ${root} ${allowed} { font-family:${cssFontStack(familyName)} !important; }`;
+  }
+
+  function applyPageFamily(familyName) {
+    const mount = document.head || document.documentElement;
+    if (!mount) return;
+    let style = document.getElementById(PAGE_STYLE_ID);
+    if (!style) {
+      style = document.createElement("style");
+      style.id = PAGE_STYLE_ID;
+      style.setAttribute("data-dcb-owned", "font-bootstrap");
+      mount.appendChild(style);
+    }
+    const css = pageFamilyCss(familyName);
+    if (style.textContent !== css) style.textContent = css;
+    const href = googleFontHref(familyName);
+    let link = document.getElementById(PAGE_LINK_ID);
+    if (link?.dataset.dcbFontHref === href && (link.rel === "preload" || link.rel === "stylesheet")) return;
+    // A shared non-blocking preload. Replace a changed request rather than
+    // letting an old request's load handler promote the new family prematurely.
+    link?.remove();
+    link = document.createElement("link");
+    link.id = PAGE_LINK_ID;
+    link.setAttribute("data-dcb-owned", "font-bootstrap");
+    link.dataset.dcbFontHref = href;
+    if (link.relList?.supports?.("preload")) {
+      link.rel = "preload";
+      link.as = "style";
+      link.onload = () => {
+        if (!link.isConnected || document.getElementById(PAGE_LINK_ID) !== link) return;
+        link.onload = null;
+        link.rel = "stylesheet";
+        link.removeAttribute("as");
+      };
+      link.onerror = () => { link.onload = null; link.onerror = null; };
+    } else {
+      link.rel = "stylesheet";
+    }
+    link.href = href;
+    mount.appendChild(link);
+  }
+
+  function clearPageFamily() {
+    document.getElementById(PAGE_STYLE_ID)?.remove();
+    document.getElementById(PAGE_LINK_ID)?.remove();
+  }
+
   window.DCBFont = {
     PAGE_ROOTS,
+    PAGE_STYLE_ID,
+    PAGE_LINK_ID,
+    pageFamilyCss,
+    applyPageFamily,
+    clearPageFamily,
     PAGE_EXCLUDED,
     DEFAULT_FONT_FAMILY,
     DEFAULT_FONT_SCALE,
