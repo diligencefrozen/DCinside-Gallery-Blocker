@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "디시갤 차단기",
   "short_name": "디시갤 차단기",
-  "version": "7.3.55.2026",
+  "version": "7.3.56.2026",
   "description": "갤러리, 글, 댓글, 유저까지, 보고 싶지 않은 콘텐츠를 차단합니다",
   "icons": {
     "16": "icons/16.png",
@@ -86,7 +86,7 @@
     },
     {
       "matches": ["*://gall.dcinside.com/*", "*://m.dcinside.com/*"],
-      "js": ["src/content/tools/scroll-top.js"],
+      "js": ["src/shared/quick-menu-config.js", "src/content/tools/scroll-top.js"],
       "run_at": "document_end",
       "all_frames": false
     },

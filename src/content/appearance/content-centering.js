@@ -30,6 +30,15 @@
         margin-inline-start: max(0px, calc((min(100%, 100vw) - var(--dcb-board-width)) / 2)) !important;
         margin-inline-end: auto !important;
       }
+      /* Wide mode only: hide the native overlay and wing ads that cover the
+         expanded board. The wing containers can be outside #top. This is a
+         visual override only; no requests are blocked or DOM nodes removed. */
+      body:has(#top:is(.list_wrap,.view_wrap) > .wrap_inner > #container)
+        :is(#ad-layer, #ad-pop-layer, #ad-pop-layer-closer,
+            .ad_left_wing_list_top, .ad_left_wing_right_top,
+            [data-ad="GLWL"], [data-ad="GLWR"]) {
+        display: none !important;
+      }
       /* Only the native sidebar, not similar elements inside a post or preview. */
       #top:is(.list_wrap,.view_wrap) > .wrap_inner > #container > .right_content {
         display: none !important;
@@ -150,6 +159,124 @@
         margin-inline-start: auto !important;
         margin-inline-end: 0 !important;
         box-sizing: border-box;
+      }
+      /* Compact gallery headers: remove the list-top banner and its reserved space.
+         Keep the native introduction, rank card and popup contents intact. */
+      #top.list_wrap > .wrap_inner > #container > .left_content .issue_wrap .banner_box {
+        display: none !important;
+      }
+      #top.list_wrap > .wrap_inner > #container > .left_content :is(.issue_wrap,.issue_wrap > .gallery_box,.issue_wrap .issue_contentbox) {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        padding-bottom: 0 !important;
+        margin-bottom: 0 !important;
+      }
+      /* The confirmed desktop minor-gallery height. Let narrow layouts wrap. */
+      @media (min-width: 900px) {
+        #top.list_wrap > .wrap_inner > #container > .left_content .issue_contentbox > .minor_intro_box:has(> .img_contbox):has(> .info_contbox) {
+          height: 152px !important;
+          min-height: 0 !important;
+          max-height: 152px !important;
+          box-sizing: border-box !important;
+        }
+      }
+      /* Keep the entire toolbar inside the list width. Native floats and
+         positioned write buttons can otherwise overflow the right edge. */
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array) {
+        display: flex !important;
+        flex-wrap: wrap !important;
+        align-items: center !important;
+        justify-content: space-between;
+        position: relative !important;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        height: auto !important;
+        min-height: 32px !important;
+        box-sizing: border-box !important;
+      }
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array) > :is(.left_box,.array_tab,.list_array) {
+        float: none !important;
+        min-width: 0 !important;
+      }
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array)::after,
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option .output_array::after {
+        display: none !important;
+      }
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option > .right_box:has(.output_array),
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option > .output_array {
+        position: relative !important;
+        inset: auto !important;
+        float: none !important;
+        display: flex !important;
+        flex: 0 0 auto !important;
+        align-items: center !important;
+        justify-content: flex-end !important;
+        width: max-content !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        height: auto !important;
+        min-height: 32px !important;
+        margin: 0 0 0 auto !important;
+        padding: 0 !important;
+        box-sizing: border-box !important;
+        transform: none !important;
+      }
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option .output_array {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: flex-end !important;
+        flex: 0 0 auto !important;
+        position: relative !important;
+        inset: auto !important;
+        float: none !important;
+        width: max-content !important;
+        min-width: 0 !important;
+        max-width: 100% !important;
+        height: auto !important;
+        margin: 0 0 0 auto !important;
+        padding: 0 !important;
+        box-sizing: border-box !important;
+        gap: 4px;
+        transform: none !important;
+      }
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option .output_array > :is(.array_num,.switch_btnbox) {
+        position: relative !important;
+        inset: auto !important;
+        float: none !important;
+        flex: 0 0 auto !important;
+        margin: 0 !important;
+        padding-block: 0 !important;
+        align-self: center;
+        box-sizing: border-box !important;
+        transform: none !important;
+      }
+      /* Reserve the actual width of the write button, including its icon.
+         Keep the dropdown anchored to its own array_num container. */
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option .output_array > .switch_btnbox {
+        display: flex !important;
+        align-items: center !important;
+        width: max-content !important;
+        min-width: max-content !important;
+        max-width: none !important;
+        height: auto !important;
+        padding: 0 !important;
+        white-space: nowrap !important;
+      }
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option .output_array > .switch_btnbox > .btn_write {
+        position: relative !important;
+        inset: auto !important;
+        float: none !important;
+        display: inline-block !important;
+        flex: 0 0 auto !important;
+        width: auto !important;
+        min-width: max-content !important;
+        max-width: none !important;
+        margin: 0 !important;
+        box-sizing: border-box !important;
+        white-space: nowrap !important;
+        transform: none !important;
       }
       /* Expand fixed-width board/article wrappers, without resizing user media or controls. */
       #top:is(.list_wrap,.view_wrap) > .wrap_inner > #container > .left_content :is(.gall_listwrap,.gall_list,.gallview_wrap,.gallview_head,.gallview_contents,.view_content_wrap,.writing_view_box,.write_div,#write_div,.comment_wrap,#comment_wrap,#comment_box,.cmt_write_box) {

@@ -1787,6 +1787,11 @@
   </label>
   <p class="hint">목록에서 <b>AD</b> 또는 <b>설문</b> 딱지가 붙은 운영자의 글을 숨깁니다.</p>
 
+  <div id="dcbQuickMenuSettings">
+    <label class="row" for="quickMenuEnabled"><span>퀵 메뉴</span><span class="switch"><input type="checkbox" id="quickMenuEnabled" data-qm-field="enabled"><span class="slider"></span></span></label>
+    <p class="hint">사이트에서 이동 및 표시 기능을 빠르게 실행합니다. 상세 설정은 고급 설정에서 변경할 수 있습니다.</p>
+    <p class="hint" data-qm-status role="status"></p>
+  </div>
   <label class="row" for="contentCenteringEnabled">
     <span>게시판 확장 모드</span>
     <span class="switch">
@@ -1912,7 +1917,9 @@
   <script src="release-link.js"></script>
   <script src="../shared/keyword-category-ui.js"></script>
   <script src="../shared/writer-preferences.js"></script>
-  <script src="popup.js"></script>
+  <script src="../../shared/quick-menu-config.js"></script>
+<script src="../shared/quick-menu-ui.js"></script>
+<script src="popup.js"></script>
   <script src="../shared/dccon-block-options.js"></script>
   <script src="../shared/keyword-hide-ui.js"></script>
   <script src="../shared/image-account-settings-ui.js"></script>

@@ -545,3 +545,8 @@ to:
 [Chrome Web Store](https://chromewebstore.google.com/detail/fnfmdbldnhadkadklplhcjcojjiaopgg) · [Firefox Add-ons](https://addons.mozilla.org/ko/firefox/addon/dcinside-gallery-blocker/) · [한국어](README.ko.md)
 
 </div>
+
+
+## Quick Menu
+
+The floating Quick Menu opens a horizontal icon toolbar by default, with tooltips on hover. It provides navigation, previous scroll position, search, writing, pagination and shortcuts to existing display preferences. Customize its position, layout, size, opacity, edge spacing, scope, actions and optional keyboard shortcuts in display settings. The settings page separates the active toolbar (reorder/remove) from the available navigation and extension features (add/remove). Added extension shortcuts toggle the existing global settings and preserve configured rule lists; new shortcuts are opt-in. Previous/next list-page navigation also works from article detail pages using native pagination links. The preview offers applicable content controls with independent local navigation. The last-read marker reuses existing device-local read history. The top and comments controls remain separate from the menu and return to their original presentation when it is disabled.

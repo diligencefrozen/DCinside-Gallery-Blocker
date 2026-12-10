@@ -1041,6 +1041,20 @@
 #dcbestItems li { display:flex; gap:.5rem; align-items:center; justify-content:space-between; overflow-wrap:anywhere; }
 #dcbestItems li button { flex:none; }
 #dcbestStatus:empty { display:none; }
+  .dcb-qm-settings details{padding:12px;border:1px solid #30363d;border-radius:10px}.dcb-qm-settings summary{cursor:pointer;font-size:14px}.dcb-qm-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:12px 0}.dcb-qm-fields label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px}.dcb-qm-fields input[type=number]{width:66px;background:#0d1117;color:var(--fg);border:1px solid #30363d;border-radius:5px;padding:5px}.dcb-qm-order{display:flex;gap:4px}.dcb-qm-settings li label{display:flex;align-items:center;gap:6px}.dcb-qm-settings button:disabled{opacity:.35;cursor:default}.dcb-qm-settings [data-qm-reset]{margin-top:10px}
+
+  /* Keep expandable Quick Menu controls out of the two-column settings grid. */
+  #settingsDisplay > .dcb-qm-settings{display:flex;flex-direction:column;gap:8px;min-width:0}
+  .dcb-qm-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dcb-qm-fields label{min-width:0}
+  .dcb-qm-fields label select{max-width:100%;min-width:0}
+  .dcb-qm-fields label:has(>input[type=checkbox]){justify-content:flex-start}
+  .dcb-qm-fields input[type=checkbox]{margin:0;flex:none}
+  .dcb-qm-settings [data-qm-actions]{margin:8px 0}
+  .dcb-qm-settings [data-qm-library]{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:4px;margin:8px 0;padding:0;list-style:none}
+  .dcb-qm-settings [data-qm-library] li{padding:6px 8px;min-width:0}
+  .dcb-qm-settings .dcb-qm-library-heading{grid-column:1/-1;font-weight:600;margin-top:6px;background:transparent}
+  @media(max-width:720px){.dcb-qm-fields{grid-template-columns:minmax(0,1fr)}}
 </style>
 <link rel="stylesheet" href="../shared/reading-settings.css">
 </head>
@@ -1417,6 +1431,26 @@
         </label>
       </div>
     </div>
+
+      <div id="dcbQuickMenuSettings" class="dcb-qm-settings">
+        <div class="setting-row"><div class="setting-copy"><strong>퀵 메뉴</strong><span>사이트에서 이동, 검색 및 표시 설정을 빠르게 실행합니다. 상단·댓글 이동 버튼은 퀵 메뉴와 별도로 표시됩니다.</span></div><label class="switch"><input type="checkbox" data-qm-field="enabled" aria-label="퀵 메뉴 사용"><span class="slider"></span></label></div>
+        <details><summary>퀵 메뉴 상세 설정</summary>
+          <div class="dcb-qm-fields">
+            <label>표시 위치 <select data-qm-field="side"><option value="right">우측</option><option value="left">좌측</option></select></label>
+            <label>펼침 형태 <select data-qm-field="layout"><option value="horizontal">가로형 아이콘 (기본)</option><option value="vertical">세로형 아이콘</option><option value="grid">2열 아이콘</option></select></label>
+            <label>버튼 크기 <select data-qm-field="size"><option value="small">소형</option><option value="medium">중형</option><option value="large">대형</option></select></label>
+            <label>표시 범위 <select data-qm-field="scope"><option value="all">전체</option><option value="list">게시글 목록</option><option value="view">게시글 본문</option></select></label>
+            <label>투명도 (%) <input type="number" data-qm-field="opacity" min="40" max="100" step="5"></label>
+            <label>가장자리 간격 (px) <input type="number" data-qm-field="gap" min="8" max="48"></label>
+            <label><input type="checkbox" data-qm-field="marker"> 마지막 읽은 글 표시</label>
+            <label><input type="checkbox" data-qm-field="shortcuts"> 키보드 단축키 사용</label>
+          </div>
+          <p class="note">Alt+Shift+T 맨 위 / B 맨 아래 / R 이전 위치 / L 목록 / C 댓글. 입력창에서는 실행하지 않습니다.</p>
+          <p class="note">현재 퀵 메뉴 · ↑·↓ 순서 변경 / − 제거</p><ul data-qm-actions></ul>
+          <p class="note">기능 추가·제거 · 체크 여부는 아이콘 표시만 변경하며, 실제 기능은 퀵 메뉴에서 전환합니다.</p><ul data-qm-library></ul>
+          <button type="button" data-qm-reset>퀵 메뉴 기본값 복원</button><p class="note" data-qm-status role="status"></p>
+        </details>
+      </div>
   </section>
 
   <section class="card">
@@ -1989,6 +2023,8 @@
 <script src="../../content/dc-native-records-auto.js"></script>
 <script src="native-record-context.js"></script>
 <script src="../shared/writer-preferences.js"></script>
+<script src="../../shared/quick-menu-config.js"></script>
+<script src="../shared/quick-menu-ui.js"></script>
 <script src="options.js"></script>
 <script src="dc-records-import.js"></script>
 <script src="../shared/dccon-block-options.js"></script>

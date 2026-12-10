@@ -202,7 +202,7 @@ const BACKUP_KEYS = [
   "hideMainEnabled", "hideGallEnabled", "hideSearchEnabled",
   "enabled", "galleryBlockEnabled", "dcbestFilterEnabled", "dcbestBlockedIds", "userBlockReplyMode", "builtinDcbestBlockEnabled", "blockMode", "quickBlockButtonPosition", "quickBlockButtonPositionSavedAt", "autoRefreshEnabled",
   "autoRefreshInterval", "delay", "showUidBadge", "showMemberIpInfo", "linkWarnEnabled", "hideDCGray",
-  "previewEnabled", "readPostsHighlightEnabled", "hideAnonymousEnabled", "hideForeignIpEnabled", "gamemecaBlockEnabled", "doryBlockEnabled", "noticeBlockEnabled", "compactListEnabled", "contentCenteringEnabled",
+  "previewEnabled", "readPostsHighlightEnabled", "hideAnonymousEnabled", "hideForeignIpEnabled", "gamemecaBlockEnabled", "doryBlockEnabled", "noticeBlockEnabled", "compactListEnabled", "contentCenteringEnabled", "dcbQuickMenu",
   "userMemoEnabled", "userMemos",
   IMAGE_BLOCK_CONFIG_KEY, IMAGE_BLOCK_RECORD_KEY, IMAGE_BLOCK_AUTHOR_TARGET_KEY, IMAGE_ACCOUNT_RULE_KEY,
   DCCON_BLOCK_STATE_KEY,
@@ -251,6 +251,7 @@ const BACKUP_DEFAULTS = {
   noticeBlockEnabled: true,
   compactListEnabled: false,
   contentCenteringEnabled: false,
+  dcbQuickMenu: null,
   userMemoEnabled: false,
   userMemos: {},
   [IMAGE_BLOCK_CONFIG_KEY]: IMAGE_BLOCK_CONFIG_DEFAULT,
@@ -899,6 +900,7 @@ async function exportSettings() {
 
     const sync = { ...BACKUP_DEFAULTS, ...(syncSnapshot && typeof syncSnapshot === "object" ? syncSnapshot : {}) };
     delete sync.dcbTextDetection;
+    if (Object.prototype.hasOwnProperty.call(sync,"dcbQuickMenu")) sync.dcbQuickMenu=globalThis.DCBQuickMenuConfig.normalize(sync.dcbQuickMenu);
     DCBDcbestSettings.normalizePatch(sync);
     sync.readPostsHighlightEnabled = normalizeReadPostsHighlightValue(sync.readPostsHighlightEnabled);
     [
