@@ -187,7 +187,7 @@
         display: flex !important;
         flex-wrap: wrap !important;
         align-items: center !important;
-        justify-content: space-between;
+        justify-content: flex-start;
         position: relative !important;
         width: 100% !important;
         min-width: 0 !important;
@@ -196,9 +196,30 @@
         min-height: 32px !important;
         box-sizing: border-box !important;
       }
-      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array) > :is(.left_box,.array_tab,.list_array) {
+      /* Native tabs and subject filters must participate in the same layout.
+         In particular, .center_box may retain an absolute offset from the
+         original fixed-width toolbar, leaving an invisible overlapping box. */
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array) > :is(.left_box,.array_tab,.list_array,.center_box) {
         float: none !important;
+        position: relative !important;
+        inset: auto !important;
+        width: auto !important;
         min-width: 0 !important;
+        max-width: 100% !important;
+        flex: 0 1 auto !important;
+        margin-inline: 0 !important;
+        box-sizing: border-box;
+        overflow: visible !important;
+      }
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array) > :is(.array_tab,.left_box) {
+        flex-shrink: 0 !important;
+      }
+      /* Decorative/clearfix pseudo-elements must never intercept a click.
+         Keep native handlers and dropdowns intact. */
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array)::before,
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array) > :is(.left_box,.array_tab,.list_array,.center_box,.right_box,.output_array)::before,
+      #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array) > :is(.left_box,.array_tab,.list_array,.center_box,.right_box,.output_array)::after {
+        pointer-events: none !important;
       }
       #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option:has(.output_array)::after,
       #top.list_wrap > .wrap_inner > #container > .left_content .list_array_option .output_array::after {
