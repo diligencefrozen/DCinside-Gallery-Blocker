@@ -172,14 +172,30 @@
         padding-bottom: 0 !important;
         margin-bottom: 0 !important;
       }
-      /* The confirmed desktop minor-gallery height. Let narrow layouts wrap. */
+      /* Keep the introduction in normal flow. A fixed 152px height can leave
+         the image box extending over the next article and intercepting clicks.
+         Let the intro grow with its contents, including wrapped descriptions. */
+      #top.list_wrap > .wrap_inner > #container > .left_content .issue_contentbox :is(.minor_intro_box,.mini_intro_box,.person_intro_box):has(> .img_contbox):has(> .info_contbox) {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        box-sizing: border-box !important;
+      }
       @media (min-width: 900px) {
         #top.list_wrap > .wrap_inner > #container > .left_content .issue_contentbox > .minor_intro_box:has(> .img_contbox):has(> .info_contbox) {
-          height: 152px !important;
-          min-height: 0 !important;
-          max-height: 152px !important;
-          box-sizing: border-box !important;
+          min-height: 152px !important;
         }
+      }
+      /* Hit testing identified .img_contbox itself above the toolbar. Reset
+         native out-of-flow offsets and confine its stacking level, without
+         disabling pointer events on the cover or its interactive children. */
+      #top.list_wrap > .wrap_inner > #container > .left_content .issue_contentbox :is(.minor_intro_box,.mini_intro_box,.person_intro_box):has(> .img_contbox):has(> .info_contbox) > .img_contbox {
+        position: relative !important;
+        inset: auto !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        z-index: 0 !important;
       }
       /* Keep the entire toolbar inside the list width. Native floats and
          positioned write buttons can otherwise overflow the right edge. */
