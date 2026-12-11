@@ -753,8 +753,11 @@
     if (activeConf?.userBlockEnabled && activeConf.userBlockReplyMode === "hide") {
       const groups = new Map();
       const seen = new Set();
-      document.querySelectorAll(NATIVE_REPLY_ROWS).forEach(node => {
+      document.querySelectorAll(NATIVE_REPLY_ROWS + ",." + INHERITED_REPLY_CLASS).forEach(node => {
         if (node.closest(":is(#dcb-preview-overlay,#dcb-preview-lite),.dcbpv-panel,[data-dcb-owned='preview']")) return;
+        // The site can clone an already-hidden row and reparent it before
+        // the mutation batch runs. Reconcile its copied marker as well.
+        if (node.classList.contains(INHERITED_REPLY_CLASS)) inheritedReplies.add(node);
         const owner = findCommentOwner(node);
         if (!owner || seen.has(owner)) return;
         const id = nativeRowId(owner);
