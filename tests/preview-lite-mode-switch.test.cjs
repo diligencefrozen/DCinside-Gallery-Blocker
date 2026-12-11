@@ -25,6 +25,7 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
         runtime: { sendMessage(message, cb) {
           calls.push(message);
           if (message.type !== 'dcb.fetchText') return cb?.({ ok: true });
+          if (window.readStatus) return cb({ok:false,status:window.readStatus,error:'fixture read failure'});
           const body = message.method === 'POST'
             ? JSON.stringify({ total_cnt: 2, comments: [{ no: '1', name: 'Alice', memo: 'First comment', depth: '0' }, { no: '2', name: 'Bob', memo: 'Second comment', depth: '0' }] })
             : '<html><head><meta property="og:title" content="Article fixture"></head><body><div class="gallview"><div class="gallview_head"><div class="gall_writer" data-nick="Writer" data-uid="writer"><span class="nickname">Writer</span></div></div><div class="write_div"><p>Article text</p></div><div class="comment_wrap"><span class="comment_count">전체 댓글 <span id="comment_total_1">2</span>개</span></div></div><input id="e_s_n_o" value="testtoken"></body></html>';
@@ -120,6 +121,35 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     }
     await page.mouse.click(2,2);
     assert.equal(await overlay.count(),0,'an intentional backdrop click dismisses the preview');
+    // A confirmed restriction on refresh invalidates both snapshot caches.
+    await page.locator('#title').click({button:'right'});
+    await page.clock.runFor(400);
+    await page.evaluate(()=>{window.readStatus=403;});
+    const beforeDenied=(await reads()).length;
+    await overlay.locator('.dcbpv-header [data-act=reload]').click();
+    await page.clock.runFor(500);
+    assert.match(await overlay.innerText(),/접근이 제한/);
+    assert.equal(await overlay.locator('[data-act=retry]').count(),0);
+    assert.equal((await reads()).length,beforeDenied+1,'no fallback to a second article endpoint after 403');
+    await page.keyboard.press('Escape');
+    await page.mouse.move(900,650);
+    await page.clock.runFor(5000);
+    await page.locator('#title').hover();
+    await page.clock.runFor(600);
+    assert.match(await card.innerText(),/접근이 제한/);
+    assert.doesNotMatch(await card.innerText(),/Article text/);
+    assert.equal((await reads()).length,beforeDenied+2,'Lite drops its old snapshot after access is denied');
+    await page.keyboard.press('Escape');
+    for(const [status,notice] of [[401,/로그인/],[429,/요청이 많아/],[503,/일시적으로/],[404,/찾을 수 없/],[410,/더 이상/]]){
+      await page.evaluate(status=>{window.readStatus=status;},status);
+      const before=(await reads()).length;
+      await page.locator('#comments').click({button:'right'});
+      await page.clock.runFor(500);
+      assert.match(await overlay.innerText(),notice);
+      assert.equal(await overlay.locator('[data-act=retry]').count(),0);
+      if([401,429,503].includes(status))assert.equal((await reads()).length,before+1);
+      await page.keyboard.press('Escape');
+    }
     assert.deepEqual(errors, []);
     console.log('Both previews: separate/nested comment triggers, title, mode switch, cache reuse, and full preview reload passed.');
   } finally { await browser.close(); }

@@ -28,6 +28,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   const PREVIEW_COMMENT_MAX_POST_ATTEMPTS = 6;
   const PREVIEW_COMMENT_MAX_GET_ATTEMPTS = 2;
   const PREVIEW_THROTTLE_STATUSES = new Set([403, 429, 503]);
+  const ARTICLE_READ_NOTICES = new Map([
+    [401, "로그인이 필요한 게시글입니다. 원문에서 확인해 주세요."],
+    [403, "게시글 접근이 제한되었습니다. 원문에서 확인해 주세요."],
+    [404, "게시글을 찾을 수 없습니다."],
+    [410, "더 이상 제공되지 않는 게시글입니다."],
+    [429, "요청이 많아 미리보기가 제한되었습니다. 잠시 후 확인해 주세요."],
+    [503, "서버가 일시적으로 응답할 수 없습니다. 잠시 후 확인해 주세요."]
+  ]);
 
   const cache = new Map();
   // Only extension-generated comment lists are indexed. The offsets refer to
@@ -1095,7 +1103,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     mountPreview(overlay);
   }
 
-  function renderError(message, url){
+  function renderError(message, url, status){
     suspendPreviewComposer();
     installPreviewCss();
     const overlay = resetPreviewSurface() || previewOverlay();
@@ -1109,7 +1117,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
             <strong role="alert">미리보기를 열 수 없습니다</strong>
             <div style="font-size:12px;margin-top:8px;color:#94a3b8">${escapeText(message)}</div>
             <div style="display:flex;gap:8px;justify-content:center;margin-top:16px">
-              <button class="dcbpv-btn primary" data-act="retry">다시 시도</button>
+              ${ARTICLE_READ_NOTICES.has(status) ? "" : '<button class="dcbpv-btn primary" data-act="retry">다시 시도</button>'}
               <a class="dcbpv-btn" href="${escapeText(url)}" target="_blank" rel="noopener noreferrer">원문 보기</a>
               <button class="dcbpv-btn" data-act="close">닫기</button>
             </div>
@@ -4084,6 +4092,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         }
       } catch (error) {
         if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+        if (error.status === 401 || PREVIEW_THROTTLE_STATUSES.has(error.status)) throw error;
         mobileError = error;
       }
     }
@@ -4102,6 +4111,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         data = data ? mergePreviewData(data, desktopData) : desktopData;
       } catch (desktopError) {
         if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+        if (ARTICLE_READ_NOTICES.has(desktopError.status)) throw desktopError;
         if (!data) throw desktopError;
         if (mobileError) data.mobileError = mobileError.message || String(mobileError);
       }
@@ -6327,7 +6337,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       } catch (error) {
         clearLoadingTimer();
         if (requestVersion !== previewRequestVersion || error?.name === "AbortError") return;
-        renderError(error?.message || "알 수 없는 오류", url);
+        const message = handleArticleReadFailure(url,error,error?.message || "알 수 없는 오류");
+        renderError(message,url,error?.status);
         completePreviewTrace(trace);
       }
     })();
@@ -6439,6 +6450,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   let liteMovieCooldownUntil = 0;
   const liteCache = new Map();
   let liteState = null;
+  function handleArticleReadFailure(url,error,fallback){
+    if ([401,403,404,410].includes(error?.status)) {
+      const key=previewCacheKey(url);
+      cache.delete(key);
+      liteCache.delete(key);
+    }
+    return ARTICLE_READ_NOTICES.get(error?.status) || fallback;
+  }
   function emitLitePreviewState(open){
     window.isPreviewLiteOpen = !!open;
     document.dispatchEvent(new CustomEvent("dcb-preview-lite-state", { detail: { open: !!open } }));
@@ -7038,7 +7057,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       }
     } catch(error) {
       if(liteState!==state || state.abort.signal.aborted) return;
-      body.textContent = state.mode==='comments' ? '댓글을 불러오지 못했습니다.' : '본문을 불러오지 못했습니다.';
+      body.textContent = handleArticleReadFailure(state.url,error,state.mode==='comments' ? '댓글을 불러오지 못했습니다.' : '본문을 불러오지 못했습니다.');
     }
     if(liteState===state){
       state.card.querySelector('.dcb-lite-progress')?.remove();
