@@ -40,6 +40,11 @@ for (const engine of [chromium, firefox]) {
         runtime:{sendMessage(m,cb){
           messages.push(m);
           if(m.type!=='dcb.fetchText')return cb?.({ok:true});
+          if(window.gateWait && m.method==='GET'){
+            const wait=window.gateWait;
+            window.gateWait=0;
+            return cb({ok:false,status:0,liteGateWaitMs:wait});
+          }
           let text;
           if(m.method==='GET'){
             text='<meta property="og:title" content="Fixture title"><div class="gallview_head"><div class="gall_writer" data-nick="Tester" data-uid="tester"><span class="nickname">Tester</span></div></div><div class="write_div">인기투표 참여 <img src="/article-image"><button data-dcbpv-reveal="article">foreign action</button><span data-dcbpv-reveal="article" data-act="open">plain text</span></div><span id="comment_total_7">6</span><input id="e_s_n_o" value="fixture">';
@@ -186,6 +191,31 @@ for (const engine of [chromium, firefox]) {
       if(cancel.startsWith('preview'))await page.evaluate(key=>update(key,true),cancel);
     }
     assert.deepEqual(await reads(),['GET','POST','POST']);
+    // The background may decline a permit without contacting the server.
+    // Its wait begins after the hover deadline and can be cancelled.
+    const newPost=async no=>{
+      await page.evaluate(no=>{
+        document.querySelector('#title').href='https://gall.dcinside.com/board/view/?id=fixture&no='+no;
+        window.gateWait=800;
+      },no);
+      await away();
+      await tick(5000);
+      await hover('#title');
+      await tick(600);
+    };
+    await newPost(8);
+    assert.equal(await card.getAttribute('aria-busy'),'true');
+    assert.equal((await reads()).length,4);
+    await tick(799);
+    assert.equal((await reads()).length,4);
+    await page.keyboard.press('Escape');
+    await tick(1);
+    assert.equal((await reads()).length,4);
+    await newPost(9);
+    assert.equal((await reads()).length,5);
+    await tick(800);
+    assert.equal((await reads()).length,6);
+    assert.equal(await reveal.count(),1);
     assert.deepEqual(errors,[]);
   });
 }
