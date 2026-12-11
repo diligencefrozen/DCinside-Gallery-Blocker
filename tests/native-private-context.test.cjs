@@ -78,7 +78,18 @@ test('Firefox installed import reads different real normal/private site stores',
   const command=(method,params)=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error(method+' timeout'))},40000);pending.set(id,message=>{clearTimeout(timer);message.error?reject(Error(message.message)):resolve(message.result)});ws.send(JSON.stringify({id,method,params}))});
   await command('session.new',{capabilities:{alwaysMatch:{}}});
   await command('webExtension.install',{extensionData:{type:'path',path:fixture},'moz:allowPrivateBrowsing':true});
-  let tab;for(let i=0;i<100&&!tab;i++){tab=(await command('browsingContext.getTree',{})).contexts.find(c=>c.url.includes('options.html'));if(!tab)await delay(100)}assert.ok(tab,'fixture extension options opened');
+  let tab;
+  for(let i=0;i<100 && !tab;i++){
+    const contexts=(await command('browsingContext.getTree',{})).contexts;
+    const options=contexts.find(c=>c.url.startsWith('moz-extension://') && c.url.endsWith('/src/ui/options/options.html'));
+    if(options){
+      const ready=await command('script.evaluate',{target:{context:options.context},awaitPromise:false,
+        expression:'Boolean(globalThis.browser?.runtime?.id && globalThis.DCBNativeRecordContext && globalThis.DCBNativeAuto)'});
+      if(ready.type==='success' && ready.result.value)tab=options;
+    }
+    if(!tab)await delay(100);
+  }
+  assert.ok(tab,'fixture extension options API and scripts ready');
   const response=await command('script.evaluate',{target:{context:tab.context},expression:'('+exercisePrivateImport.toString()+')()',awaitPromise:true});
   assert.equal(response.type,'success',response.exceptionDetails?.text);const result=JSON.parse(response.result.value);fs.writeFileSync(path.join(artifacts,'firefox.json'),JSON.stringify(result,null,2));assert.equal(result.sourceUnchanged,true);
   await command('browser.close',{});
