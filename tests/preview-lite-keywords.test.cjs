@@ -1,0 +1,167 @@
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const { chromium, firefox } = require('playwright');
+
+for (const engine of [chromium, firefox]) {
+  test(engine.name() + ' Lite gates reads and reveals only the selected keyword match', async t => {
+    const browser = await engine.launch({executablePath:engine.executablePath()});
+    t.after(() => browser.close());
+    const page = await browser.newPage({reducedMotion:'reduce'});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const articleUrl = 'https://gall.dcinside.com/board/view/?id=fixture&no=7';
+    const media = [];
+    await page.route('**/*', route => {
+      if (route.request().resourceType() === 'image') media.push(route.request().url());
+      return route.fulfill({contentType:'text/html', body:'<table><tr><td class="gall_tit"><a id="title" href="'+articleUrl+'">Title</a> <a id="comments" class="reply_numbox" href="'+articleUrl+'#focus_cmt">[6]</a></td></tr></table>'});
+    });
+    await page.goto(articleUrl.replace('/view/', '/lists/'));
+    await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    await page.evaluate(() => {
+      const listeners = [];
+      window.settings = {keywordBlockEnabled:true, blockedKeywords:['fixture title'],
+        keywordHideEnabled:true, hiddenKeywords:['secret'], keywordHideCategories:{poll:true},
+        blockedUids:['blocked-writer']};
+      window.update = (key,value) => {
+        settings[key]=value;
+        listeners.forEach(fn=>fn({[key]:{newValue:value}},'sync'));
+      };
+      const get = (defaults,cb) => {
+        const result = {...defaults};
+        for (const key of Object.keys(result)) if(key in settings) result[key]=settings[key];
+        cb?.(result);
+        return Promise.resolve(result);
+      };
+      window.messages = [];
+      window.states = [];
+      document.addEventListener('dcb-preview-lite-state',e=>states.push(e.detail.open));
+      window.chrome = {storage:{sync:{get},local:{get},onChanged:{addListener:fn=>listeners.push(fn)}},
+        runtime:{sendMessage(m,cb){
+          messages.push(m);
+          if(m.type!=='dcb.fetchText')return cb?.({ok:true});
+          let text;
+          if(m.method==='GET'){
+            text='<meta property="og:title" content="Fixture title"><div class="gallview_head"><div class="gall_writer" data-nick="Tester" data-uid="tester"><span class="nickname">Tester</span></div></div><div class="write_div">인기투표 참여 <img src="/article-image"><button data-dcbpv-reveal="article">foreign action</button><span data-dcbpv-reveal="article" data-act="open">plain text</span></div><span id="comment_total_7">6</span><input id="e_s_n_o" value="fixture">';
+          }else{
+            const first=new URLSearchParams(m.body).get('comment_page')==='1';
+            const rows=first ? [
+              ['21','first','Secret one <img src="/comment-image">'],
+              ['22','blocked-writer','Secret hard block'],
+              ['23','third','Secret three']
+            ] : [['21','duplicate','Secret duplicate'],['','unknown','Secret missing ID'],['24','last','Visible comment']];
+            text=JSON.stringify({total_cnt:6,comments:rows.map(([no,user_id,memo])=>({no,user_id,name:user_id,memo,depth:'0'}))});
+            if(!first){window.sendLast=()=>cb({ok:true,status:200,text,finalUrl:m.url});return;}
+          }
+          cb({ok:true,status:200,text,finalUrl:m.url});
+        }}};
+      window.DCBRuntimeSettingsCache={get,onChanged:chrome.storage.onChanged};
+    });
+    await page.addScriptTag({path:'src/shared/keyword-matcher.js'});
+    await page.addScriptTag({path:'src/content/core/content_script.js'});
+    const card=page.locator('#dcb-preview-lite');
+    const reveal=card.getByRole('button',{name:'이번만 보기',exact:true});
+    const hover=async selector=>{
+      const rect=await page.locator(selector).boundingBox();
+      await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
+    };
+    const reads=()=>page.evaluate(()=>messages.filter(m=>m.type==='dcb.fetchText').map(m=>m.method));
+    const tick=ms=>page.clock.runFor(ms);
+    const away=()=>page.mouse.move(900,650);
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await hover('#title');
+    assert.equal(await card.locator('.dcb-lite-progress').evaluate(bar=>getComputedStyle(bar,'::after').animationDuration),'0.6s');
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await tick(599);
+    assert.deepEqual(await reads(),[]);
+    await away();
+    await tick(10);
+    assert.deepEqual(await page.evaluate(()=>states),[true,false]);
+    await hover('#comments');
+    await tick(599);
+    assert.deepEqual(await reads(),[]);
+    await tick(1);
+    assert.deepEqual(await reads(),['GET']);
+    assert.equal(await reveal.count(),1);
+    assert.doesNotMatch(await card.textContent(),/Fixture title|인기투표|Secret/);
+    assert.deepEqual(media,[]);
+    await away();
+    await tick(299);
+    assert.equal(await card.count(),1);
+    await hover('#dcb-preview-lite button');
+    await tick(1);
+    await page.keyboard.press('Tab');
+    assert.equal(await reveal.evaluate(b=>b===document.activeElement),true);
+    await away();
+    await tick(301);
+    await page.keyboard.press('Enter');
+    assert.equal(await card.locator('.dcb-lite-article,.dcb-lite-votes').count(),0);
+    assert.match(await card.textContent(),/Fixture title/);
+    assert.doesNotMatch(await card.textContent(),/Secret/);
+    assert.equal(await reveal.count(),2);
+    assert.deepEqual(await reads(),['GET','POST','POST']);
+    assert.deepEqual(media,[]);
+    await reveal.first().focus();
+    await page.keyboard.press('Space');
+    assert.match(await card.textContent(),/Secret one/);
+    await page.evaluate(()=>sendLast());
+    assert.match(await card.textContent(),/Secret one/);
+    assert.doesNotMatch(await card.textContent(),/Secret three|Secret duplicate|Secret hard block|Secret missing/);
+    assert.equal(await reveal.count(),3);
+    await page.keyboard.press('Escape');
+    await hover('#title');
+    await tick(599);
+    assert.equal(await reveal.count(),0);
+    await tick(1);
+    assert.equal(await reveal.count(),1);
+    await reveal.evaluate(b=>{b.click();b.click();});
+    assert.match(await card.textContent(),/인기투표/);
+    assert.doesNotMatch(await card.textContent(),/Secret|foreign action/);
+    assert.equal(await card.locator('[data-dcbpv-reveal],[data-act=open]').count(),0);
+    assert.deepEqual(await reads(),['GET','POST','POST']);
+    await page.evaluate(()=>update('blockedKeywords',[]));
+    assert.equal(await card.count(),0);
+    await hover('#comments');
+    await tick(600);
+    assert.equal(await reveal.count(),1,'body category still filters comments-only mode');
+    await page.evaluate(()=>{settings.blockedUids=['tester'];});
+    await reveal.evaluate(b=>b.click());
+    assert.equal(await card.count(),0,'a changed author rule invalidates a pending exception');
+    await hover('#title');
+    await tick(600);
+    assert.equal(await reveal.count(),0);
+    assert.match(await card.textContent(),/차단 설정/);
+    assert.deepEqual(await reads(),['GET','POST','POST']);
+    assert.ok(await page.evaluate(()=>messages.every(m=>m.type==='dcb.fetchText')),'Lite only issued reads');
+    await page.keyboard.press('Escape');
+    await page.evaluate(()=>{settings.blockedUids=[];});
+    await hover('#comments');
+    await tick(600);
+    await away();
+    await tick(299);
+    assert.equal(await card.count(),1);
+    await tick(1);
+    assert.equal(await card.count(),0);
+    await hover('#comments');
+    await tick(600);
+    await page.evaluate(()=>{window.DCBRuntimeSettingsCache.source='empty';});
+    await reveal.evaluate(b=>b.click());
+    assert.equal(await card.count(),0,'unavailable settings fail closed on reveal');
+    await page.evaluate(()=>{delete DCBRuntimeSettingsCache.source;});
+    for(const cancel of ['previewEnabled','previewLiteEnabled','visibilitychange','pagehide','Escape']){
+      await away();
+      await hover('#title');
+      await tick(599);
+      if(cancel==='Escape') await page.keyboard.press('Escape');
+      else await page.evaluate(reason=>{
+        if(reason.startsWith('preview')) update(reason,false);
+        else (reason==='pagehide'?window:document).dispatchEvent(new Event(reason));
+      },cancel);
+      await tick(1);
+      assert.equal(await card.count(),0,cancel);
+      if(cancel.startsWith('preview'))await page.evaluate(key=>update(key,true),cancel);
+    }
+    assert.deepEqual(await reads(),['GET','POST','POST']);
+    assert.deepEqual(errors,[]);
+  });
+}

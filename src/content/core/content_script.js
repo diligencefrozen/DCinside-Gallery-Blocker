@@ -1114,7 +1114,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     container.querySelectorAll("*").forEach((node) => {
       [...node.attributes].forEach((attr) => {
         const name = attr.name.toLowerCase();
-        if (name.startsWith("on") || name === "srcdoc") {
+        if (name.startsWith("on") || name === "srcdoc" || name === "data-act" || name === "data-dcb-owned" ||
+            /^data-dcbpv-(?:reveal|original-html|menu-act|user-menu|soft-key)$/.test(name)) {
           node.removeAttribute(attr.name);
           return;
         }
@@ -4588,7 +4589,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     });
   }
 
-  async function previewSettings(){
+  async function previewSettings({ forLite = false } = {}){
     const [sync, local] = await Promise.all([
       globalThis.DCBRuntimeSettingsCache?.get
         ? globalThis.DCBRuntimeSettingsCache.get(PREVIEW_FILTER_DEFAULTS)
@@ -4598,16 +4599,21 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
     let storeTokens = [];
     let storeAvailable = false;
+    if (forLite && globalThis.DCBRuntimeSettingsCache?.source === 'empty') throw new Error('Preview settings unavailable');
     try {
       if (globalThis.DCBUserBlockStore?.getAllTokens) {
-        const reader = globalThis.DCBUserBlockStore.getAllTokensReadOnly || globalThis.DCBUserBlockStore.getAllTokens;
+        const store = globalThis.DCBUserBlockStore;
+        const reader = store.getAllTokensReadOnly || (!forLite && store.getAllTokens);
+        if (!reader) throw new Error('Read-only settings unavailable');
         const tokens = await reader();
         if (Array.isArray(tokens)) {
           storeTokens = tokens;
           storeAvailable = true;
-        }
+        } else if (forLite) throw new Error('Preview author rules unavailable');
       }
-    } catch (_) {}
+    } catch (error) {
+      if (forLite && sync.userBlockEnabled !== false) throw error;
+    }
 
     const mergedBlocked = storeAvailable
       ? (Array.isArray(storeTokens) ? storeTokens : [])
@@ -6402,7 +6408,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
 
   /* 미리보기 라이트: 제목/댓글 수 hover, 기존 우클릭 미리보기와 독립된 읽기 표면. */
-  const LITE_DELAY_MS = 1000;
+  const LITE_DELAY_MS = 600;
   const LITE_ID = "dcb-preview-lite";
   const LITE_READ_GAP_MS = 5000;
   let liteLastRequestAt = 0;
@@ -6451,7 +6457,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const href = previewUrlFromTarget(titleLink || anchor || trigger);
     if(!href)return null;
     const url = new URL(href);url.hash='';
-    return {anchor:trigger,url:url.href,mode:comment?'comments':'article'};
+    return {anchor:trigger,trigger:comment || trigger,url:url.href,mode:comment?'comments':'article'};
   }
 
   function installLiteCss(){
@@ -6460,7 +6466,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     style.id = LITE_ID+'-style';
     style.textContent = `#${LITE_ID}{--lite-bg:#fff;--lite-fg:#253047;--lite-muted:#64748b;--lite-border:#cbd5e1;--lite-track:#e8edf5;--lite-accent:#6366f1;--lite-glow:#38bdf8;position:fixed;z-index:2147483000;pointer-events:none;width:min(680px,calc(100vw - 16px));box-sizing:border-box;padding:14px 16px;background:var(--lite-bg)!important;color:var(--lite-fg)!important;color-scheme:light;border:1px solid var(--lite-border);border-radius:0;box-shadow:0 16px 42px #10182826,0 2px 8px #10182814;font:13px/1.5 system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;max-height:min(70vh,calc(100vh - 16px));animation:dcb-lite-enter 260ms cubic-bezier(.16,1,.3,1) both;transform-origin:top left}
       #${LITE_ID}[data-side=above]{transform-origin:bottom left;--lite-enter-y:5px}
-      #${LITE_ID}[data-ready]{pointer-events:auto}
+      #${LITE_ID}[data-ready],#${LITE_ID}[data-interactive]{pointer-events:auto}
+      #${LITE_ID} .dcb-lite-reveal{margin-inline-start:8px;padding:3px 8px;border:1px solid var(--lite-border);background:white;color:var(--lite-fg);cursor:pointer}
+      #${LITE_ID} .dcb-lite-reveal:focus-visible{outline:2px solid var(--lite-accent);outline-offset:2px}
       #${LITE_ID} .dcb-lite-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 9px;flex:none}
       #${LITE_ID} .dcb-lite-label{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--lite-muted);font-weight:700;letter-spacing:.02em}
       #${LITE_ID} .dcb-lite-label::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:var(--lite-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--lite-accent) 17%,transparent);animation:dcb-lite-pulse 900ms ease-in-out infinite}
@@ -6578,27 +6586,57 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       commentTotal: total, commentsHTML: html, commentRequest: data.commentRequest || '', commentPages: new Map() };
   }
 
-  async function liteFilter(data){
-    const conf = await previewSettings();
+  function liteFilter(data, conf){
     const writer = document.createElement('template');
     writer.innerHTML = data.writerHTML;
     const node = writer.content.querySelector('.gall_writer,.ub-writer');
     const meta = previewWriterFromNode(node);
     if (conf.userBlockEnabled !== false && previewWriterBlocked(meta, previewBlockMatcher(conf.blockedUids || [])) ||
-        conf.hideAnonymousEnabled && previewIsAnonymous(meta,node) || conf.hideForeignIpEnabled && previewIsForeignNetwork(meta)) return '차단 설정으로 가린 게시글입니다.';
+        conf.hideAnonymousEnabled && previewIsAnonymous(meta,node) || conf.hideForeignIpEnabled && previewIsForeignNetwork(meta)) return {message:'차단 설정으로 가린 게시글입니다.'};
     // Fail closed if author-based filters are active but the author is unknown.
-    if (!node && (conf.hideAnonymousEnabled || conf.hideForeignIpEnabled || (conf.userBlockEnabled !== false && conf.blockedUids?.length))) return '작성자 정보를 확인하지 못했습니다. 우클릭 미리보기를 이용해 주세요.';
+    if (!node && (conf.hideAnonymousEnabled || conf.hideForeignIpEnabled || (conf.userBlockEnabled !== false && conf.blockedUids?.length))) return {message:'작성자 정보를 확인하지 못했습니다. 우클릭 미리보기를 이용해 주세요.'};
     const matcher = globalThis.DCBKeywordMatcher;
     const match = matcher?.findKeyword || findPreviewKeyword;
+    let keyword = false;
     for (const kind of ['Block','Hide']) {
       if (!conf['keyword'+kind+'Enabled']) continue;
       const keywords = previewKeywords(conf[kind === 'Block' ? 'blockedKeywords' : 'hiddenKeywords']);
       if (matcher) keywords.unshift(...matcher.prepareCategories(conf['keyword'+kind+'Categories']));
-      else if (Object.values(conf['keyword'+kind+'Categories'] || {}).some(Boolean)) return '키워드 설정 확인 후 우클릭 미리보기를 이용해 주세요.';
+      else if (Object.values(conf['keyword'+kind+'Categories'] || {}).some(Boolean)) return {message:'키워드 설정 확인 후 우클릭 미리보기를 이용해 주세요.'};
       const targets = conf['keyword'+kind+'Targets'] || PREVIEW_FILTER_DEFAULTS['keyword'+kind+'Targets'];
-      if ((targets.viewTitle && match(data.title,keywords)) || (targets.viewBody && match(data.body,keywords))) return '키워드 설정으로 가린 게시글입니다.';
+      if ((targets.viewTitle && match(data.title,keywords)) || (targets.viewBody && match(data.body,keywords))) keyword = true;
     }
-    return conf;
+    return {keyword};
+  }
+
+  function liteRevealButton(state, onReveal){
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'dcb-lite-reveal';
+    button.textContent = '이번만 보기';
+    button.addEventListener('click', async () => {
+      if (state.checking || !state.card.contains(button) || liteState !== state) return;
+      state.checking = true;
+      try {
+        const latest = await previewSettings({forLite:true});
+        if (liteState !== state || state.abort.signal.aborted || !state.card.contains(button)) return;
+        const target = liteHoverTarget(state.trigger);
+        if (!liteAllowed(state.anchor) || target?.url !== state.url || target?.mode !== state.mode ||
+            JSON.stringify(latest) !== JSON.stringify(state.settings)) {
+          cancelLitePreview();
+          return;
+        }
+        if (!button.getClientRects().length || button.closest('.dcb-account-activity-hidden,.dcb-account-activity-pending')) return;
+        const focused = document.activeElement === button && button.matches(':focus-visible');
+        onReveal();
+        if (focused && !button.isConnected) state.card.focus({preventScroll:true});
+      } catch {
+        if (liteState === state) cancelLitePreview();
+      } finally {
+        state.checking = false;
+      }
+    });
+    return button;
   }
 
   function renderLiteArticle(state, data, conf){
@@ -6740,8 +6778,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   // Apply the existing comment identity, keyword and reply filters before
   // mounting any remote media. Unidentified raw fallback markup is not shown.
-  function liteCommentFragment(html,conf){
-    const template=document.createElement('template');template.innerHTML=html || '';
+  function liteCommentFragment(records,conf,state){
+    const template=document.createElement('template');
+    template.innerHTML='<div class="dcbpv-comment-list">'+records.map(record=>record.html).join('')+'</div>';
     const root=template.content.ownerDocument.createElement('div');root.append(template.content);
     const list=root.querySelector('.dcbpv-comment-list');
     if(!list)return null;
@@ -6760,16 +6799,26 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if(conf.hideImgComment)applyImageCommentFilter(root);
     if(conf.hideDccon)applyDcconFilter(root);
     if(conf.hideDccon || conf.hideTextCon)applyTextConFilter(root);
-    for(const row of list.querySelectorAll(':scope > .dcbpv-comment-item')){
+    const keywordRows = new Map();
+    for(const [index,row] of [...list.children].entries()){
       const meta=previewWriterFromNode(row);
       if(conf.doryBlockEnabled!==false && commentLooksAutomated(row,{...meta,nick:meta.nick || row.dataset.nick}))markPreviewCommentBlocked(row,'dory');
       if(conf.userBlockEnabled!==false && previewWriterBlocked(meta,matcher))markPreviewCommentBlocked(row,'user');
       if(conf.hideAnonymousEnabled && previewIsAnonymous(meta,row))markPreviewCommentBlocked(row,'anonymous');
       if(conf.hideForeignIpEnabled && previewIsForeignNetwork(meta))markPreviewCommentBlocked(row,'foreign');
-      if(rules.some(words=>match(row.querySelector('.dcbpv-comment-body')?.textContent || row.textContent || '',words)))markPreviewCommentBlocked(row,'keyword');
+      if(rules.some(words=>match(row.querySelector('.dcbpv-comment-body')?.textContent || row.textContent || '',words))){
+        if (!row.classList.contains('dcbpv-filter-hidden') && !row.classList.contains('deleted')) keywordRows.set(row, records[index]);
+        markPreviewCommentBlocked(row,'keyword');
+      }
     }
     list.dataset.userBlockReplyMode=conf.userBlockReplyMode==='hide'?'hide':'show';
-    cascadePreviewBlockedReplies(root);summarizeHiddenComments(root);
+    cascadePreviewBlockedReplies(root);
+    // Keep parent policy independent of revealing a single comment.
+    for(const row of keywordRows.keys()){
+      if(row.dataset.dcbpvBlockedParent) keywordRows.delete(row);
+      else row.classList.remove('dcbpv-filter-hidden');
+    }
+    summarizeHiddenComments(root);
     updatePreviewThreadDesign(root);
     root.querySelectorAll('.dcbpv-filter-hidden,.dcbpv-dccon-hidden,.dcbpv-textcon-hidden,.dcb-dccon-content-hidden,.dcb-textcon-content-hidden,audio,iframe,object,embed,form,script,style,link,meta,button,input,textarea,select').forEach(node=>node.remove());
     root.querySelectorAll('img').forEach(img=>{img.loading='lazy';img.decoding='async';});
@@ -6778,6 +6827,23 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       else{configureOrdinaryPreviewVideo(video);video.removeAttribute('autoplay');video.preload='none';}
     });
     root.querySelectorAll('a[href]').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer';});
+    for(const [row,record] of keywordRows){
+      record.button = null;
+      if(record.revealed) continue;
+      const body = row.querySelector(':scope > .dcbpv-comment-body');
+      if(!body){row.remove();continue;}
+      // The sanitized children stay in the inert template until this exact
+      // notice is activated. A later page may already have replaced the row.
+      const content = root.ownerDocument.createDocumentFragment();
+      content.append(...body.childNodes);
+      record.button = liteRevealButton(state, () => {
+        record.revealed = true;
+        record.button = null;
+        body.replaceChildren(content);
+        emitPreviewContent(row,[row]);
+      });
+      body.replaceChildren('차단 키워드가 포함된 댓글입니다.', record.button);
+    }
     return list;
   }
 
@@ -6794,7 +6860,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   async function fetchLiteRead(url,signal,options={}){
     const deadline=Date.now()+15000;
     for(;;){
-      await waitLiteRead(Math.max(0,LITE_READ_GAP_MS-(Date.now()-liteLastRequestAt)),signal);
+      const wait = LITE_READ_GAP_MS-(Date.now()-liteLastRequestAt);
+      if(wait>0)await waitLiteRead(wait,signal);
+      if(signal.aborted)throw new DOMException('Aborted','AbortError');
       try{
         liteLastRequestAt=Date.now();
         return await fetchText(url,signal,{...options,previewLite:true});
@@ -6821,21 +6889,36 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const template=document.createElement('template');template.innerHTML=html || '';
       const list=template.content.querySelector('.dcbpv-comment-list');
       if(!list)return 0;
+      // API page one supersedes the inline sample. Carry a reveal only for
+      // the same native ID and identical sanitized row in both samples.
+      const inline = source==='page:1' ? new Map(raw) : null;
+      if(inline)raw.clear();
       let added=0;
       [...list.querySelectorAll(':scope > .dcbpv-comment-item')].forEach((row,index)=>{
         const id=row.dataset.dcbpvNativeId;
-        const key=id?'id:'+id:source+':'+index+':'+row.outerHTML;
-        if(raw.has(key))return;
-        raw.set(key,row.outerHTML);added++;
+        const html=row.outerHTML;
+        let key=id?'id:'+id:null;
+        const previous=raw.get(key);
+        if(previous && previous.source!==source && previous.html===html)return;
+        if(previous){
+          previous.ambiguous=true;
+          if(inline)previous.revealed=false;
+        }
+        if(!key || previous)key=source+':'+index;
+        const sample=inline?.get(key);
+        raw.set(key,{html,source,revealed:!!(id && !previous && sample?.revealed && !sample.ambiguous && sample.html===html)});added++;
       });
       return added;
     }
     function show(){
       if(!current())return;
       heading.textContent=previewCommentTitle(data.commentTotal);
-      const list=liteCommentFragment('<div class="dcbpv-comment-list">'+[...raw.values()].join('')+'</div>',conf);
+      const records=[...raw.values()];
+      const focused=records.find(record=>record.button && record.button===document.activeElement);
+      const list=liteCommentFragment(records,conf,state);
       rows.querySelectorAll('video').forEach(releasePreviewVideo);
       rows.replaceChildren(...(list?[list]:[]));
+      focused?.button?.focus({preventScroll:true});
       preparePreviewPresentation(rows);
       if(conf.showUidBadge)addUidBadges(rows);
       if(conf.showMemberIpInfo!==false)refreshPreviewMemberIpBadges(rows);
@@ -6872,8 +6955,6 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           if(!count){show();note.textContent=data.commentTotal===0?'등록된 댓글이 없습니다.':data.commentTotal!==null && loaded<data.commentTotal?'일부 댓글을 불러오지 못했습니다.':'';return;}
           if(signatures.has(result.html)){note.textContent='일부 댓글을 불러오지 못했습니다.';return;}
           signatures.add(result.html);
-          // API page one replaces the inline sample to avoid duplicate rows without native IDs.
-          if(page===1)raw.clear();
           const added=collect(result.html,'page:'+page);loaded+=count;
           show();
           if(data.commentTotal!==null && raw.size>=data.commentTotal){note.textContent='';return;}
@@ -6908,17 +6989,29 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         if (data.articleHTML.length + data.writerHTML.length + data.commentsHTML.length < 512*1024) liteCache.set(key,{time:Date.now(),data});
         while(liteCache.size>16)liteCache.delete(liteCache.keys().next().value);
       }
-      const result = await liteFilter(data);
+      const conf = await previewSettings({forLite:true});
       if(liteState!==state || !liteAllowed(state.anchor) || !state.anchor.matches(':hover')) { if(liteState===state)cancelLitePreview(); return; }
-      if(typeof result==='string')body.textContent=result;
-      else {
+      const result = liteFilter(data,conf);
+      state.settings = conf;
+      const render = () => {
         if(state.mode==='comments'){
           const title=document.createElement("h3");title.className="dcb-lite-title";title.textContent=data.title || "제목 없음";
           body.replaceChildren(title);
-          renderLiteComments(state,data,result);
-        }else renderLiteArticle(state,data,result);
+          renderLiteComments(state,data,conf);
+        }else renderLiteArticle(state,data,conf);
         body.scrollTop=0;
         state.card.dataset.ready='1';
+        state.card.dataset.phase='ready';
+        delete state.card.dataset.interactive;
+        state.card.querySelector('.dcb-lite-status')?.remove();
+        positionLite(state);
+      };
+      if(result.message)body.textContent=result.message;
+      else if(result.keyword){
+        state.card.dataset.interactive='1';
+        body.replaceChildren('차단 키워드가 포함된 게시글입니다.',liteRevealButton(state,render));
+      }else{
+        render();
       }
     } catch(error) {
       if(liteState!==state || state.abort.signal.aborted) return;
@@ -6934,17 +7027,21 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
   }
 
-  function startLitePreview({anchor,url,mode}){
+  function startLitePreview({anchor,trigger,url,mode}){
     if (liteState?.anchor===anchor && liteState.mode===mode && liteState.url===url) return;
     cancelLitePreview();
     if(!liteAllowed(anchor))return;
     installLiteCss();
     const card=document.createElement('div');
     card.id=LITE_ID;card.dataset.dcbpvUrl=url;card.dataset.dcbOwned='preview-lite';card.dataset.mode=mode;card.dataset.phase='wait';card.setAttribute('role','status');card.setAttribute('aria-busy','true');
-    card.innerHTML='<div class="dcb-lite-header"><strong class="dcb-lite-label">미리보기 라이트</strong><span class="dcb-lite-status">1초 대기</span></div><div class="dcb-lite-body"><div class="dcb-lite-wait"><span class="dcb-lite-orbit" aria-hidden="true"></span><span class="dcb-lite-wait-text">1초 후 게시글 미리보기</span></div><div class="dcb-lite-skeleton" aria-hidden="true"><i></i><i></i></div></div><div class="dcb-lite-progress" aria-hidden="true"></div>';
+    card.tabIndex=-1;
+    card.innerHTML='<div class="dcb-lite-header"><strong class="dcb-lite-label">미리보기 라이트</strong><span class="dcb-lite-status">대기 중</span></div><div class="dcb-lite-body"><div class="dcb-lite-wait"><span class="dcb-lite-orbit" aria-hidden="true"></span><span class="dcb-lite-wait-text"></span></div><div class="dcb-lite-skeleton" aria-hidden="true"><i></i><i></i></div></div><div class="dcb-lite-progress" aria-hidden="true"></div>';
     document.documentElement.appendChild(card);
-    card.querySelector('.dcb-lite-wait-text').textContent=mode==='comments'?'1초 후 댓글 미리보기':'1초 후 게시글 미리보기';
-    const state={anchor,url,mode,card,abort:new AbortController(),timer:0,leaveTimer:0};
+    card.querySelector('.dcb-lite-wait-text').textContent=mode==='comments'?'댓글 미리보기 준비 중':'미리보기 준비 중';
+    const state={anchor,trigger,url,mode,card,abort:new AbortController(),timer:0,leaveTimer:0};
+    card.addEventListener('focusout',event=>{
+      if(liteState===state && !card.contains(event.relatedTarget) && !card.matches(':hover') && !anchor.matches(':hover'))scheduleLiteLeave(state);
+    });
     liteState=state;emitLitePreviewState(true);positionLite(state);
     state.timer=setTimeout(()=>void finishLitePreview(state),LITE_DELAY_MS);
   }
@@ -6956,9 +7053,12 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return hover?.anchor===state.anchor && hover.mode===state.mode && hover.url===state.url;
   }
   function scheduleLiteLeave(state){
-    if(!state.card.hasAttribute('data-ready')){cancelLitePreview();return;}
+    if(!state.card.matches('[data-ready],[data-interactive]')){cancelLitePreview();return;}
     clearTimeout(state.leaveTimer);
-    state.leaveTimer=setTimeout(()=>{if(liteState===state)cancelLitePreview();},300);
+    state.leaveTimer=setTimeout(()=>{
+      state.leaveTimer=0;
+      if(liteState===state && !state.card.contains(document.activeElement))cancelLitePreview();
+    },300);
   }
   document.addEventListener('pointerover', event=>{
     if(event.pointerType!=='mouse' || event.buttons)return;
@@ -6975,11 +7075,22 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   window.addEventListener('blur',()=>setTimeout(()=>{if(liteState && !liteState.card.contains(document.activeElement))cancelLitePreview();},0));
   window.addEventListener('resize',cancelLitePreview);
   window.addEventListener('pagehide',cancelLitePreview);
-  document.addEventListener('keydown',event=>{if(event.key==='Escape')cancelLitePreview();},true);
+  document.addEventListener('keydown',event=>{
+    const state=liteState;
+    if(!state)return;
+    if(event.key==='Escape'){
+      if(state.card.contains(document.activeElement))state.anchor.closest('a')?.focus({preventScroll:true});
+      cancelLitePreview();
+    }else if(event.key==='Tab' && !event.shiftKey && (state.anchor.contains(event.target) || event.target===document.body)){
+      const button=state.card.querySelector('button.dcb-lite-reveal');
+      if(button){event.preventDefault();button.focus({preventScroll:true});}
+    }
+  },true);
   document.addEventListener('dcb-userblock:refresh',cancelLitePreview);
   (globalThis.DCBRuntimeSettingsCache?.onChanged || chrome.storage.onChanged).addListener((changes, area) => {
-    if (area === 'sync' && Object.keys(changes || {}).some(key => key === 'previewEnabled' || key === 'previewLiteEnabled' || key in PREVIEW_FILTER_DEFAULTS) ||
-        area === 'local' && (changes?.blockedUids || globalThis.DCBUserBlockStore?.isRelevantChange?.(changes))) cancelLitePreview();
+    if (area === 'sync' || area === 'local' && (changes?.blockedUids || changes?.dcbImageBlockRecords ||
+        changes?.dcbImageBlockConfig || changes?.[globalThis.DCBDcconBlockStore?.STATE_KEY] ||
+        globalThis.DCBUserBlockStore?.isRelevantChange?.(changes))) cancelLitePreview();
   });
 
   document.addEventListener("contextmenu", (event) => {
