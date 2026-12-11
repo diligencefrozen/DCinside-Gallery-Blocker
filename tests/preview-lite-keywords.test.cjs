@@ -114,7 +114,10 @@ for (const engine of [chromium, firefox]) {
     assert.equal(await reveal.count(),0);
     await tick(1);
     assert.equal(await reveal.count(),1);
-    await reveal.evaluate(b=>{b.click();b.click();});
+    await reveal.evaluate(b=>b.click());
+    assert.equal(await card.locator('.dcb-lite-article').count(),0,'a scripted click cannot grant a reveal');
+    await reveal.focus();
+    await page.keyboard.press('Enter');
     assert.match(await card.textContent(),/인기투표/);
     assert.doesNotMatch(await card.textContent(),/Secret|foreign action/);
     assert.equal(await card.locator('[data-dcbpv-reveal],[data-act=open]').count(),0);
@@ -125,7 +128,8 @@ for (const engine of [chromium, firefox]) {
     await tick(600);
     assert.equal(await reveal.count(),1,'body category still filters comments-only mode');
     await page.evaluate(()=>{settings.blockedUids=['tester'];});
-    await reveal.evaluate(b=>b.click());
+    await reveal.focus();
+    await page.keyboard.press('Enter');
     assert.equal(await card.count(),0,'a changed author rule invalidates a pending exception');
     await hover('#title');
     await tick(600);
@@ -145,9 +149,29 @@ for (const engine of [chromium, firefox]) {
     await hover('#comments');
     await tick(600);
     await page.evaluate(()=>{window.DCBRuntimeSettingsCache.source='empty';});
-    await reveal.evaluate(b=>b.click());
+    await reveal.focus();
+    await page.keyboard.press('Space');
     assert.equal(await card.count(),0,'unavailable settings fail closed on reveal');
     await page.evaluate(()=>{delete DCBRuntimeSettingsCache.source;});
+    await hover('#title');
+    await tick(600);
+    await page.evaluate(()=>{
+      const read=DCBRuntimeSettingsCache.get;
+      DCBRuntimeSettingsCache.get=async (...args)=>{
+        const value=await read(...args);
+        DCBRuntimeSettingsCache.get=read;
+        return new Promise(resolve=>{window.releaseSettings=()=>resolve(value);});
+      };
+    });
+    await reveal.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Escape');
+    await hover('#comments');
+    await tick(600);
+    await page.evaluate(()=>releaseSettings());
+    assert.equal(await reveal.count(),1,'a delayed reveal cannot populate the replacement card');
+    assert.doesNotMatch(await card.textContent(),/Secret|Fixture title|인기투표/);
+    await page.keyboard.press('Escape');
     for(const cancel of ['previewEnabled','previewLiteEnabled','visibilitychange','pagehide','Escape']){
       await away();
       await hover('#title');

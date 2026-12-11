@@ -6656,8 +6656,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     button.type = 'button';
     button.className = 'dcb-lite-reveal';
     button.textContent = '이번만 보기';
-    button.addEventListener('click', async () => {
-      if (state.checking || !state.card.contains(button) || liteState !== state) return;
+    button.addEventListener('click', async event => {
+      if (!event.isTrusted || state.checking || !state.card.contains(button) || liteState !== state) return;
       state.checking = true;
       try {
         const latest = await previewSettings({forLite:true});
