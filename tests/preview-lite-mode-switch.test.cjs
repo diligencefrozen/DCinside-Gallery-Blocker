@@ -1,10 +1,12 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const test = require('node:test');
+const { chromium, firefox } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
 
-(async () => {
-  const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
+for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite preview triggers, modes and dismissal', async () => {
+  const executablePath = engine===chromium && process.env.CHROME_PATH || engine.executablePath();
+  const browser = await engine.launch({ headless: true, executablePath });
   try {
     const page = await browser.newPage({ viewport: { width: 1000, height: 750 } });
     const errors = [];
@@ -65,6 +67,12 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     assert.equal(await card.count(), 0);
     assert.equal(await page.evaluate(() => window.isPreviewLiteOpen), false);
     const overlay = page.locator('#dcb-preview-overlay');
+    for(const selector of ['#title','#comments .reply_num','#nestedcomment']){
+      assert.equal(await page.locator(selector).evaluate(el=>el.dispatchEvent(new MouseEvent('contextmenu',
+        {button:2,bubbles:true,cancelable:true,shiftKey:true}))),true,'Shift preserves the browser menu');
+    }
+    await page.clock.runFor(300);
+    assert.equal(await overlay.count(),0);
     async function full(selector, mode) {
       await page.locator(selector).click({ button: 'right' });
       await page.clock.runFor(2000);
@@ -91,7 +99,28 @@ const { chromium } = require(process.env.PLAYWRIGHT_MODULE || 'playwright');
     await full('#title', 'article');
     await full('#nestedcomment', 'comments');
     await full('#nestedtitle b', 'article');
+    await page.locator('#title').click({button:'right'});
+    await page.clock.runFor(1000);
+    const article = await overlay.locator('.dcbpv-article p').first().boundingBox();
+    await page.mouse.move(article.x+3,article.y+article.height/2);
+    await page.mouse.down();
+    await page.mouse.move(2,2,{steps:10});
+    await page.mouse.up();
+    assert.equal(await overlay.count(),1,'releasing a text drag on the backdrop keeps the preview open');
+    const writer=overlay.locator('.dcbpv-writer-ref .nickname').first();
+    await writer.click();
+    const menu=overlay.locator('[data-dcbpv-user-menu]');
+    assert.equal(await menu.count(),1);
+    await page.keyboard.press('Escape');
+    assert.equal(await menu.count(),0);
+    assert.equal(await writer.evaluate(el=>el===document.activeElement),true);
+    for(const properties of [{repeat:true},{isComposing:true}]){
+      await page.evaluate(init=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,...init})),properties);
+      assert.equal(await overlay.count(),1);
+    }
+    await page.mouse.click(2,2);
+    assert.equal(await overlay.count(),0,'an intentional backdrop click dismisses the preview');
     assert.deepEqual(errors, []);
     console.log('Both previews: separate/nested comment triggers, title, mode switch, cache reuse, and full preview reload passed.');
   } finally { await browser.close(); }
-})().catch(error => { console.error(error); process.exitCode = 1; });
+});

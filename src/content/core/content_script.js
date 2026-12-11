@@ -1010,7 +1010,23 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     overlay = document.createElement("div");
     overlay.id = OVERLAY_ID;
     overlay.dataset.dcbOwned = "preview";
-    overlay.addEventListener("click", handlePreviewOverlayClick);
+    // A drag from the article to the backdrop produces a click on their
+    // common ancestor (the overlay), even though it began inside the panel.
+    let backdropPointer = null;
+    let backdropClick = false;
+    overlay.addEventListener("pointerdown", event => {
+      backdropClick = false;
+      backdropPointer = event.isPrimary && event.button === 0 && event.target === overlay ? event.pointerId : null;
+    }, true);
+    overlay.addEventListener("pointerup", event => {
+      backdropClick = backdropPointer === event.pointerId && document.elementFromPoint(event.clientX,event.clientY) === overlay;
+      backdropPointer = null;
+    }, true);
+    overlay.addEventListener("pointercancel", () => { backdropPointer = null; backdropClick = false; });
+    overlay.addEventListener("click", event => {
+      if (event.target !== overlay || !event.detail || backdropClick) handlePreviewOverlayClick(event);
+      backdropClick = false;
+    });
     overlay.addEventListener("error", handlePreviewImageError, true);
     return overlay;
   }
@@ -2347,8 +2363,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return `https://gallog.dcinside.com/${encodeURIComponent(clean)}${suffix}`;
   }
 
-  function closePreviewUserMenu(root = document){
-    root.querySelectorAll?.("[data-dcbpv-user-menu='1']").forEach((node) => node.remove());
+  const previewMenuOrigins = new WeakMap();
+  function closePreviewUserMenu(root = document, restoreFocus = false){
+    const menus = root.querySelectorAll("[data-dcbpv-user-menu='1']");
+    for(const menu of menus){
+      menu.remove();
+      if(restoreFocus)previewMenuOrigins.get(menu)?.focus({preventScroll:true});
+    }
+    return menus.length > 0;
   }
 
   function positionPreviewUserMenu(menu, anchor){
@@ -2479,6 +2501,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     closePreviewUserMenu(overlay);
 
     const menu = document.createElement("ul");
+    previewMenuOrigins.set(menu,anchor);
     menu.className = "dcbpv-user-data-list";
     menu.dataset.dcbpvUserMenu = "1";
     menu.dataset.uid = uid;
@@ -7077,7 +7100,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   window.addEventListener('pagehide',cancelLitePreview);
   document.addEventListener('keydown',event=>{
     const state=liteState;
-    if(!state)return;
+    if(!state || event.isComposing || event.keyCode===229 || (event.key==='Escape' && event.repeat))return;
     if(event.key==='Escape'){
       if(state.card.contains(document.activeElement))state.anchor.closest('a')?.focus({preventScroll:true});
       cancelLitePreview();
@@ -7097,6 +7120,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     cancelLitePreview();
     if (!previewEnabled) return;
     const target = liteHoverTarget(event.target);
+    if (target && event.shiftKey) return;
     const url = target?.url || previewUrlFromTarget(event.target);
     if (!url) return;
     event.preventDefault();
@@ -7106,6 +7130,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   document.addEventListener("keydown", (event) => {
     const overlay = document.getElementById(OVERLAY_ID);
+    if (event.isComposing || event.keyCode === 229 || (event.key === "Escape" && event.repeat)) return;
     if(overlay && previewNavigator?.quickKey?.(event)){event.preventDefault();event.stopPropagation();return;}
     if (event.key === "Tab" && overlay) {
       const scope = document.getElementById(SHARE_ID) || overlay;
@@ -7139,7 +7164,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         overlay.querySelector("[data-act='share']")?.focus();
         return;
       }
-      closePreviewUserMenu(document);
+      if (closePreviewUserMenu(overlay,true)) return;
       closePreview();
     }
   });
