@@ -696,7 +696,13 @@ const nativeDocument = require('./helpers/native-preview-document.cjs');
       for(const target of ['101',String(100+Math.floor(count/2)),'102']){
         const replyButton=page.locator(`[data-act=compose-reply][data-target="${target}"]`);await replyButton.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
         await page.evaluate(()=>new Promise(requestAnimationFrame));
-        const top=await page.locator('.dcbpv-scroll').evaluate(el=>el.scrollTop);await replyButton.click();
+        // Playwright may scroll the button again during its actionability
+        // check. Measure the reader's position at the actual input boundary.
+        await replyButton.evaluate(button=>button.addEventListener('pointerdown',()=>{
+          window.fixtureReplyScrollTop=button.closest('.dcbpv-scroll').scrollTop;
+        },{capture:true,once:true}));
+        await replyButton.click();
+        const top=await page.evaluate(()=>window.fixtureReplyScrollTop);
         await page.locator('.dcbpv-docked').waitFor({state:'visible'});assert.ok(Math.abs(await page.locator('.dcbpv-scroll').evaluate(el=>el.scrollTop)-top)<2,JSON.stringify({count,target,top,after:await page.locator('.dcbpv-scroll').evaluate(el=>el.scrollTop)}));
         assert.equal(await editor().locator('body').evaluate(()=>window.identityMarker),'preserved');
         const layout=await page.locator('.dcbpv-docked').evaluate(el=>{const r=el.getBoundingClientRect(),a=document.querySelector('.dcbpv-actions').getBoundingClientRect();return {right:r.right,left:r.left,bottom:r.bottom,actionsTop:a.top,height:r.height};});
