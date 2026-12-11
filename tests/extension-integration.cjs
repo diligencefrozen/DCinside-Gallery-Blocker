@@ -85,6 +85,25 @@ async function until(check, description, timeout = 30_000) {
   const options = await context.newPage();
   await options.goto(extensionOrigin + '/src/ui/options/options.html');
   assert.equal(await options.locator('[data-text-detection-settings], #settingsDetection').count(), 0);
+  await options.evaluate(async () => {
+    await chrome.storage.sync.set({hiddenKeywords:['fixture-private-word'], blockedIds:['fixture-private-gallery']});
+    await chrome.storage.local.set({userMemos:{'fixture-private-uid':'fixture-private-memo'}});
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      writeText(text){window.fixtureDiagnostics=text;return Promise.resolve();}
+    }});
+  });
+  assert.equal(await options.evaluate(()=>window.fixtureDiagnostics),undefined);
+  await options.getByRole('button',{name:'진단 정보 복사'}).click();
+  await options.waitForFunction(()=>Boolean(window.fixtureDiagnostics));
+  const diagnostics=await options.evaluate(()=>window.fixtureDiagnostics);
+  assert.match(diagnostics,/미리보기 라이트/);
+  assert.match(diagnostics,/숨김 키워드  1개/);
+  assert.match(diagnostics,/차단 사용자 규칙  \d+개/);
+  assert.doesNotMatch(diagnostics,/fixture-private|https?:|chrome-extension:|Mozilla\/5/);
+  await options.evaluate(()=>{navigator.clipboard.writeText=()=>Promise.reject(new Error('fixture-private-error'));});
+  await options.getByRole('button',{name:'진단 정보 복사'}).click();
+  await options.locator('#diagnosticsText').waitFor({state:'visible'});
+  assert.equal(await options.locator('#diagnosticsText').inputValue(),diagnostics);
 
   // Verify the manifest-delivered author stylesheet alongside real storage updates.
   // The native column fitter runs only for visible authors and uses rAF.

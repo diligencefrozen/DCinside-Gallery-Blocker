@@ -2016,6 +2016,10 @@
   <section class="card support-card">
     <h2>📮 문의 / 버그 제보</h2>
     <p class="note">확장프로그램 사용 중 문제를 발견했거나 개선 아이디어가 있다면, 아래 이슈 페이지에 남겨주세요.</p>
+    <p class="note" id="diagnosticsHelp">버전, 주요 기능의 켜짐 상태, 차단 목록 건수와 설정 처리 상태를 복사할 수 있습니다.</p>
+    <button type="button" id="copyDiagnostics" aria-describedby="diagnosticsHelp">진단 정보 복사</button>
+    <span id="diagnosticsStatus" role="status"></span>
+    <textarea id="diagnosticsText" aria-label="직접 복사할 진단 정보" rows="9" readonly hidden></textarea>
     <a class="support-link" href="https://chromewebstore.google.com/detail/%EB%94%94%EC%8B%9C%EA%B0%A4-%EC%B0%A8%EB%8B%A8%EA%B8%B0/fnfmdbldnhadkadklplhcjcojjiaopgg/reviews?hl=ko" target="_blank" rel="noopener noreferrer">문의하기</a>
   </section>
   </div>
@@ -2039,6 +2043,7 @@
 <script src="../../shared/quick-menu-config.js"></script>
 <script src="../shared/quick-menu-ui.js"></script>
 <script src="options.js"></script>
+<script src="diagnostics.js"></script>
 <script src="dc-records-import.js"></script>
 <script src="../shared/dccon-block-options.js"></script>
 <script src="../shared/keyword-hide-ui.js"></script>
