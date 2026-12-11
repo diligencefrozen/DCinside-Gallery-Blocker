@@ -67,7 +67,7 @@ test('Chromium installed import reads different real normal/private site stores'
 
 test('Firefox installed import reads different real normal/private site stores', {timeout:60000},async t=>{
   const profile=fs.mkdtempSync(path.join(artifacts,'firefox-')),fixture=path.join(profile,'extension');fs.mkdirSync(fixture);
-  for(const item of ['manifest.json','src','icons','vendor','models','licenses'])fs.cpSync(path.join(root,item),path.join(fixture,item),{recursive:true});
+  for(const item of require('../scripts/extension-files.cjs'))fs.cpSync(path.join(root,item),path.join(fixture,item),{recursive:true});
   fs.appendFileSync(path.join(fixture,'src/background/background-entry.js'),'\nbrowser.runtime.onInstalled.addListener(()=>browser.runtime.openOptionsPage());');
   const server=net.createServer();await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));const port=server.address().port;await new Promise(resolve=>server.close(resolve));
   const child=spawn(firefox.executablePath(),['-headless','-no-remote','-profile',profile,'--remote-debugging-port',String(port),'about:blank'],{windowsHide:true,stdio:'ignore'});

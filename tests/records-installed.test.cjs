@@ -124,7 +124,7 @@ test("Firefox installed records import writes both stores and selectively undoes
   await new Promise(r=>server.listen(0,"127.0.0.1",r));
   const port=server.address().port; await new Promise(r=>server.close(r));
   const fixture=path.join(profile,"fixture");fs.mkdirSync(fixture);
-  for(const item of ["manifest.json","src","icons","vendor","models","licenses"])fs.cpSync(path.join(root,item),path.join(fixture,item),{recursive:true});
+  for(const item of require('../scripts/extension-files.cjs'))fs.cpSync(path.join(root,item),path.join(fixture,item),{recursive:true});
   fs.appendFileSync(path.join(fixture,"src/background/background-entry.js"),'\nbrowser.runtime.onInstalled.addListener(()=>browser.runtime.openOptionsPage());');
   fs.writeFileSync(path.join(profile,"user.js"),[
     'user_pref("browser.download.folderList",2);',

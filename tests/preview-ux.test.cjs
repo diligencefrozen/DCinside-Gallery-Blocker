@@ -27,7 +27,9 @@ for(const [engine,type] of Object.entries({chromium,firefox}))test(engine+' prev
     ux.renderLoading();
     post.commentsPending=true;
   });
-  assert.equal(await page.locator('.dcbpv-status-card').getAttribute('aria-atomic'),'true');
+  const loading = page.getByRole('dialog',{name:'게시글 미리보기 불러오는 중'}).getByRole('status');
+  assert.equal(await loading.getAttribute('aria-atomic'),'true');
+  assert.match(await loading.textContent(),/게시글을 불러오는 중/);
   await page.getByRole('button',{name:'닫기',exact:true}).click();
   assert.equal(await page.locator('#dcb-preview-overlay').count(),0);
   for(const theme of ['light','dark']){

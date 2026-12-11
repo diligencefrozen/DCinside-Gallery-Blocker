@@ -6,6 +6,7 @@ const path = require('node:path');
 const http = require('node:http');
 const { spawn } = require('node:child_process');
 const { firefox } = require('playwright');
+const extensionFiles = require('../scripts/extension-files.cjs');
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // Exercise Firefox's static manifest bridge and lazy injection in an actual
@@ -18,10 +19,18 @@ test('Firefox temporary add-on filters Best after reload with gallery access ena
     res.end('<table><tr class="ub-content" id="best"><td class="gall_tit"><a href="https://gall.dcinside.com/board/view/?id=dcbest&no=51">Fixture title</a></td></tr></table>');
   });
   server.on('connect', (_req, socket) => socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'));
+  let child, exit, ws;
+  t.after(async () => {
+    ws?.close();
+    if (child?.exitCode === null) child.kill();
+    await exit;
+    server.closeAllConnections(); server.close();
+    await fs.rm(profile,{recursive:true,force:true,maxRetries:3});
+  });
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
   const fixture = path.join(profile,'extension');
   await fs.mkdir(fixture);
-  for (const name of ['manifest.json','src','icons','vendor','models','licenses']) {
+  for (const name of extensionFiles) {
     await fs.cp(path.join(root,name),path.join(fixture,name),{recursive:true});
   }
   // Firefox opens its own privileged options URL, as in the manual UI.
@@ -39,14 +48,8 @@ test('Firefox temporary add-on filters Best after reload with gallery access ena
   await new Promise(resolve => reservation.listen(0, "127.0.0.1", resolve));
   const port = reservation.address().port;
   await new Promise(resolve => reservation.close(resolve));
-  const child = spawn(firefox.executablePath(), ['-headless','-no-remote','-profile',profile,'--remote-debugging-port',String(port),'about:blank'], {windowsHide:true,stdio:'ignore'});
-  const exit = new Promise(resolve => child.once('exit',resolve));
-  let ws;
-  t.after(async () => {
-    ws?.close(); if (child.exitCode === null) child.kill(); await exit;
-    server.closeAllConnections(); server.close();
-    await fs.rm(profile,{recursive:true,force:true,maxRetries:3});
-  });
+  child = spawn(firefox.executablePath(), ['-headless','-no-remote','-profile',profile,'--remote-debugging-port',String(port),'about:blank'], {windowsHide:true,stdio:'ignore'});
+  exit = new Promise(resolve => child.once('close',resolve));
   for (let i=0; i<100; i++) {
     ws = new WebSocket('ws://127.0.0.1:'+port+'/session');
     try { await new Promise((resolve,reject) => {ws.onopen=resolve; ws.onerror=reject;}); break; }

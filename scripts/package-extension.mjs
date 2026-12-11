@@ -1,6 +1,7 @@
 import { cp, mkdir, lstat, mkdtemp, realpath, rename, rm } from "node:fs/promises";
 import { join, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
+import extensionFiles from "./extension-files.cjs";
 const root = new URL("../", import.meta.url);
 const workspace = await realpath(fileURLToPath(root));
 const outputDirectory = join(workspace, "dist");
@@ -23,7 +24,7 @@ async function removeGenerated(folder) {
 }
 
 try {
-  for (const name of ["manifest.json", "icons", "src", "LICENSE", "PRIVACY.md", "THIRD_PARTY_NOTICES.md"]) {
+  for (const name of extensionFiles) {
     await cp(new URL(name, root), join(staging, name), { recursive: true });
   }
   await removeGenerated(target);
