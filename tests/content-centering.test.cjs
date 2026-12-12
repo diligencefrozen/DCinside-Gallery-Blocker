@@ -21,7 +21,7 @@ test('installed centering switch synchronizes both UIs, open boards and backups'
       section{width:min(${view ? 900 : 840}px,100%);height:10px;float:left}
       aside{width:16%;float:right}
       </style><div id="top" class="width1160 ${view?'view_wrap':'list_wrap'}">
-      <div class="wrap_inner"><main id="container"><section class="${view?'writing_view_box':'left_content'}"></section><aside></aside></main></div></div>`});
+      <div class="wrap_inner"><main id="container"><section class="${view?'writing_view_box':'left_content'}"></section><aside class="right_content">sidebar</aside></main></div></div>`});
   });
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
   const origin = 'chrome-extension://'+new URL(worker.url()).host;
@@ -36,6 +36,9 @@ test('installed centering switch synchronizes both UIs, open boards and backups'
   await gallery.goto(url);
   const column = gallery.locator('#container section');
   const original = await column.boundingBox();
+  const sidebar = gallery.locator('#container > .right_content');
+  const originalSide = await sidebar.boundingBox();
+  assert.ok(original.x + original.width <= originalSide.x);
   await popup.locator('label[for=contentCenteringEnabled]').click();
   await options.waitForFunction(()=>document.querySelector('#contentCenteringEnabled').checked);
   const centered = () => gallery.waitForFunction(()=>{
@@ -50,6 +53,7 @@ test('installed centering switch synchronizes both UIs, open boards and backups'
   await options.locator(control).evaluate(el=>el.click());
   await popup.waitForFunction(()=>!document.querySelector('#contentCenteringEnabled').checked);
   await gallery.waitForFunction(x=>document.querySelector('#container section').getBoundingClientRect().x===x, original.x);
+  assert.deepEqual(await sidebar.boundingBox(), originalSide);
   const restored=options.waitForEvent('dialog').then(async dialog=>{assert.equal(dialog.message(),'백업을 불러왔습니다.');await dialog.accept();});
   await options.locator('#importFile').setInputFiles({name:'settings.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
   await restored;
@@ -57,8 +61,8 @@ test('installed centering switch synchronizes both UIs, open boards and backups'
   for(const prefix of ['', 'mgallery/', 'mini/', 'person/']) for(const kind of ['lists','view']){
     await gallery.goto(`https://gall.dcinside.com/${prefix}board/${kind}/?id=fixture&no=1`);
     await centered();
-    const box=await column.boundingBox(), side=await gallery.locator('aside').boundingBox();
-    assert.ok(box.x+box.width<=side.x);
+    assert.equal((await column.boundingBox()).width, 1160);
+    assert.equal(await sidebar.boundingBox(), null);
   }
   await gallery.setViewportSize({width:580,height:700});
   assert.ok(await gallery.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

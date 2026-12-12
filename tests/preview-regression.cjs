@@ -292,7 +292,7 @@ let browser;
   assert.equal(normalized.id, 'movieIcon5345087');
   assert.equal(normalized.wrappers, 1, 'media normalization is idempotent');
   assert.deepEqual(normalized.video, [
-    { controls: true, autoplay: false, loop: false, muted: false },
+    { controls: true, autoplay: false, loop: true, muted: true },
     { controls: false, autoplay: true, loop: true, muted: true }
   ]);
   assert.equal(normalized.invalid, '');

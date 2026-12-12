@@ -43,36 +43,36 @@ for(const [engine,type]of Object.entries({chromium,firefox}))test(engine+' nativ
   });
   await page.addScriptTag({content:preview});
   await page.evaluate(({article,url})=>{window.nativePost=videoTest.parseDesktopFallback(article,url);videoTest.renderPreview(nativePost)}, {article,url:articleUrl});
-  const player=page.locator('.dcbpv-article .dcbpv-video-player'),video=player.locator('video'),button=player.getByRole('button');
+  const player=page.locator('.dcbpv-article .dcbpv-video-player'),video=player.locator('video');
   await page.waitForFunction(()=>document.querySelector('.dcbpv-video-player video')?.readyState>=1);
   assert.equal(playerReads,1,'the native iframe is fetched once to resolve its real source');
   assert.equal(playerReferrer,articleUrl,'the existing native player referrer is retained');
   assert.equal(await video.getAttribute('src'),mediaUrl,'code/key/ss and type remain unchanged');
   assert.equal(await page.locator('.dcbpv-article iframe').count(),0,'dormant iframe is replaced after source resolution');
-  assert.equal(await video.evaluate(v=>v.controls&&!v.autoplay&&!v.loop&&!v.muted&&v.paused),true,'ordinary videos retain native controls and wait for a user gesture');
+  assert.ok(await video.evaluate(v=>v.controls && !v.autoplay && !v.loop && v.muted));
+  await page.waitForFunction(()=>document.querySelector('.dcbpv-video-player video').currentTime>0.05);
+  assert.equal(await player.getByRole('button').count(),0,'native controls suffice during playback');
   const layout=await player.evaluate(node=>{
-    const v=node.querySelector('video'),scroll=document.querySelector('.dcbpv-scroll').getBoundingClientRect();
-    return {height:v.getBoundingClientRect().height,bottom:v.getBoundingClientRect().bottom,scrollBottom:scroll.bottom,
-      label:node.querySelector('button').getAttribute('aria-controls')===v.id,
-      original:node.querySelector('a').href,transition:getComputedStyle(node).transitionDuration};
+    const box=node.querySelector('video').getBoundingClientRect();
+    const scroll=document.querySelector('.dcbpv-scroll').getBoundingClientRect();
+    return {height:box.height,ratio:box.width/box.height,bottom:box.bottom,scrollBottom:scroll.bottom,
+      transition:getComputedStyle(node).transitionDuration};
   });
+  assert.ok(Math.abs(layout.ratio-180/390)<0.01);
   assert.ok(layout.height<390,'portrait content is bounded by the viewport');
   assert.ok(layout.bottom<=layout.scrollBottom,'native controls fit inside the visible preview');
-  assert.equal(layout.label,true);assert.equal(layout.original,articleUrl);assert.equal(layout.transition,'0s');
-  await button.click();await page.waitForFunction(()=>{const v=document.querySelector('.dcbpv-video-player video');return !v.paused&&v.currentTime>0.05});
-  assert.equal(await button.getAttribute('aria-label'),'동영상 일시정지');assert.equal(await button.getAttribute('aria-pressed'),'true');
-  await button.click();assert.equal(await video.evaluate(v=>v.paused),true);
-  assert.equal(await button.getAttribute('aria-label'),'동영상 재생');
+  assert.equal(layout.transition,'0s');
+  await video.evaluate(v=>{v.pause();v.muted=false});
   await page.setViewportSize({width:390,height:720});
   assert.ok(await player.evaluate(node=>node.getBoundingClientRect().width<=document.querySelector('.dcbpv-scroll').clientWidth),'controls fit a narrow preview');
-  assert.ok(await button.evaluate(node=>node.getBoundingClientRect().width>=86));
-  await button.click();await page.waitForFunction(()=>!document.querySelector('.dcbpv-video-player video').paused);
+  assert.ok(await video.evaluate(v=>v.paused && !v.muted));
+  await video.evaluate(v=>v.play());
   const closed=await page.evaluate(()=>{const video=document.querySelector('.dcbpv-video-player video');videoTest.closePreview();return {paused:video.paused,detached:!video.isConnected}});
   assert.deepEqual(closed,{paused:true,detached:true},'closing explicitly stops playback before removing the overlay');
   await page.evaluate(()=>videoTest.renderPreview(nativePost));
   await page.waitForFunction(()=>document.querySelector('.dcbpv-video-player video')?.readyState>=1);
   assert.equal(playerReads,1,'reopen retains the existing resolved source cache');
-  assert.equal(await page.locator('.dcbpv-video-toolbar').count(),1,'reopen never duplicates controls');
+  assert.equal(await player.count(),1,'reopen never duplicates controls');
 
   // Direct native video markup and dynamically inserted videos receive the same
   // controls, while GIF-like videos and DCCon keep their existing animation UI.
@@ -83,16 +83,21 @@ for(const [engine,type]of Object.entries({chromium,firefox}))test(engine+' nativ
   await page.waitForFunction(()=>document.querySelectorAll('.dcbpv-video-player').length===2);
   assert.equal(await page.locator('video.dcbpv-dccon').evaluate(v=>!v.controls&&v.autoplay&&v.loop&&v.muted&&!v.closest('.dcbpv-video-player')),true);
   assert.equal(await page.locator('video.dcbpv-animated-media:not(.dcbpv-dccon)').evaluate(v=>!v.controls&&v.autoplay&&v.loop&&v.muted&&!v.closest('.dcbpv-video-player')),true);
-  assert.equal(await page.locator('.dcbpv-video-toggle').evaluateAll(nodes=>new Set(nodes.map(n=>n.getAttribute('aria-controls'))).size),2,'multiple native videos receive distinct accessible targets');
+  assert.equal(await video.evaluateAll(nodes=>new Set(nodes.map(n=>n.id)).size),2,'multiple native videos receive distinct accessible targets');
   const mutations=await page.evaluate(()=>{const article=document.querySelector('.dcbpv-article'),observer=new MutationObserver(()=>{});observer.observe(article,{childList:true,subtree:true,attributes:true});for(let n=0;n<3;n++)videoTest.preparePreviewVideoControls(article,location.href);const count=observer.takeRecords().length;observer.disconnect();return count});
   assert.equal(mutations,0,'idempotent preparation avoids listener and DOM loops');
   await page.locator('.dcbpv-video-player').first().evaluate(node=>{const v=node.querySelector('video');Object.defineProperty(v,'error',{configurable:true,value:{code:4}});v.dispatchEvent(new Event('error'))});
-  assert.match(await page.locator('.dcbpv-video-toolbar [role=status]').first().textContent(),/오류 4/);
-  assert.equal(await page.locator('.dcbpv-video-toolbar a').first().getAttribute('href'),articleUrl,'failure offers the original post rather than a media key URL');
-  assert.equal(await page.locator('.dcbpv-video-toggle').first().getAttribute('aria-label'),'동영상 다시 시도');
-  await page.locator('.dcbpv-video-player').first().evaluate(node=>{const video=node.querySelector('video');Object.defineProperty(video,'error',{configurable:true,value:null});video.play=()=>Promise.reject(new DOMException('private playback details','NotAllowedError'))});
-  await page.locator('.dcbpv-video-toggle').first().click();
-  await page.waitForFunction(()=>document.querySelector('.dcbpv-video-toolbar [role=status]').textContent.includes('브라우저에서'));
-  assert.equal(await page.locator('.dcbpv-video-toolbar [role=status]').first().textContent(),'브라우저에서 동영상 재생을 허용하지 않았습니다. 원문에서 확인해 주세요.');
+  const assist=player.first().locator('.dcbpv-video-assist');
+  assert.match(await assist.getByRole('status').textContent(),/오류 4/);
+  assert.equal(await assist.getByRole('link').getAttribute('href'),articleUrl);
+  const retry=assist.getByRole('button',{name:'다시 시도'});
+  assert.equal(await retry.getAttribute('aria-controls'),await video.first().getAttribute('id'));
+  await video.first().evaluate(v=>{
+    Object.defineProperty(v,'error',{configurable:true,value:null});
+    v.play=()=>Promise.reject(new DOMException('private playback details','NotAllowedError'));
+  });
+  await retry.click();
+  await assist.getByRole('button',{name:'재생'}).waitFor();
+  assert.equal(await assist.getByRole('status').textContent(),'자동재생이 제한되었습니다. 재생을 눌러 주세요.');
   await page.evaluate(()=>videoTest.closePreview());assert.deepEqual(errors,[]);
 });
