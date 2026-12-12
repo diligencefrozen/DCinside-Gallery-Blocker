@@ -36,8 +36,19 @@ for(const foreign of [false,true])for(const anonymous of [false,true]){
  await p.evaluate(({foreign,anonymous})=>{settings.hideForeignIpEnabled=foreign;settings.hideAnonymousEnabled=anonymous;for(const f of listeners)f({hideForeignIpEnabled:{newValue:foreign},hideAnonymousEnabled:{newValue:anonymous}},'sync');const url=location.href;miniTest.renderPreview({url,title:'익명',articleHTML:'<p id="preserved-body">본문 유지</p>',writerHTML:document.querySelector('.gallview_head').innerHTML,counts:{up:'0',down:'0'},commentsHTML:'',commentTitle:'댓글'});},{foreign,anonymous});
  await p.waitForTimeout(120);assert.equal(await p.locator('#preserved-body').count(),1);assert.notEqual(await p.locator('#article').evaluate(e=>getComputedStyle(e).display),'none');await p.evaluate(()=>miniTest.closePreview());
 }
-await p.evaluate(()=>{document.querySelector('#reply .gall_writer').removeAttribute('data-ip');});await p.waitForTimeout(60);assert.notEqual(await p.locator('#reply').evaluate(e=>getComputedStyle(e).display),'none');
-await p.evaluate(()=>document.querySelector('.gallview_head .gall_writer').setAttribute('data-ip','8.8.8.8'));await p.waitForTimeout(60);assert.equal(await p.locator('#article').evaluate(e=>getComputedStyle(e).display),'none');
+const visibility=await p.evaluate(async()=>{
+ const reply=document.querySelector('#reply');
+ const article=document.querySelector('#article');
+ const writer=reply.querySelector('.gall_writer');
+ writer.removeAttribute('data-ip');
+ await Promise.resolve();
+ const restored=getComputedStyle(reply).display;
+ document.querySelector('.gallview_head .gall_writer').setAttribute('data-ip','8.8.8.8');
+ await Promise.resolve();
+ return {restored,blocked:getComputedStyle(article).display};
+});
+assert.notEqual(visibility.restored,'none');
+assert.equal(visibility.blocked,'none');
 await p.evaluate(()=>{settings.hideForeignIpEnabled=false;listeners.forEach(f=>f({hideForeignIpEnabled:{newValue:false}},'sync'));});await p.waitForTimeout(60);assert.notEqual(await p.locator('#article').evaluate(e=>getComputedStyle(e).display),'none');
 for(const classifier of ['DCBFastIpNetworkClassifier','DCBIpNetworkClassifier'])assert.deepEqual(await p.evaluate(name=>['','2026.10.28','bad 8.8.8.8','999.1.1.1'].map(v=>window[name].classify(v).category),classifier),['unknown','unknown','unknown','unknown']);
 assert.deepEqual(errors,[]);console.log('Anonymous mini IP: writer/date provenance, nested replies, preview settings matrix and restoration passed.');

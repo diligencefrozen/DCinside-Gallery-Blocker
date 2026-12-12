@@ -41,19 +41,6 @@
     style.textContent = `.${HIDDEN_CLASS}{display:none!important}`;
   }
 
-  function readIp(writer) {
-    for (const name of ["data-ip", "data-memo-ip"]) {
-      const value = writer.getAttribute?.(name) || writer.querySelector?.(`[${name}]`)?.getAttribute(name);
-      if (value) return value;
-    }
-    const ipNode = writer.matches?.(".ip,.writer_ip") ? writer : writer.querySelector?.(".ip,.writer_ip");
-    const text = String(ipNode?.textContent || "").trim();
-    // class="ip" is also used for date fragments in some comment templates.
-    // Without an explicit IP attribute, date-like two-octet text is uncertain.
-    if (/^\(?\d{2,4}\.\d{1,2}\)?$/.test(text)) return "";
-    return text;
-  }
-
   function isBlockedWriter(writer) {
     return BLOCKED_CATEGORIES.has(classifier.classify(classifier.readWriterIp(writer)).category);
   }
@@ -143,12 +130,6 @@
     scanFrame = requestAnimationFrame(flushPendingTargets);
   }
 
-  function scheduleRoot(root) {
-    const targets = new Set();
-    collectTargetsFromRoot(root, targets);
-    scheduleTargets(targets);
-  }
-
   function initialScan() {
     if (!enabled) return;
     ensureStyle();
@@ -174,9 +155,10 @@
     observer?.disconnect();
     observer = new MutationObserver((records) => {
       const targets = new Set();
+      const identities = new Set();
       for (const record of records) {
         if (record.type === "attributes") {
-          collectTargetsFromRoot(record.target, targets);
+          collectTargetsFromRoot(record.target, identities);
           continue;
         }
 
@@ -188,6 +170,13 @@
         for (const node of record.addedNodes) {
           if (node.nodeType === Node.ELEMENT_NODE) collectTargetsFromRoot(node, targets);
         }
+      }
+      // Resolve changed writer identities in this mutation batch, even when
+      // animation frames are suspended. Keep bulk DOM insertions frame-batched.
+      for (const target of identities) {
+        pendingTargets.delete(target);
+        targets.delete(target);
+        evaluateTarget(target);
       }
       scheduleTargets(targets);
     });
