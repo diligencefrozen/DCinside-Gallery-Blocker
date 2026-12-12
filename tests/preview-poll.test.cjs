@@ -4,6 +4,39 @@ const {chromium, firefox} = require('playwright');
 
 const origin = 'https://gall.dcinside.com';
 const article = origin + '/mini/board/view/?id=fixture&no=42';
+test('installed Chromium injects the poll bridge on successive preview frames',async t=>{
+  const root=process.cwd();
+  const context=await chromium.launchPersistentContext('',{
+    executablePath:chromium.executablePath(),
+    args:['--load-extension='+root,'--disable-extensions-except='+root]
+  });
+  t.after(()=>context.close());
+  const page=await context.newPage();
+  page.setDefaultTimeout(6000);
+  const requests=[];
+  await page.route('**/*',route=>{
+    const req=route.request();
+    if(new URL(req.url()).pathname==='/board/poll/vote'){
+      requests.push([req.method(),req.headers().referer]);
+      return route.fulfill({contentType:'text/html',body:'<!doctype html><div class="vote">fixture</div>'});
+    }
+    return route.fulfill({contentType:'text/html',body:'<!doctype html><div id="dcb-preview-overlay"></div>'});
+  });
+  const list=origin+'/mini/board/lists/?id=fixture';
+  await page.goto(list);
+  for (let i=1;i<=5;i++) {
+    await page.evaluate(({article,i})=>{
+      const frame=document.createElement('iframe');
+      frame.dataset.dcbpvPollArticle=article;
+      frame.src='/board/poll/vote?no='+i;
+      document.querySelector('#dcb-preview-overlay').replaceChildren(frame);
+    },{article,i});
+    await page.locator('iframe[data-dcbpv-poll-ready="1"]').waitFor();
+    assert.equal(requests.length,2*i);
+    assert.deepEqual(requests.slice(-2),[['GET',list],['GET',article]]);
+  }
+});
+
 // Only this intercepted widget sends requests. Its selection contract mirrors poll.js:
 // label clicks call chk_vote, and the POST serializes .sel boxes by data-no.
 function widget(limit) {

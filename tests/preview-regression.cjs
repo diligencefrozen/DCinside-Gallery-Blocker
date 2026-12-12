@@ -18,7 +18,6 @@ let browser;
   browser = await chromium.launch({ headless: true, ...(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {}) });
   const context = await browser.newContext();
   const page = await context.newPage();
-  await page.addInitScript({path:'src/content/core/preview-poll.js'});
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('**/*', (route) => route.fulfill({ contentType: 'text/html', body: '<!doctype html><html><head></head><body><button id="origin">원래 게시글</button></body></html>' }));
@@ -359,9 +358,14 @@ let browser;
     commentsHTML: '<div class="dcbpv-comment-list"></div>'
   };
   let pollRequest;
+  // Load the real bridge at the start of each fixture document. Chromium can
+  // miss a page-level init script when a preview swaps frames during parsing.
+  await page.route('**/fixture-poll-bridge.js',route=>route.fulfill({
+    contentType:'application/javascript',path:'src/content/core/preview-poll.js'
+  }));
   await page.route('**/board/poll/vote?*', route => {
     pollRequest = route.request();
-    return route.fulfill({contentType:'text/html',body:'<!doctype html><div class="vote"><button id="poll-hydrated">투표하기</button></div><script>document.body.dataset.pollScript="ready"</script>'});
+    return route.fulfill({contentType:'text/html',body:'<!doctype html><script src="/fixture-poll-bridge.js"></script><div class="vote"><button id="poll-hydrated">투표하기</button></div><script>document.body.dataset.pollScript="ready"</script>'});
   });
   await page.evaluate(fixture => window.previewTest.renderPreview(fixture), pollData);
   await page.waitForSelector('iframe[data-dcbpv-poll-ready="1"]');
