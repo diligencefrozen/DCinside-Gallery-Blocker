@@ -11,3 +11,10 @@
 .dcb-font-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .dcb-font-actions small { flex: 1 1 160px; color: #aebbd0; font-size: 11px; line-height: 1.6; }
 #dcbFontReset { min-height: 34px; font-size: 12px; }
+.settings-search { width:100%; min-width:0; text-align:left; }
+.settings-search input[type=search] { width:100%; box-sizing:border-box; font:inherit; border-radius:8px; padding:9px 12px; color:inherit; background:transparent; border:1px solid #8493aa; }
+.settings-search > div { max-height: min(34vh, 260px); overflow:auto; }
+.settings-search > span:not(:empty) { display:block; font-size:12px; margin:6px 0; }
+.settings-search button { display:block; text-align:left; width:100%; margin:0; padding:8px; font:inherit; background:transparent; color:inherit; box-shadow:none; }
+.settings-search button:is(:hover,:focus-visible) { background:#64748b33; }
+.settings-search :focus-visible, .card[tabindex="-1"]:focus-visible { outline:2px solid #749cff; outline-offset:-2px; }

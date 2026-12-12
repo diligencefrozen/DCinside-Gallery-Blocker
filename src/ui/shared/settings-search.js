@@ -1,0 +1,117 @@
+(() => {
+  const root = document.querySelector('.settings-search');
+  if (!root) return;
+  const popup = root.hasAttribute('data-open-options');
+  // Index labels only. Never scan editable text, saved rules or memo lists.
+  const entries = [
+    ['previewLiteEnabled','미리보기 라이트','호버 마우스 600ms 0.6초 이번만 보기'],
+    ['previewEnabled','페이지 미리보기','우클릭 댓글'],
+    ['repeatCommentsEnabled','반복 댓글 접기','도배 중복'],
+    ['repeatCommentsCount','반복 댓글 기준','최소 글자 수 길이 도배 중복'],
+    ['userBlockReplyMode','차단된 댓글의 답글 표시','대댓글'],
+    ['settingsKeywords','키워드 차단','금칙어 제목 본문 댓글'],
+    ['settingsKeywordsHide','키워드 숨기기','금칙어 제목 본문 댓글'],
+    ['userBlockEnabled','사용자 차단','아이디 닉네임 uid ip 차단 해제'],
+    ['galleryBlockEnabled','갤러리 접근 차단','갤 차단'],
+    ['dcbestFilterEnabled','실베 필터','실시간 베스트 원출처'],
+    ['autoRefreshEnabled','자동 새로고침','갱신 시간 주기 간격'],
+    ['autoRefreshAdaptive','새 글이 없으면 간격 자동 조절','적응형 자동 새로고침'],
+    ['autoRefreshPauseOnInteraction','목록 확인·검색 중 잠시 멈추기','마우스 일시정지 자동 새로고침'],
+    ['settingsFonts','글꼴과 글자 크기','폰트 확대 배율'],
+    ['optionDcDarkMode','다크모드','야간 테마 어두운 화면'],
+    ['contentCenteringEnabled','게시판 확장 모드','너비 폭 중앙 정렬 사이드바'],
+    ['compactListEnabled','컴팩트 목록','좁게 압축'],
+    ['optionReadPostsHighlightEnabled','읽은 글 표시','읽음'],
+    ['dcbQuickMenuSettings','퀵 메뉴','바로가기 스크롤'],
+    ['toggleUidBadge','아이디 표시','uid 배지'],
+    ['showMemberIpInfo','아이피 정보 표시','ip'],
+    ['hideAnonymousEnabled','비회원 숨기기','유동 익명'],
+    ['hideForeignIpEnabled','해외 IP 숨기기','외국 아이피'],
+    ['settingsLowActivity','활동이 적은 회원 차단','저활동 글 수 댓글 수'],
+    ['dcbShowWriterActivity','작성자 활동량 표시','글 수 댓글 수'],
+    ['hideComment','댓글 숨기기'],
+    ['hideImgComment','이미지 댓글 숨기기','사진'],
+    ['hideDccon','디시콘 숨기기','스티커'],
+    ['hideTextCon','텍스트콘 숨기기','글자콘'],
+    ['dcconBlockManager','디시콘 개별·패키지 차단','스티커 묶음'],
+    ['settingsImages','이미지 차단','사진'],
+    ['noticeBlockEnabled','운영자 광고·설문 숨기기','공지'],
+    ['gamemecaBlockEnabled','게임메카 숨기기'],
+    ['doryBlockEnabled','댓글돌이 광고 숨기기'],
+    ['settingsAreas','메인 페이지 영역 숨기기','화면 정리'],
+    ['newGallSel','갤러리 영역 숨기기','화면 정리'],
+    ['newSearchSel','검색 영역 숨기기','화면 정리'],
+    ['settingsNotes','이용자 메모 관리','기록'],
+    ['settingsDcRecords','디시 차단·메모 기록 가져오기','불러오기'],
+    ['settingsBackup','설정 백업과 복원','가져오기 내보내기 복구'],
+    ['copyDiagnostics','진단 정보 복사','오류 문의 버그']
+  ];
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.autocomplete = 'off';
+  input.placeholder = '설정 검색';
+  input.setAttribute('aria-label', '설정 검색');
+  const results = document.createElement('div');
+  const status = document.createElement('span');
+  status.setAttribute('role','status');
+  root.append(input, status, results);
+
+  function focusSetting(id) {
+    const target = document.getElementById(id);
+    if (!target) return;
+    for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+      if (parent.tagName === 'DETAILS') parent.open = true;
+    }
+    const row = target.closest('.setting-row,.row,.theme-setting-row') || target;
+    const focus = target.disabled ? row : target;
+    if (focus.tabIndex < 0) focus.tabIndex = -1;
+    focus.focus({preventScroll:true});
+    row.scrollIntoView({block:'center'});
+  }
+  function choose(id) {
+    if (popup) {
+      chrome.tabs.create({url:chrome.runtime.getURL('src/ui/options/options.html#find-'+id)});
+    } else {
+      input.value = '';
+      render();
+      focusSetting(id);
+    }
+  }
+  function render() {
+    results.replaceChildren();
+    status.textContent = '';
+    const query = input.value.toLowerCase().trim();
+    if (!query) return;
+    const terms = query.split(/\s+/);
+    for (const [id,label,aliases=''] of entries) {
+      const text = (label+' '+aliases).toLowerCase().replace(/\s/g,'');
+      if (!terms.every(term=>text.includes(term))) continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click',()=>choose(id));
+      results.append(button);
+    }
+    status.textContent = results.childElementCount ? results.childElementCount+'개 설정' : '일치하는 설정이 없습니다.';
+  }
+  input.addEventListener('input',render);
+  root.addEventListener('keydown',event=>{
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Escape' && input.value) {
+      event.preventDefault();
+      input.value = '';
+      render();
+      input.focus();
+    } else if (event.target === input && event.key === 'Enter') {
+      event.preventDefault();
+      results.firstElementChild?.click();
+    } else if (event.target === input && event.key === 'ArrowDown' && results.firstElementChild) {
+      event.preventDefault();
+      results.firstElementChild.focus();
+    }
+  });
+  if (!popup && location.hash.startsWith('#find-')) {
+    const id = location.hash.slice(6);
+    if (entries.some(entry=>entry[0]===id)) window.addEventListener('load',()=>focusSetting(id),{once:true});
+  }
+})();
