@@ -72,6 +72,8 @@ async function importBackup(options, payload) {
   await options.locator('#importFile').setInputFiles({
     name: 'settings.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(payload))
   });
+  await options.locator('#backupReview [value=replace]').check();
+  await options.locator('#applyBackup').click();
   await imported;
 }
 

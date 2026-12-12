@@ -158,6 +158,8 @@ test('installed Best filter keeps access rules independent and round-trips setti
   async function restore(payload) {
     const feedback = options.waitForEvent('dialog').then(async dialog => { const message = dialog.message(); await dialog.accept(); return message; });
     await options.locator('#importFile').setInputFiles({name:'synthetic.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(payload))});
+    await options.locator('#backupReview [value=replace]').check();
+    await options.locator('#applyBackup').click();
     assert.equal(await feedback,'백업을 불러왔습니다.');
   }
   await restore(backup);

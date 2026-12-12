@@ -132,6 +132,8 @@ async function sample(context, page, phase, scroll = false) {
     await options.locator('#importFile').setInputFiles({
       name: 'performance-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup))
     });
+    await options.locator('#backupReview [value=replace]').check();
+    await options.locator('#applyBackup').click();
     assert.equal(await imported, true, 'Backup must restore through the options UI');
     const mismatch = await worker.evaluate(async expected => {
       const current = await chrome.storage.sync.get([...new Set(expected.map(([key]) => key.split('.')[0]))]);

@@ -162,7 +162,7 @@ test('an unpacked extension synchronizes categories, re-filters open pages and r
     return chrome.storage.sync.get(['keywordBlockCategories', 'keywordHideCategories', 'blockedKeywords']);
   }, payload);
   assert.deepEqual(await restore({ data: { blockedKeywords: ['구버전'] } }),
-    { keywordBlockCategories: off, keywordHideCategories: off, blockedKeywords: ['구버전'] });
+    { keywordBlockCategories: {...off,politics:true}, keywordHideCategories: hideFlags, blockedKeywords: ['구버전'] });
   assert.deepEqual(await restore(backup), { keywordBlockCategories: enabled, keywordHideCategories: hideFlags, blockedKeywords: ['수동등록'] });
   await gallery.reload();
   await attached(gallery, '#row0[data-dcb-list-keyword="투표"]');

@@ -1055,6 +1055,13 @@
   .dcb-qm-settings [data-qm-library] li{padding:6px 8px;min-width:0}
   .dcb-qm-settings .dcb-qm-library-heading{grid-column:1/-1;font-weight:600;margin-top:6px;background:transparent}
   @media(max-width:720px){.dcb-qm-fields{grid-template-columns:minmax(0,1fr)}}
+  #backupReview{margin:auto;max-width:min(460px,92vw);padding:24px;border:1px solid #586474;border-radius:14px;background:var(--bg-2);color:var(--fg)}
+  #backupReview::backdrop{background:rgb(0 0 0 / 60%)}
+  #backupReview label{display:flex;gap:8px;align-items:center;margin:10px 0;cursor:pointer}
+  #backupReview input{accent-color:var(--accent)}
+  #backupReview p{line-height:1.6;margin:12px 0}
+  #backupReview :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+  #backupReview [hidden],#undoBackup[hidden]{display:none}
 </style>
 <link rel="stylesheet" href="../shared/reading-settings.css">
 </head>
@@ -1187,9 +1194,24 @@
     <div class="row">
       <button id="exportBtn">백업 파일 다운로드</button>
       <button id="importBtn">백업 불러오기</button>
+      <button id="undoBackup" hidden>직전 복원 취소</button>
       <input id="importFile" type="file" accept="application/json,.json" style="display:none">
     </div>
-    <p class="note">불러오면 기존 설정이 덮어씌워집니다. (chrome.storage.sync 기준)</p>
+    <p class="note">가져올 항목과 변경 건수를 먼저 확인합니다. 이 창을 닫거나 새로고침하기 전까지 직전 복원을 취소할 수 있습니다.</p>
+    <dialog id="backupReview" aria-labelledby="backupHeading">
+      <form method="dialog">
+        <h2 id="backupHeading">가져올 항목 선택</h2>
+        <label><input type="radio" name="restoreMode" value="merge" checked>병합 · 겹치면 현재 값 유지</label>
+        <label><input type="radio" name="restoreMode" value="replace">교체 · 선택한 항목을 백업 값으로 덮어쓰기</label>
+        <p class="note">병합은 사용자, 메모, 갤러리, 키워드와 숨김 영역 목록에 새 항목을 추가합니다. 그 외 설정은 저장된 값이 없을 때만 추가합니다. 두 방식 모두 백업에 없는 설정은 유지합니다.</p>
+        <div id="backupGroups"></div>
+        <p id="backupSummary" role="status"></p>
+        <div class="row">
+          <button value="cancel" autofocus>취소</button>
+          <button id="applyBackup" value="apply">선택 항목 병합</button>
+        </div>
+      </form>
+    </dialog>
   </section>
 
   <section class="card stack" id="settingsGallery">
@@ -2094,6 +2116,7 @@
 <script src="../shared/writer-preferences.js"></script>
 <script src="../../shared/quick-menu-config.js"></script>
 <script src="../shared/quick-menu-ui.js"></script>
+<script src="backup-review.js"></script>
 <script src="options.js"></script>
 <script src="../shared/settings-search.js"></script>
 <script src="diagnostics.js"></script>

@@ -56,6 +56,8 @@ test('installed centering switch synchronizes both UIs, open boards and backups'
   assert.deepEqual(await sidebar.boundingBox(), originalSide);
   const restored=options.waitForEvent('dialog').then(async dialog=>{assert.equal(dialog.message(),'백업을 불러왔습니다.');await dialog.accept();});
   await options.locator('#importFile').setInputFiles({name:'settings.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+  await options.locator('#backupReview [value=replace]').check();
+  await options.locator('#applyBackup').click();
   await restored;
   await centered();
   for(const prefix of ['', 'mgallery/', 'mini/', 'person/']) for(const kind of ['lists','view']){

@@ -1001,7 +1001,8 @@ function parseBackupPayload(raw) {
       local[QUICK_BLOCK_POSITION_SAVED_AT_KEY] = quickBlockPositionTimestamp(sync[QUICK_BLOCK_POSITION_SAVED_AT_KEY]);
     }
     if (Object.prototype.hasOwnProperty.call(local, "userMemos")) {
-      local.userMemos = normalizeImportedMemoObject(local.userMemos || {});
+      if (!local.userMemos || typeof local.userMemos !== 'object' || Array.isArray(local.userMemos)) throw Error('invalid-memos');
+      local.userMemos = normalizeImportedMemoObject(local.userMemos);
     }
     if (Object.prototype.hasOwnProperty.call(local, IMAGE_BLOCK_CONFIG_KEY)) {
       local[IMAGE_BLOCK_CONFIG_KEY] = normalizeImageBlockConfig(local[IMAGE_BLOCK_CONFIG_KEY]);
@@ -1024,11 +1025,7 @@ function parseBackupPayload(raw) {
     }
 
     if (!Object.keys(sync).length && !Object.keys(local).length && !blockedUids?.length) throw new Error("empty");
-    sync.keywordBlockCategories = globalThis.DCBKeywordCategoryUI.normalize(sync.keywordBlockCategories);
-    sync.keywordHideCategories = globalThis.DCBKeywordCategoryUI.normalize(sync.keywordHideCategories);
-    sync.readPostsHighlightEnabled = Object.prototype.hasOwnProperty.call(sync, "readPostsHighlightEnabled")
-      ? normalizeReadPostsHighlightValue(sync.readPostsHighlightEnabled)
-      : true;
+    normalizeBackupFields(sync);
     return { sync: DCBDcbestSettings.normalizePatch(sync), local, blockedUids };
   }
 
@@ -1036,8 +1033,7 @@ function parseBackupPayload(raw) {
   const legacy = sanitizeImport(raw);
   const local = {};
   const sync = DCBDcbestSettings.normalizePatch({ ...legacy });
-  sync.keywordBlockCategories = globalThis.DCBKeywordCategoryUI.normalize(sync.keywordBlockCategories);
-  sync.keywordHideCategories = globalThis.DCBKeywordCategoryUI.normalize(sync.keywordHideCategories);
+  normalizeBackupFields(sync);
   const blockedUids = Object.prototype.hasOwnProperty.call(sync, "blockedUids") ? sync.blockedUids : null;
 
   if (blockedUids !== null && (!Array.isArray(blockedUids) || !blockedUids.every((value) => typeof value === "string"))) {
@@ -1051,7 +1047,10 @@ function parseBackupPayload(raw) {
   if (Object.prototype.hasOwnProperty.call(sync, IMAGE_ACCOUNT_RULE_KEY)) {
     sync[IMAGE_ACCOUNT_RULE_KEY] = normalizeImageAccountRules(sync[IMAGE_ACCOUNT_RULE_KEY]);
   }
-  if (Object.prototype.hasOwnProperty.call(legacy, "userMemos")) local.userMemos = normalizeImportedMemoObject(legacy.userMemos || {});
+  if (Object.prototype.hasOwnProperty.call(legacy, "userMemos")) {
+    if (!legacy.userMemos || typeof legacy.userMemos !== 'object' || Array.isArray(legacy.userMemos)) throw Error('invalid-memos');
+    local.userMemos = normalizeImportedMemoObject(legacy.userMemos);
+  }
   if (Object.prototype.hasOwnProperty.call(legacy, IMAGE_BLOCK_CONFIG_KEY)) local[IMAGE_BLOCK_CONFIG_KEY] = normalizeImageBlockConfig(legacy[IMAGE_BLOCK_CONFIG_KEY]);
   if (Object.prototype.hasOwnProperty.call(legacy, IMAGE_BLOCK_RECORD_KEY)) local[IMAGE_BLOCK_RECORD_KEY] = normalizeImageBlockRecords(legacy[IMAGE_BLOCK_RECORD_KEY]);
   if (Object.prototype.hasOwnProperty.call(legacy, IMAGE_BLOCK_AUTHOR_TARGET_KEY)) local[IMAGE_BLOCK_AUTHOR_TARGET_KEY] = normalizeImageAuthorTargets(legacy[IMAGE_BLOCK_AUTHOR_TARGET_KEY]);
@@ -1063,10 +1062,18 @@ function parseBackupPayload(raw) {
     local[QUICK_BLOCK_POSITION_SAVED_AT_KEY] = stamp;
   }
 
-  sync.readPostsHighlightEnabled = Object.prototype.hasOwnProperty.call(sync, "readPostsHighlightEnabled")
-    ? normalizeReadPostsHighlightValue(sync.readPostsHighlightEnabled)
-    : true;
   return { sync, local, blockedUids };
+}
+
+function normalizeBackupFields(sync) {
+  for (const key of ['keywordBlockCategories','keywordHideCategories']) {
+    if (Object.hasOwn(sync,key)) sync[key] = DCBKeywordCategoryUI.normalize(sync[key]);
+  }
+  if (Object.hasOwn(sync,'readPostsHighlightEnabled')) sync.readPostsHighlightEnabled = normalizeReadPostsHighlightValue(sync.readPostsHighlightEnabled);
+  for (const key of ['blockedIds','dcbestBlockedIds','blockedKeywords','hiddenKeywords','removeSelectors','removeSelectorsGall','removeSelectorsSearch']) {
+    if (Object.hasOwn(sync,key) && (!Array.isArray(sync[key]) || !sync[key].every(v => typeof v === 'string'))) throw Error('invalid-list');
+  }
+  for (const key of ['__proto__','prototype','constructor']) delete sync[key];
 }
 
 function backupValueEqual(a, b) {
@@ -1084,22 +1091,12 @@ function backupValueEqual(a, b) {
   return false;
 }
 
-async function verifySyncBackupEventually(sync) {
-  const entries = Object.entries(sync || {});
-  if (!entries.length) return;
-  const keys = entries.map(([key]) => key);
-  const stored = await chrome.storage.sync.get(keys);
-  const mismatch = keys.filter((key) => !backupValueEqual(stored[key], sync[key]));
-  // Verification is read-only: a user's newer setting must never be replaced
-  // by a delayed attempt to reapply the imported snapshot.
-  if (mismatch.length) console.debug("[DCB] settings changed after backup commit:", mismatch);
-}
-
-function commitBackupImportCaches(sync, local, blockedUids) {
+function commitBackupImportCaches(sync, local, blockedUids, expected = null, undo = false) {
   return new Promise((resolve, reject) => {
     try {
       chrome.runtime.sendMessage({
         type: "dcb.backupImport.commit",
+        expected, undo,
         sync: sync && typeof sync === "object" ? sync : {},
         local: local && typeof local === "object" ? local : {},
         blockedUids: Array.isArray(blockedUids) ? blockedUids : null
@@ -1121,65 +1118,67 @@ function commitBackupImportCaches(sync, local, blockedUids) {
   });
 }
 
-function importSettingsFromFile(file) {
-  if (!file) return;
+let lastRestore = null;
+const undoBackup = document.getElementById('undoBackup');
 
-  const reader = new FileReader();
-
-  reader.onload = async () => {
-    try {
-      const parsed = JSON.parse(reader.result);
-      const { sync, local, blockedUids } = parseBackupPayload(parsed);
-
-      // 저장 완료를 기다리기 전에 화면을 먼저 바꾼다. 강제 새로고침도 하지 않는다.
-      UI_SETTINGS_CACHE?.merge?.(sync);
-      applyOptionsSettings({ ...BACKUP_DEFAULTS, ...sync }, { refreshAsync: false });
-
-      const originalImportLabel = importBtn?.textContent || "백업 불러오기";
-      if (importBtn) {
-        importBtn.disabled = true;
-        importBtn.textContent = "불러오는 중…";
-      }
-
-      try {
-        // One background transaction owns the storage writes and final caches.
-        // Existing tabs defer intermediate events until that snapshot commits.
-        await commitBackupImportCaches(sync, local, blockedUids);
-
-        if (local[QUICK_BLOCK_POSITION_KEY]) {
-          broadcastQuickBlockPosition(pickQuickBlockPosition(sync, local));
-        }
-
-        const bestStatus = document.getElementById("dcbestStatus");
-        if (bestStatus) bestStatus.textContent = "";
-        alert("백업을 불러왔습니다.");
-
-        // 목록/메모 다시 그리기와 sync 검증은 백업 적용 완료 이후 수행한다. 사용자가
-        // 성공 알림을 기다리는 시간에는 포함하지 않는다.
-        setTimeout(() => {
-          try {
-            refreshUidList(0);
-            renderMemoList();
-            document.dispatchEvent(new CustomEvent("dcb:keyword-hide-ui-refresh"));
-          } catch (_) {}
-        }, 0);
-        void verifySyncBackupEventually(sync).catch((error) => {
-          console.warn("[DCB] backup sync background verification failed", error);
-        });
-      } finally {
-        if (importBtn) {
-          importBtn.disabled = false;
-          importBtn.textContent = originalImportLabel;
-        }
-      }
-    } catch (err) {
-      console.error("[DCB] backup import failed", err);
-      alert("백업 파일을 불러오지 못했습니다. JSON 형식을 확인해 주세요.");
-    }
-  };
-
-  reader.readAsText(file);
+async function repaintBackup(notifyPosition = false) {
+  const [sync, local] = await Promise.all([chrome.storage.sync.get(null),
+    chrome.storage.local.get([QUICK_BLOCK_POSITION_KEY, QUICK_BLOCK_POSITION_SAVED_AT_KEY])]);
+  UI_SETTINGS_CACHE?.replace?.(sync);
+  applyOptionsSettings({ ...BACKUP_DEFAULTS, ...sync }, { refreshAsync: false });
+  const position = pickQuickBlockPosition(sync,local);
+  setValue(quickBlockButtonPositionEl,position);
+  if (notifyPosition) broadcastQuickBlockPosition(position);
+  refreshUidList(0);
+  renderMemoList();
+  document.dispatchEvent(new CustomEvent("dcb:keyword-hide-ui-refresh"));
 }
+
+async function applyRestore(plan, undo) {
+  const {sync,local,blockedUids} = plan.to;
+  try {
+    await commitBackupImportCaches(sync, local, blockedUids, plan.from, undo);
+  } catch (error) {
+    await repaintBackup().catch(() => {});
+    const message = error.message === 'backup-conflict' ? '다른 창에서 설정이 변경되었습니다. 현재 상태를 확인한 뒤 다시 시도해 주세요.'
+      : error.message === 'backup-recovery-failed' ? '일부 설정을 원래대로 되돌리지 못했습니다. 저장 공간과 목록을 확인해 주세요.'
+      : '저장하지 못했습니다. 저장 공간과 현재 설정을 확인해 주세요.';
+    alert(message);
+    return;
+  }
+  lastRestore = undo ? null : {from:plan.to,to:plan.from};
+  undoBackup.hidden = !lastRestore;
+  const positionChanged = [sync,local,plan.from.sync,plan.from.local].some(fields =>
+    QUICK_BLOCK_POSITION_KEY in fields || QUICK_BLOCK_POSITION_SAVED_AT_KEY in fields);
+  try { await repaintBackup(positionChanged); }
+  catch (_) { alert('저장했지만 화면을 갱신하지 못했습니다. 설정 창을 다시 열어 주세요.'); return; }
+  alert(undo ? '직전 복원을 취소했습니다.' : '백업을 불러왔습니다.');
+}
+
+async function importSettingsFromFile(file) {
+  if (!file || importBtn.disabled) return;
+  importBtn.disabled = undoBackup.disabled = true;
+  try {
+    const payload = parseBackupPayload(JSON.parse(await file.text()));
+    const plan = await reviewBackup(payload);
+    if (plan) await applyRestore(plan,false);
+  } catch (_) {
+    alert("백업 파일을 불러오지 못했습니다. 파일 형식과 저장소 접근 권한을 확인해 주세요.");
+  } finally {
+    importBtn.disabled = undoBackup.disabled = false;
+    importBtn.focus();
+  }
+}
+
+undoBackup?.addEventListener('click',async () => {
+  if (!lastRestore || undoBackup.disabled || !confirm('직전 복원으로 바뀐 항목을 이전 값으로 되돌릴까요?')) return;
+  importBtn.disabled = undoBackup.disabled = true;
+  try { await applyRestore(lastRestore,true); }
+  finally {
+    importBtn.disabled = undoBackup.disabled = false;
+    if (!lastRestore) importBtn.focus();
+  }
+});
 
 /* ───── 키워드 차단 관리 ───── */
 function sanitizeKeyword(v) {

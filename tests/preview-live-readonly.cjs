@@ -245,6 +245,8 @@ async function compareOriginal(context,run){
       await dialog.accept();return success;
      });
      await options.locator('#importFile').setInputFiles({name:'performance-backup.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(backup))});
+     await options.locator('#backupReview [value=replace]').check();
+     await options.locator('#applyBackup').click();
      assert.equal(await imported,true,'Restore through the normal options UI');
      const expected=Object.entries(backup.storage.sync).filter(([,value])=>typeof value==='boolean');
      for(const key of ['dcbImageAccountRules'])for(const [field,value] of Object.entries(backup.storage.sync[key]||{})){

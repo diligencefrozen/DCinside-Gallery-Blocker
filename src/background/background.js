@@ -2073,22 +2073,83 @@ async function commitBackupImportCaches(syncPatch = {}, blockedUids = null, epoc
   return writeAllSettingsHotCaches(runtimeData, tokens, epoch);
 }
 
+function backupSame(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(key => Object.hasOwn(b, key) && backupSame(a[key], b[key]));
+}
+
+async function readBackupFields(keys, includeUsers) {
+  const [sync, local, blockedUids] = await Promise.all([
+    keys.sync.length ? chrome.storage.sync.get(keys.sync) : {},
+    keys.local.length ? chrome.storage.local.get(keys.local) : {},
+    includeUsers ? globalThis.DCBUserBlockStore.getAllTokensReadOnly() : null
+  ]);
+  return {sync, local, blockedUids: blockedUids?.sort() ?? null};
+}
+
+async function writeBackupFields(keys, values) {
+  const jobs = [];
+  for (const area of ["sync", "local"]) {
+    const remove = keys[area].filter(key => !Object.hasOwn(values[area],key));
+    if (remove.length) jobs.push(chrome.storage[area].remove(remove));
+    if (Object.keys(values[area]).length) jobs.push(chrome.storage[area].set(values[area]));
+  }
+  if (values.blockedUids !== null) jobs.push(queueUserBlockMutation(() =>
+    globalThis.DCBUserBlockStore.setAllTokens(values.blockedUids), {internal:true}));
+  const failed = (await Promise.allSettled(jobs)).find(result => result.status === "rejected");
+  if (failed) throw failed.reason;
+}
+
 async function applyBackupImport(message, epoch) {
   const sync = message.sync && typeof message.sync === "object" && !Array.isArray(message.sync) ? message.sync : {};
   const local = message.local && typeof message.local === "object" && !Array.isArray(message.local) ? { ...message.local } : {};
   // Settings transaction/cache/history keys are owned by the background.
   for (const key of [SETTINGS_BATCH_KEY, RUNTIME_SETTINGS_HOT_CACHE_KEY, KEYWORD_HOT_CACHE_KEY,
     DCBEST_FILTER_HOT_CACHE_KEY, CRITICAL_FILTER_HOT_CACHE_KEY, "dcbReadPosts"]) delete local[key];
-  Object.keys(local).forEach((key) => settingsLocalKeysDuringBatch.add(key));
-  const jobs = [];
-  if (Object.keys(sync).length) jobs.push(chrome.storage.sync.set(sync));
-  if (Object.keys(local).length) jobs.push(chrome.storage.local.set(local));
-  if (Array.isArray(message.blockedUids)) jobs.push(queueUserBlockMutation(() =>
-    globalThis.DCBUserBlockStore.setAllTokens(message.blockedUids), { internal: true }));
-  const results = await Promise.allSettled(jobs);
-  const failed = results.find((result) => result.status === "rejected");
-  if (failed) throw failed.reason;
-  return commitBackupImportCaches(sync, message.blockedUids, epoch);
+  const keys = {sync:Object.keys(sync), local:Object.keys(local)};
+  const expected = message.expected;
+  if (message.undo && expected) {
+    for (const area of ["sync","local"]) keys[area] = [...new Set([...keys[area], ...Object.keys(expected[area])])];
+    for (const key of [SETTINGS_BATCH_KEY, RUNTIME_SETTINGS_HOT_CACHE_KEY, KEYWORD_HOT_CACHE_KEY,
+      DCBEST_FILTER_HOT_CACHE_KEY, CRITICAL_FILTER_HOT_CACHE_KEY, "dcbReadPosts"]) {
+      if (keys.local.includes(key)) throw Error("invalid-key");
+    }
+  }
+  keys.local.forEach(key => settingsLocalKeysDuringBatch.add(key));
+  const users = Array.isArray(message.blockedUids);
+  const after = {sync, local, blockedUids:users ? globalThis.DCBUserBlockStore.normalizeList(message.blockedUids).sort() : null};
+  const before = await readBackupFields(keys,users);
+  if (expected && !backupSame(before,expected)) throw Error("backup-conflict");
+  try {
+    await writeBackupFields(keys,after);
+    if (!backupSame(await readBackupFields(keys,users),after)) throw Error("backup-conflict");
+    if (message.undo) {
+      const [settings,tokens] = await Promise.all([chrome.storage.sync.get(null), globalThis.DCBUserBlockStore.getAllTokensReadOnly()]);
+      return await writeAllSettingsHotCaches(settings,tokens,epoch);
+    }
+    return await commitBackupImportCaches(sync,after.blockedUids,epoch);
+  } catch (error) {
+    // Never roll a newer value from another tab back to our snapshot.
+    try {
+      const current = await readBackupFields(keys,users);
+      const restore = {sync:{}, local:{}, blockedUids:null};
+      const changed = {sync:[], local:[]};
+      for (const area of ["sync","local"]) {
+        for (const key of keys[area]) {
+          if (!backupSame(current[area][key],after[area][key]) || backupSame(before[area][key],after[area][key])) continue;
+          changed[area].push(key);
+          if (Object.hasOwn(before[area],key)) restore[area][key] = before[area][key];
+        }
+      }
+      if (users && backupSame(current.blockedUids,after.blockedUids) && !backupSame(before.blockedUids,after.blockedUids)) {
+        restore.blockedUids = before.blockedUids;
+      }
+      await writeBackupFields(changed,restore);
+    } catch (_) { throw Error("backup-recovery-failed"); }
+    throw error;
+  }
 }
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.type !== "dcb.backupImport.commit") return undefined;
@@ -2100,8 +2161,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   runSettingsTransaction((epoch) => applyBackupImport(message, epoch), Object.keys(message.local || {}))
     .then((result) => sendResponse(result))
     .catch((error) => {
-      console.error("[DCB] backup import cache commit failed", error);
-      sendResponse({ ok: false, error: error?.message || String(error) });
+      const reason = ["backup-conflict","backup-recovery-failed"].includes(error?.message) ? error.message : "backup-write-failed";
+      sendResponse({ ok: false, error: reason });
     });
 
   return true;
