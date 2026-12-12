@@ -6,6 +6,7 @@
   const entries = [
     ['previewLiteEnabled','미리보기 라이트','호버 마우스 600ms 0.6초 이번만 보기'],
     ['previewEnabled','페이지 미리보기','우클릭 댓글'],
+    ['previewCommentBadges','글쓴이와 새 댓글 표시','작성자 미리보기 배지'],
     ['repeatCommentsEnabled','반복 댓글 접기','도배 중복'],
     ['repeatCommentsCount','반복 댓글 기준','최소 글자 수 길이 도배 중복'],
     ['userBlockReplyMode','차단된 댓글의 답글 표시','대댓글'],

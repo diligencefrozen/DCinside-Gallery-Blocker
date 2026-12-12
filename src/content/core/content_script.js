@@ -39,6 +39,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   const cache = new Map();
   const commentReads = new WeakMap();
+  const newCommentIds = new WeakMap();
   // Only extension-generated comment lists are indexed. The offsets refer to
   // sanitized HTML, never to live rows with filters, media players or editors.
   const commentRowIndexes = new Map();
@@ -1069,6 +1070,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   function closePreview({ preserveSession = false } = {}){
     resumeCommentsUrl = "";
+    newCommentIds.delete(currentPreviewData);
     suspendPreviewComposer();
     const overlay = resetPreviewSurface();
     if (overlay) overlay.remove();
@@ -4602,6 +4604,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
 
   const PREVIEW_FILTER_DEFAULTS = {
+    previewCommentBadges: false,
     userBlockEnabled: true,
     userBlockReplyMode: "show",
     includeGray: true,
@@ -4685,6 +4688,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     style.textContent = `
       #${OVERLAY_ID} [data-dcbpv-filter-pending]{opacity:0!important;pointer-events:none!important;transition:none!important}
       #${OVERLAY_ID} .dcbpv-filter-hidden{display:none!important}
+      :is(#${OVERLAY_ID},#dcb-preview-lite) .dcbpv-comment-badge{color:inherit;background:#7388e52b;border-radius:4px;font-size:11px;font-weight:600;padding:2px 5px;white-space:nowrap}
       #${OVERLAY_ID} .dcbpv-filter-note{margin:10px 0;padding:8px 12px;border:1px solid #dbe4f1;border-radius:8px;background:#f6f8fd;color:#60718b;font-size:12px;font-weight:400;line-height:1.5}
       #${OVERLAY_ID} .dcbpv-filter-note.danger{border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.06);color:#b91c1c}
       #${OVERLAY_ID} .dcbpv-filter-chip{display:inline-flex;max-width:220px;vertical-align:middle;margin-left:4px;padding:2px 7px;border-radius:999px;background:rgba(37,99,235,.1);border:1px solid rgba(37,99,235,.18);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -5276,11 +5280,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
 
     const commentRows = [...(addedRows || overlay.querySelectorAll(".dcbpv-comment-item"))];
+    const read = commentReads.get(data);
+    if (read) read.badges = conf.previewCommentBadges === true;
     const needsCommentText = (conf.keywordBlockEnabled && blockTargets.comments) || (conf.keywordHideEnabled && hideTargets.comments);
     // innerText can flush layout. Read every row before hiding any of them.
     const commentTexts = needsCommentText ? commentRows.map(commentText) : [];
     commentRows.forEach((row, index) => {
       const meta = previewWriterFromNode(row);
+      if (conf.previewCommentBadges === true) markCommentIdentity(row,authorMeta.uid,newCommentIds.get(data));
       if (conf.doryBlockEnabled !== false && commentLooksAutomated(row, { ...meta, nick: meta.nick || row.dataset.nick })) {
         markPreviewCommentBlocked(row, "dory");
       }
@@ -5988,6 +5995,39 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
   }
 
+  function markCommentIdentity(row,author,added){
+    const actions = row.querySelector(':scope > .dcbpv-comment-meta > .dcbpv-comment-actions');
+    if (!actions || row.classList.contains('deleted') || actions.querySelector('.dcbpv-comment-badge')) return;
+    const labels = [];
+    if (author && previewUidToken(row.dataset.uid) === author) labels.push('글쓴이');
+    if (added?.has(row.dataset.dcbpvNativeId)) labels.push('새 댓글');
+    if (!labels.length) return;
+    const badge = row.ownerDocument.createElement('span');
+    badge.className = 'dcbpv-comment-badge';
+    badge.textContent = labels.join(' · ');
+    actions.prepend(badge);
+  }
+
+  function freshCommentIds(data,html){
+    // A partially loaded page cannot establish which older IDs were absent.
+    if (!Number.isSafeInteger(data.commentTotal) || data.commentError ||
+        actualCommentItemCountFromHtml(data.commentsHTML) !== data.commentTotal) return new Set();
+    const template = document.createElement('template');
+    const ids = value => {
+      template.innerHTML = value || '';
+      return [...template.content.querySelectorAll('.dcbpv-comment-list > .dcbpv-comment-item')]
+        .map(row=>row.dataset.dcbpvNativeId);
+    };
+    const previous = new Set(ids(data.commentsHTML));
+    const added = new Set();
+    for (const id of ids(html)) {
+      if (!id || previous.has(id)) added.delete(id);
+      else added.add(id);
+      previous.add(id);
+    }
+    return added;
+  }
+
   async function refreshPreviewComments(data,button){
     const request = commentReads.get(data);
     if (!request || request.busy || activeOpenPromise || !button.isConnected) return;
@@ -6013,6 +6053,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const result = await fetchCommentsFromEndpoint(data.url,null,controller.signal,'reload',{info:request.info,single:true});
       if (!current()) return;
       if (!result.html && result.total !== 0) throw new Error('댓글 응답 오류');
+      if (request.badges) newCommentIds.set(data,freshCommentIds(data,result.html));
+      else newCommentIds.delete(data);
       data.commentsHTML = result.html;
       data.commentTotal = result.total;
       data.commentTitle = previewCommentTitle(result.total);
@@ -6376,7 +6418,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   (globalThis.DCBRuntimeSettingsCache?.onChanged || chrome.storage.onChanged).addListener((changes, area) => {
     if (!currentPreviewData || area !== "sync" && area !== "local") return;
     const keys = new Set([
-      "userBlockEnabled", "userBlockReplyMode", "includeGray", "hideDCGray", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
+      "previewCommentBadges", "userBlockEnabled", "userBlockReplyMode", "includeGray", "hideDCGray", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
       "showUidBadge", "hideAnonymousEnabled", "hideForeignIpEnabled", "doryBlockEnabled", "keywordBlockEnabled", "blockedKeywords", "keywordBlockTargets",
       "keywordBlockCategories", "keywordHideEnabled", "hiddenKeywords", "keywordHideTargets", "keywordHideCategories"
     ]);
@@ -6406,6 +6448,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   async function openPreview(url, options = {}){
     cancelLitePreview();
     if (!url || !previewEnabled) return;
+    if (currentPreviewData && previewCacheKey(currentPreviewData.url) !== previewCacheKey(url)) newCommentIds.delete(currentPreviewData);
     const nextMode = options.mode === "comments" ? "comments" : options.mode === "article" ? "article" : fullPreviewMode;
     const modeChanged = nextMode !== fullPreviewMode;
     fullPreviewMode = nextMode;
@@ -6785,7 +6828,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const targets = conf['keyword'+kind+'Targets'] || PREVIEW_FILTER_DEFAULTS['keyword'+kind+'Targets'];
       if ((targets.viewTitle && match(data.title,keywords)) || (targets.viewBody && match(data.body,keywords))) keyword = true;
     }
-    return {keyword};
+    return {keyword, authorUid:meta.uid};
   }
 
   function liteRevealButton(state, onReveal){
@@ -6992,6 +7035,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const keywordRows = new Map();
     for(const [index,row] of [...list.children].entries()){
       const meta=previewWriterFromNode(row);
+      if (conf.previewCommentBadges === true) markCommentIdentity(row,state.authorUid);
       if(conf.doryBlockEnabled!==false && commentLooksAutomated(row,{...meta,nick:meta.nick || row.dataset.nick}))markPreviewCommentBlocked(row,'dory');
       if(conf.userBlockEnabled!==false && previewWriterBlocked(meta,matcher))markPreviewCommentBlocked(row,'user');
       if(conf.hideAnonymousEnabled && previewIsAnonymous(meta,row))markPreviewCommentBlocked(row,'anonymous');
@@ -7200,6 +7244,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const conf = await previewSettings({forLite:true});
       if(liteState!==state || !liteAllowed(state.anchor) || !state.anchor.matches(':hover')) { if(liteState===state)cancelLitePreview(); return; }
       const result = liteFilter(data,conf);
+      state.authorUid = result.authorUid;
       state.settings = conf;
       const render = () => {
         if(state.mode==='comments'){

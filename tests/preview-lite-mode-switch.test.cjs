@@ -22,7 +22,11 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     await page.clock.install();
     await page.evaluate(() => {
       window.calls = [];
-      const get = (defaults, cb) => { cb?.(defaults); return Promise.resolve(defaults); };
+      const get = (defaults, cb) => {
+        const values = {...defaults,previewCommentBadges:true};
+        cb?.(values);
+        return Promise.resolve(values);
+      };
       window.chrome = {
         storage: { local: { get }, sync: { get, set: async () => {} }, onChanged: { addListener() {} } },
         runtime: { sendMessage(message, cb) {
@@ -30,7 +34,7 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
           if (message.type !== 'dcb.fetchText') return cb?.({ ok: true });
           if (window.readStatus) return cb({ok:false,status:window.readStatus,error:'fixture read failure'});
           const body = message.method === 'POST'
-            ? JSON.stringify({ total_cnt: 2, comments: [{ no: '1', name: 'Alice', memo: 'First comment', depth: '0' }, { no: '2', name: 'Bob', memo: 'Second comment', depth: '0' }] })
+            ? JSON.stringify({ total_cnt: 2, comments: [{ no: '1', name: 'Alice', user_id:'writer', memo: 'First comment', depth: '0' }, { no: window.nextId || '2', name: 'Writer', user_id:'other', memo: 'Second comment', depth: '0' }] })
             : '<html><head><meta property="og:title" content="Article fixture"></head><body><div class="gallview"><div class="gallview_head"><div class="gall_writer" data-nick="Writer" data-uid="writer"><span class="nickname">Writer</span></div></div><div class="write_div"><p>Article text</p></div><div class="comment_wrap"><span class="comment_count">전체 댓글 <span id="comment_total_1">2</span>개</span></div></div><input id="e_s_n_o" value="testtoken"></body></html>';
           setTimeout(() => cb({ ok: true, status: 200, finalUrl: message.method === 'GET' && !message.previewLite
             ? 'https://gall.dcinside.com/board/view/?id=test&no=' + (new URL(message.url).searchParams.get('no') || message.url.split('/').pop())
@@ -47,6 +51,7 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
       await page.clock.runFor(1400);
       assert.equal(await card.getAttribute('data-mode'), mode);
       assert.equal(await card.getAttribute('data-ready'), '1');
+      assert.deepEqual(await card.locator('.dcbpv-comment-badge').allTextContents(),['글쓴이']);
       const text = await card.innerText();
       assert.match(text, /Article fixture/);
       assert.match(text, /First comment/);
@@ -89,6 +94,8 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
       assert.equal(await overlay.locator('.dcbpv-vote').count(), mode === 'article' ? 1 : 0);
       assert.equal(await card.count(), 0);
       if (mode === 'comments') {
+        assert.deepEqual(await overlay.locator('.dcbpv-comment-badge').allTextContents(),['글쓴이']);
+        await page.evaluate(()=>window.nextId='3');
         const before=(await reads()).length;
         const reload=overlay.locator('.dcbpv-comments-actions [data-act=reload]');
         assert.equal(await reload.textContent(),'댓글만 새로고침');
@@ -96,6 +103,8 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
         await page.clock.runFor(2000);
         assert.deepEqual((await reads()).slice(before).map(m=>m.method),['POST']);
         assert.match(await overlay.innerText(),/댓글을 갱신했습니다/);
+        assert.deepEqual(await overlay.locator('.dcbpv-comment-badge').allTextContents(),['글쓴이','새 댓글']);
+        await page.evaluate(()=>window.nextId='');
         assert.equal(await overlay.getAttribute('data-mode'), 'comments');
         assert.equal(await overlay.locator('.dcbpv-article').count(), 0);
         assert.match(await overlay.innerText(), /First comment/);
