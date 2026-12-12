@@ -279,7 +279,7 @@ const DCB_LAZY_FEATURE_FILES = Object.freeze({
   "auto-refresh": ["src/content/tools/auto-refresh.js"],
   "image-tools": ["src/content/image/image-account-filter.js", "src/content/user/account-activity-blocker.js"],
   "image-blocker": ["src/content/image/image-blocker.js"],
-  "preview": ["src/shared/keyword-matcher.js", "src/content/core/content_script.js"],
+  "preview": ["src/shared/keyword-matcher.js", "src/content/core/preview-photo-viewer.js", "src/content/core/content_script.js"],
   "quick-block": ["src/content/gallery/gallery-quick-block.js"],
   "ctx-probe": ["src/content/user/block-target.js", "src/content/user/ctx-probe.js"],
   "dcbest-source": ["src/shared/keyword-settings-hot-cache.js", "src/shared/keyword-matcher.js", "src/shared/dcbest-settings.js", "src/content/gallery/dcbest-register.js", "src/content/gallery/dcbest-source-filter.js"],

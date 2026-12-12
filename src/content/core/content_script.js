@@ -911,6 +911,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
 
   function resetPreviewSurface(){
+    globalThis.DCBPhotoViewer?.close();
     commentPageObserver?.disconnect();
     commentPageObserver = null;
     mediaObserver?.disconnect();
@@ -949,6 +950,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   function handlePreviewOverlayClick(event){
     const overlay = event.currentTarget;
     const data = currentPreviewData;
+    if (event.isTrusted && !event.ctrlKey && !event.shiftKey && !event.metaKey && !event.altKey &&
+        event.target.matches('img,video.dcbpv-animated-media') && globalThis.DCBPhotoViewer?.open(event.target)) {
+      event.preventDefault();
+      return;
+    }
     const menu = event.target.closest("[data-dcbpv-user-menu='1']");
     const menuAction = event.target.closest("[data-dcbpv-menu-act]")?.dataset?.dcbpvMenuAct;
     if (menuAction && menu) {
@@ -4454,6 +4460,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       normalizeDcMedia(article,baseUrl);
       preparePreviewVideoControls(article,currentPreviewData?.url || baseUrl);
       numberPreviewArticlePhotos(article);
+      globalThis.DCBPhotoViewer?.prepare(article,previewArticlePhoto);
       observe();
     };
     const schedule = () => { if (!previewPhotoFrame) previewPhotoFrame = requestAnimationFrame(run); };
@@ -4468,6 +4475,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
     previewPhotoObserver.disconnect();
     numberPreviewArticlePhotos(article);
+    globalThis.DCBPhotoViewer?.prepare(article,previewArticlePhoto);
     observe();
   }
 
@@ -6553,6 +6561,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     overlay?.toggleAttribute("data-motion-paused", document.hidden);
     if (document.hidden) {
       cancelScheduledPreview();
+      globalThis.DCBPhotoViewer?.close();
       stopPreviewPhotoObserver();
       previewNavigator?.suspend();
       previewComposerObserver?.disconnect();
@@ -7362,6 +7371,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   document.addEventListener("keydown", (event) => {
     const overlay = document.getElementById(OVERLAY_ID);
     if (event.isComposing || event.keyCode === 229 || (event.key === "Escape" && event.repeat)) return;
+    if (overlay && (event.key === 'Enter' || event.key === ' ') && !event.repeat && event.isTrusted &&
+        event.target.matches?.('img,video.dcbpv-animated-media') && globalThis.DCBPhotoViewer?.open(event.target)) {
+      event.preventDefault();
+      return;
+    }
     if(overlay && previewNavigator?.quickKey?.(event)){event.preventDefault();event.stopPropagation();return;}
     if (overlay && ['PageUp','PageDown'].includes(event.key) && !event.defaultPrevented &&
         !event.altKey && !event.metaKey && !event.shiftKey && !event.ctrlKey &&

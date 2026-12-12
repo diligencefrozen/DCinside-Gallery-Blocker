@@ -704,6 +704,20 @@
     };
   }
 
+  globalThis.DCBPreviewImageAllowed = el => {
+    if (!ready || !config.enabled) return ready;
+    const frame = el.closest('.dcibx-frame');
+    return frame?.dataset.ibxPeek === '1' && frame.dataset.ibxSource === mediaUrl(el);
+  };
+
+  // Only the controls registered for this exact media node can be used by the viewer.
+  globalThis.DCBPreviewImageAction = el => {
+    const actions = el.closest('.dcibx-frame')?.querySelector(':scope > .dcibx-actions');
+    const state = actionState.get(actions);
+    if (!config.enabled || state?.el !== el || state.info.src !== mediaUrl(el)) return null;
+    return actions.querySelector('button');
+  };
+
   function drawActions(frame, el, info) {
     let actions = $(`:scope > .${UI}-actions`, frame);
     if (!config.enabled) {

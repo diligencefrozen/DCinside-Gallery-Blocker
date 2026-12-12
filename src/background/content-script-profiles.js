@@ -158,6 +158,7 @@
         "js": [
             "src/shared/keyword-matcher.js",
             "src/content/cleaner/repeat-comments.js",
+            "src/content/core/preview-photo-viewer.js",
             "src/content/core/content_script.js"
         ],
         "runAt": "document_end"

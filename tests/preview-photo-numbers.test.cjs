@@ -22,6 +22,7 @@ for(const [name,type] of Object.entries({chromium,firefox}))test(name+' preview 
   });
   // Simulate the native sprite styles that otherwise make .imgnum text vanish.
   await page.addStyleTag({content:'.num.img{position:absolute;float:right;width:17px;height:17px}.imgnum{background:red;text-indent:-9999px;width:10px;height:10px}.imgnum:before{content:"sprite"}'});
+  await page.addScriptTag({path:'src/content/core/preview-photo-viewer.js'});
   await page.addScriptTag({content:preview});
   await page.evaluate(()=>{
     const doc=new DOMParser().parseFromString('<div class="write_div"><p>사진 본문</p><div class="imgwrap"><span class="num img"><em class="imgnum n7"></em></span><a href="https://dcimg1.dcinside.com/photo-one.jpg"><img src="https://dcimg1.dcinside.com/photo-one.jpg" alt="첫 사진"></a></div><p><span class="num img"><em class="imgnum n9"></em></span><picture><img src="https://dcimg1.dcinside.com/photo-two.jpg" alt="두 번째 사진"></picture></p><img src="https://dcimg1.dcinside.com/dccon.php?no=sticker" class="written_dccon"><img src="https://example.com/tiny.png" width="24" height="24"><img src="https://example.com/icons/symbol.png"><span class="video_thumb"><img src="https://example.com/poster.jpg"></span><span class="gall_writer"><img src="https://example.com/author.jpg"></span></div>','text/html');
@@ -43,6 +44,26 @@ for(const [name,type] of Object.entries({chromium,firefox}))test(name+' preview 
   await page.evaluate(()=>{const img=document.createElement('img');img.src='https://dcimg1.dcinside.com/photo-three.jpg';document.querySelector('.dcbpv-article').prepend(img)});
   await page.waitForFunction(()=>document.querySelectorAll('.dcbpv-photo-number').length===3);
   assert.deepEqual(await numbers(),['1','2','3']);
+  const viewer=page.getByRole('dialog',{name:'사진 보기',exact:true});
+  const photo=page.locator('.dcbpv-article img[alt="두 번째 사진"]');
+  await photo.press('Enter');
+  await viewer.waitFor();
+  assert.equal(await viewer.getByRole('status').textContent(),'3 / 3');
+  assert.equal(await viewer.getByRole('button',{name:'다음 사진'}).isDisabled(),true);
+  await viewer.getByRole('button',{name:'확대',exact:true}).click();
+  assert.equal(await viewer.locator('img').evaluate(img=>img.style.width),'125%');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await viewer.getByRole('link').getAttribute('href'),'https://dcimg1.dcinside.com/photo-one.jpg');
+  await page.keyboard.press('Escape');
+  assert.equal(await viewer.count(),0);
+  assert.equal(await photo.evaluate(el=>document.activeElement===el),true);
+  await page.locator('img[alt="첫 사진"]').evaluate(el=>el.hidden=true);
+  await photo.click();
+  assert.equal(await viewer.getByRole('status').textContent(),'2 / 2');
+  await photo.evaluate(el=>el.style.visibility='hidden');
+  await viewer.waitFor({state:'detached'});
+  await photo.evaluate(el=>el.style.visibility='');
+  await page.locator('img[alt="첫 사진"]').evaluate(el=>el.hidden=false);
   await page.evaluate(()=>document.querySelector('.dcbpv-article .dcbpv-photo').remove());
   await page.waitForFunction(()=>[...document.querySelectorAll('.dcbpv-photo-number em')].map(node=>node.textContent).join(',')==='1,2');
   assert.deepEqual(await numbers(),['1','2']);
@@ -66,6 +87,26 @@ for(const [name,type] of Object.entries({chromium,firefox}))test(name+' preview 
   assert.deepEqual(await numbers(),['1','2'],'image-like GIF videos keep the same photo sequence');
   await page.locator('video.dcbpv-animated-media').evaluate(node=>node.className='dcbpv-dccon');
   await page.waitForFunction(()=>!document.querySelector('.dcbpv-photo-number'));
+  await page.evaluate(()=>{
+    photoTest.closePreview();
+    const get=DCBRuntimeSettingsCache.get;
+    DCBRuntimeSettingsCache.get=(defaults,callback)=>'dcbImageBlockConfig' in defaults
+      ? Promise.resolve({dcbImageBlockConfig:{enabled:true}}) : get(defaults,callback);
+    chrome.runtime.onMessage={addListener(){}};
+    chrome.storage.local.set=async values=>{window.savedImages=values.dcbImageBlockRecords};
+    post.articleHTML='<div class="write_div"><img alt="차단 테스트" src="https://dcimg1.dcinside.com/block.jpg"></div>';
+  });
+  await page.addScriptTag({path:'src/content/image/image-blocker.js'});
+  await page.evaluate(()=>photoTest.renderPreview(post));
+  await page.locator('.dcibx-author-notice button').waitFor();
+  assert.equal(await page.evaluate(()=>DCBPhotoViewer.open(document.querySelector('.dcbpv-article img'))),false);
+  await page.locator('.dcibx-author-notice button').click();
+  await page.waitForFunction(()=>document.querySelector('.dcibx-actions button'));
+  await page.locator('.dcbpv-article img[alt="차단 테스트"]').click();
+  await viewer.getByRole('button',{name:'이미지 차단'}).click();
+  await page.waitForFunction(()=>Object.values(window.savedImages||{}).some(record=>record.originalSrc.endsWith('/block.jpg')));
+  assert.equal(await viewer.count(),0);
+  assert.equal(await page.locator('.dcbpv-article img[alt="차단 테스트"]').isVisible(),false);
   await page.evaluate(()=>photoTest.closePreview());
   assert.deepEqual(errors,[]);
 });
