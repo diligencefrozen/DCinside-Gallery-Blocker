@@ -1751,8 +1751,10 @@
 
   <section class="card" id="settingsAreas">
     <h2>🧹 메인 페이지 영역 숨기기</h2>
-    <p class="note">디시인사이드 메인에서 제거할 영역을 지정하세요.<br>
+    <p class="note">디시인사이드 메인에서 숨길 영역을 지정하세요.<br>
       페이지에서 원하는 영역을 우클릭한 뒤 <b>🧹 이 영역 숨기기</b>를 누르면 자동으로 추가됩니다.</p>
+    <div id="mainAreaChoices" class="stack" role="group" aria-label="숨길 메인 영역"></div>
+    <p class="note"><a href="#toggleHideMain">메인 페이지 영역 숨기기</a>가 켜져 있을 때 적용됩니다.</p>
     <button id="addRecSel">기본 숨김 항목 추가</button>
     <details><summary>고급 · 영역 직접 입력</summary>
       <div class="row">
@@ -1779,10 +1781,12 @@
     <ul id="gallSelList"></ul>
   </section>
 
-  <section class="card">
+  <section class="card" id="settingsSearchAreas">
     <h2>🧹 검색 페이지 영역 숨기기</h2>
     <p class="note">검색 페이지에서 숨길 영역을 지정하세요.<br>
       페이지에서 원하는 영역을 우클릭한 뒤 <b>🧹 이 영역 숨기기</b>를 누르면 자동으로 추가됩니다.</p>
+    <div id="searchAreaChoices" class="stack" role="group" aria-label="숨길 검색 영역"></div>
+    <p class="note"><a href="#toggleHideSearch">검색 페이지 영역 숨기기</a>가 켜져 있을 때 적용됩니다.</p>
     <button id="addRecSearchSel">기본 숨김 항목 추가</button>
     <details><summary>고급 · 영역 직접 입력</summary>
       <div class="row">

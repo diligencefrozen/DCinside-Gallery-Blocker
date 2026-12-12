@@ -65,10 +65,13 @@ test('installed Best filter keeps access rules independent and round-trips setti
   await main.goto('https://www.dcinside.com/');
   await main.locator('#rtb10').waitFor();
   await options.locator('#addRecSel').click();
-  await main.locator('#rtb10').waitFor({state:'detached'});
+  await main.locator('#rtb10').waitFor({state:'hidden'});
+  assert.equal(await main.locator('#rtb10').count(),1,'preserve original content for instant restoration');
   assert.ok(await main.locator('#other').isVisible());
   const {removeSelectors} = await get('removeSelectors');
   assert.ok(removeSelectors.includes('.user-choice') && removeSelectors.includes('section#rtb10'));
+  await options.locator('#mainAreaChoices').getByRole('checkbox',{name:'실시간 베스트',exact:true}).uncheck();
+  await main.locator('#rtb10 button').waitFor();
   await main.close();
 
   const detail = await context.newPage();

@@ -228,7 +228,7 @@
         ],
         "persistAcrossSessions": true,
         "js": [
-            "src/content/cleaner/cleaner-gall.js"
+            "src/content/cleaner/cleaner.js"
         ],
         "runAt": "document_start"
     },
@@ -251,7 +251,7 @@
         ],
         "persistAcrossSessions": true,
         "js": [
-            "src/content/cleaner/cleaner-search.js"
+            "src/content/cleaner/cleaner.js"
         ],
         "runAt": "document_start"
     },
@@ -611,7 +611,7 @@
         ],
         "persistAcrossSessions": true,
         "js": [
-            "src/content/cleaner/cleaner-gall.js"
+            "src/content/cleaner/cleaner.js"
         ],
         "runAt": "document_start"
     },
@@ -634,7 +634,7 @@
         ],
         "persistAcrossSessions": true,
         "js": [
-            "src/content/cleaner/cleaner-search.js"
+            "src/content/cleaner/cleaner.js"
         ],
         "runAt": "document_start"
     },

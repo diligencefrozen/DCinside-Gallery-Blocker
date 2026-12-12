@@ -320,11 +320,11 @@ function getDcbFirefoxBootstrapFiles(sender) {
     if (/^\/(?:mgallery\/|mini\/|person\/)?board\/(?:lists|view)\/?$/.test(url.pathname)) {
       files.push("src/content/image/image-account-filter.js", "src/content/user/account-activity-blocker.js", "src/content/list/read-posts.js");
     }
-    files.push("src/content/gallery/access-guard.js", "src/content/cleaner/cleaner-gall.js");
+    files.push("src/content/gallery/access-guard.js", "src/content/cleaner/cleaner.js");
   } else if (url.hostname === "www.dcinside.com") {
     files.push("src/content/cleaner/cleaner.js");
   } else if (url.hostname === "search.dcinside.com") {
-    files.push("src/content/cleaner/cleaner-search.js");
+    files.push("src/content/cleaner/cleaner.js");
   }
   files.push("src/content/core/feature-loader.js");
   return [...new Set(files)];
