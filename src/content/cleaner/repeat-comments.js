@@ -111,7 +111,8 @@
         button.dcb-repeat-toggle{background:transparent;color:inherit;font:inherit;cursor:pointer;border:1px solid currentColor;border-radius:4px;padding:3px 8px}
         button.dcb-repeat-toggle:focus-visible{outline:2px solid #6366f1;outline-offset:2px}`;
       document.documentElement.append(style);
-      observer.observe(document.body, {childList:true, subtree:true, characterData:true, attributes:true,
+      // Both preview roots are siblings of body, including late comment pages.
+      observer.observe(document.documentElement, {childList:true, subtree:true, characterData:true, attributes:true,
         attributeFilter:['class','hidden','style','data-dcb-hidden']});
     }
     schedule();

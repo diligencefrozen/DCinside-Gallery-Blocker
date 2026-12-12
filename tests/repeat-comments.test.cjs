@@ -45,7 +45,7 @@ for (const engine of [chromium, firefox]) {
     const row = '<div class="dcbpv-comment-item"><div class="dcbpv-comment-body">같은 댓글입니다</div></div>';
     const preview = id => '<div id="'+id+'"><div class="dcbpv-comment-list">'+row.repeat(3)+'</div></div>';
     await page.setContent('<ul class="cmt_list">'+native(1)+native(2)+native(3)+
-      '<li><ul class="reply_list">'+native(4)+'</ul></li></ul>'+preview('dcb-preview-lite')+preview('dcb-preview-overlay'));
+      '<li><ul class="reply_list">'+native(4)+'</ul></li></ul>');
     await page.evaluate(()=>{
       const config = {};
       window.DCBRuntimeSettingsCache = {
@@ -59,10 +59,15 @@ for (const engine of [chromium, firefox]) {
     const count = selector => page.locator(selector+' .dcb-repeat-toggle').count();
     assert.equal(await count('body'),0);
     await page.evaluate(()=>change({repeatCommentsEnabled:true}));
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
+    await page.evaluate(markup=>document.documentElement.insertAdjacentHTML('beforeend',markup),
+      preview('dcb-preview-lite')+preview('dcb-preview-overlay'));
     await page.locator('#dcb-preview-lite button').first().waitFor();
     assert.equal(await count('.cmt_list'),0);
     assert.equal(await count('#dcb-preview-lite'),2);
     assert.equal(await count('#dcb-preview-overlay'),2);
+    await page.evaluate(html=>document.querySelector('#dcb-preview-lite .dcbpv-comment-list').insertAdjacentHTML('beforeend',html),row);
+    await page.locator('#dcb-preview-lite button').nth(2).waitFor();
     await page.evaluate(()=>document.querySelector('#c4').classList.remove('deleted'));
     await page.locator('#c4 button').waitFor();
     assert.equal(await count('.cmt_list'),2);
@@ -76,11 +81,11 @@ for (const engine of [chromium, firefox]) {
     await page.locator('.dcb-repeat-toggle').first().waitFor({state:'detached'});
     await page.evaluate(()=>change({repeatCommentsCount:2,repeatCommentsLength:50}));
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>resolve())));
-    assert.equal(await count('body'),0);
+    assert.equal(await count('html'),0);
     await page.evaluate(()=>change({repeatCommentsLength:1}));
     await page.locator('#c2 button').waitFor();
     await page.evaluate(()=>change({repeatCommentsEnabled:false}));
-    assert.equal(await count('body'),0);
+    assert.equal(await count('html'),0);
     assert.equal(await page.locator('.dcb-repeat-folded').count(),0);
     assert.deepEqual(await page.locator('.cmt_list li[id]').evaluateAll(nodes=>nodes.map(n=>n.id)),['c1','c2','c3','c4']);
   });
