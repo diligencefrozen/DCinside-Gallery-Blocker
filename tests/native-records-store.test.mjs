@@ -47,6 +47,51 @@ function fixture() {
 const block = (targetType, value, extra = {}) => ({ kind: "block", source: "dc-native", scope: "global", galleryId: "", galleryType: "", enabled: true, targetType, value, ...extra });
 const memo = (value, text, extra = {}) => block("uid", value, { kind: "memo", identityVerified: true, memo: text, color: "#123abc", ...extra });
 
+function backupFixture() {
+  const state = fixture();
+  const context = vm.createContext({
+    chrome:state.chrome, DCBUserBlockStore:state.store,
+    SETTINGS_BATCH_KEY:"batch", RUNTIME_SETTINGS_HOT_CACHE_KEY:"runtime", KEYWORD_HOT_CACHE_KEY:"keywords",
+    DCBEST_FILTER_HOT_CACHE_KEY:"best", CRITICAL_FILTER_HOT_CACHE_KEY:"filter",
+    settingsLocalKeysDuringBatch:new Set(), queueUserBlockMutation:work=>work(),
+    commitBackupImportCaches:async()=>({ok:true})
+  });
+  const start = background.indexOf("function backupSame(");
+  vm.runInContext(background.slice(start,background.indexOf("chrome.runtime.onMessage.addListener",start)),context);
+  const plan = {
+    expected:{sync:{blockedKeywords:["기존"]},local:{userMemos:{}},blockedUids:[]},
+    sync:{blockedKeywords:["가져옴"],newOption:true},
+    local:{userMemos:{test:{memo:"합성"}}},blockedUids:["fixture"]
+  };
+  return {...state,context,plan,restore:()=>context.applyBackupImport(plan,"epoch")};
+}
+
+test("backup rejects stale plans before writing, including a new key not present during review",async()=>{
+  const state=backupFixture();
+  state.data.sync.newOption=false;
+  await assert.rejects(state.restore(),/backup-conflict/);
+  assert.equal(state.writes.length,0);
+});
+
+test("backup cache failure rolls back successful writes, removes additions and keeps a concurrent edit",async()=>{
+  const state=backupFixture();
+  state.context.commitBackupImportCaches=async()=>{
+    state.data.sync.blockedKeywords=["다른 창"];
+    throw Error("cache write failed");
+  };
+  await assert.rejects(state.restore(),/cache write failed/);
+  assert.deepEqual(state.data.sync.blockedKeywords,["다른 창"]);
+  assert.equal(Object.hasOwn(state.data.sync,"newOption"),false);
+  assert.deepEqual(state.data.local.userMemos,{});
+  assert.deepEqual([...await state.reload().getAllTokensReadOnly()],[]);
+});
+
+test("backup reports a separate failure if the storage area also rejects rollback",async()=>{
+  const state=backupFixture();
+  state.fail((area,patch)=>area==="local" && patch.userMemos || area==="sync" && patch.blockedKeywords?.[0]==="기존");
+  await assert.rejects(state.restore(),/backup-recovery-failed/);
+});
+
 test("native review retains scopes and OFF state, rejects ambiguous identity and expanded IP range", () => {
   const { store } = fixture();
   const plan = store.planNativeRecords([
