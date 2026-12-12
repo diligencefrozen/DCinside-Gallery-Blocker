@@ -5035,11 +5035,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     });
   }
 
-  function summarizeHiddenComments(overlay){
+  function summarizeHiddenComments(overlay, hiddenCount){
     const list = overlay.querySelector(".dcbpv-comment-list");
     if (!list) return;
     const existing = list.querySelector(":scope > .dcbpv-filter-summary");
-    const hidden = list.querySelectorAll(":scope > .dcbpv-comment-item.dcbpv-filter-hidden").length;
+    const hidden = hiddenCount ?? list.querySelectorAll(":scope > .dcbpv-comment-item.dcbpv-filter-hidden").length;
     if (!hidden) {
       existing?.remove();
       return;
@@ -6622,10 +6622,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     text.querySelectorAll('br').forEach(node=>node.replaceWith('\n'));
     text.querySelectorAll('p,div,li,blockquote,h1,h2,h3,h4,pre').forEach(node=>node.append('\n'));
     const body = (text.textContent || '').replace(/[^\S\n]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
-    const html = actualCommentItemCountFromHtml(data.commentsHTML) ? data.commentsHTML : '';
-    const total = Number.isSafeInteger(data.commentTotal) ? Math.max(data.commentTotal,actualCommentItemCountFromHtml(html)) : data.expectedComments > 0 ? data.expectedComments : null;
+    const inlineCount = actualCommentItemCountFromHtml(data.commentsHTML);
+    const html = inlineCount ? data.commentsHTML : '';
+    const total = Number.isSafeInteger(data.commentTotal) ? Math.max(data.commentTotal,inlineCount) : data.expectedComments > 0 ? data.expectedComments : null;
     return { title: data.title || '', writerHTML: data.writerHTML || '', articleHTML: article.innerHTML, counts: {...data.counts}, fetchedUrl: data.fetchedUrl || data.url, body,
-      commentTotal: total, commentsHTML: html, commentRequest: data.commentRequest || '', commentPages: new Map() };
+      commentTotal: total, inlineCount, commentsHTML: html, commentRequest: data.commentRequest || '', commentPages: new Map() };
   }
 
   function liteFilter(data, conf){
@@ -6820,13 +6821,24 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   // Apply the existing comment identity, keyword and reply filters before
   // mounting any remote media. Unidentified raw fallback markup is not shown.
-  function liteCommentFragment(records,conf,state){
+  function liteCommentFragment(records,conf,state,matcher){
     const template=document.createElement('template');
-    template.innerHTML='<div class="dcbpv-comment-list">'+records.map(record=>record.html).join('')+'</div>';
-    const root=template.content.ownerDocument.createElement('div');root.append(template.content);
-    const list=root.querySelector('.dcbpv-comment-list');
-    if(!list)return null;
-    const matcher=previewBlockMatcher(conf.blockedUids || []);
+    const root=template.content;
+    const list=root.ownerDocument.createElement('div');
+    list.className='dcbpv-comment-list';
+    root.append(list);
+    // Move freshly parsed rows between inert fragments. Only a cross-page
+    // cascade needs to reconstruct earlier rows from their clean snapshot.
+    for(const record of records){
+      if(record.row){
+        list.append(record.row);
+        record.row=null;
+      }else{
+        const saved=root.ownerDocument.createElement('template');
+        saved.innerHTML=record.html;
+        list.append(saved.content);
+      }
+    }
     const kwMatcher=globalThis.DCBKeywordMatcher;
     const match=kwMatcher?.findKeyword || findPreviewKeyword;
     const rules=[];
@@ -6860,8 +6872,6 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if(row.dataset.dcbpvBlockedParent) keywordRows.delete(row);
       else row.classList.remove('dcbpv-filter-hidden');
     }
-    summarizeHiddenComments(root);
-    updatePreviewThreadDesign(root);
     root.querySelectorAll('.dcbpv-filter-hidden,.dcbpv-dccon-hidden,.dcbpv-textcon-hidden,.dcb-dccon-content-hidden,.dcb-textcon-content-hidden,audio,iframe,object,embed,form,script,style,link,meta,button,input,textarea,select').forEach(node=>node.remove());
     root.querySelectorAll('img').forEach(img=>{img.loading='lazy';img.decoding='async';});
     root.querySelectorAll('video').forEach(video=>{
@@ -6926,6 +6936,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const signal=state.abort.signal;
     const current=()=>liteState===state && !signal.aborted;
     const raw=new Map();
+    const matcher=previewBlockMatcher(conf.blockedUids || []);
+    let pending=[];
     let loaded=0;
     function collect(html,source){
       const template=document.createElement('template');template.innerHTML=html || '';
@@ -6948,24 +6960,40 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         }
         if(!key || previous)key=source+':'+index;
         const sample=inline?.get(key);
-        raw.set(key,{html,source,revealed:!!(id && !previous && sample?.revealed && !sample.ambiguous && sample.html===html)});added++;
+        const record={row,html,source,revealed:!!(id && !previous && sample?.revealed && !sample.ambiguous && sample.html===html)};
+        raw.set(key,record);
+        pending.push(record);
+        added++;
       });
       return added;
     }
-    function show(){
+    function show(page=0){
       if(!current())return;
       heading.textContent=previewCommentTitle(data.commentTotal);
-      const records=[...raw.values()];
+      if(!pending.length)return;
+      // A leading reply can inherit a hidden parent from the previous page.
+      // Native parent IDs may also become ambiguous under the hide policy.
+      const existing=page>1 && conf.userBlockReplyMode!=='hide' && !previewCommentIsReplyRow(pending[0].row)
+        ? rows.querySelector(':scope > .dcbpv-comment-list') : null;
+      const records=existing ? pending : [...raw.values()];
+      pending=[];
       const focused=records.find(record=>record.button && record.button===document.activeElement);
-      const list=liteCommentFragment(records,conf,state);
-      rows.querySelectorAll('video').forEach(releasePreviewVideo);
-      rows.replaceChildren(...(list?[list]:[]));
+      const list=liteCommentFragment(records,conf,state,matcher);
+      const addedRows=[...list.children];
+      if(existing){
+        existing.append(...addedRows);
+      }else{
+        rows.querySelectorAll('video').forEach(releasePreviewVideo);
+        rows.replaceChildren(list);
+      }
+      const visible=(existing || list).querySelectorAll(':scope > .dcbpv-comment-item').length;
+      summarizeHiddenComments(rows,raw.size-visible);
       focused?.button?.focus({preventScroll:true});
       preparePreviewPresentation(rows);
       if(conf.showUidBadge)addUidBadges(rows);
       if(conf.showMemberIpInfo!==false)refreshPreviewMemberIpBadges(rows);
       refreshPreviewUserMemos(rows);
-      emitPreviewContent(rows,[...rows.querySelectorAll('.dcbpv-comment-item')]);
+      emitPreviewContent(rows,addedRows);
     }
     if(data.commentsHTML)collect(data.commentsHTML,'inline');
     show();
@@ -6998,7 +7026,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           if(signatures.has(result.html)){note.textContent='일부 댓글을 불러오지 못했습니다.';return;}
           signatures.add(result.html);
           const added=collect(result.html,'page:'+page);loaded+=count;
-          show();
+          show(page);
           if(data.commentTotal!==null && raw.size>=data.commentTotal){note.textContent='';return;}
           if(!added){note.textContent='일부 댓글을 불러오지 못했습니다.';return;}
         }
@@ -7018,9 +7046,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const key = previewCacheKey(state.url);
       const full = readPreviewCache(state.url);
       let entry = liteCache.get(key);
-      const fullSnapshot = full && !full.articleUnavailable ? liteSnapshotFromData(full) : null;
-      const fullComplete = fullSnapshot && fullSnapshot.commentTotal!==null && actualCommentItemCountFromHtml(fullSnapshot.commentsHTML)>=fullSnapshot.commentTotal;
-      let data = entry && Date.now()-entry.time<CACHE_TTL ? entry.data : fullComplete ? fullSnapshot : null;
+      let data = entry && Date.now()-entry.time<CACHE_TTL ? entry.data : null;
+      if(!data && full && !full.articleUnavailable){
+        const snapshot=liteSnapshotFromData(full);
+        if(snapshot.commentTotal!==null && snapshot.inlineCount>=snapshot.commentTotal)data=snapshot;
+      }
       if (!data) {
         // Exactly one automatic article GET; comments are sequential, immediate reads.
         const response = await fetchLiteRead(state.url,state.abort.signal);

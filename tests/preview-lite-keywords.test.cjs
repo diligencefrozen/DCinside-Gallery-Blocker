@@ -109,7 +109,10 @@ for (const engine of [chromium, firefox]) {
     await reveal.first().focus();
     await page.keyboard.press('Space');
     assert.match(await card.textContent(),/Secret one/);
+    const firstRow=await card.locator('.dcbpv-comment-item').first().elementHandle();
     await page.evaluate(()=>sendLast());
+    assert.ok(await firstRow.evaluate(row=>row.isConnected),'later independent pages retain mounted comments');
+    assert.match(await card.locator('.dcbpv-filter-summary').textContent(),/1개/);
     assert.match(await card.textContent(),/Secret one/);
     assert.doesNotMatch(await card.textContent(),/Secret three|Secret duplicate|Secret hard block|Secret missing/);
     assert.equal(await reveal.count(),3);
