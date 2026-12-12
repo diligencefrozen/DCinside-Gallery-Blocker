@@ -83,6 +83,15 @@ test('Firefox temporary add-on filters Best after reload with gallery access ena
   }
   assert.ok(options,'Firefox opened the installed options page');
   const navigate=(context,url)=>command('browsingContext.navigate',{context,url,wait:'complete'});
+  // Firefox opens the options tab while the install listener is still seeding
+  // defaults. Start the fixture only after that write has completed.
+  let seeded=false;
+  for (let i=0;i<60 && !seeded;i++) {
+    seeded=await evaluate(options,`document.readyState === 'complete' &&
+      browser.storage.sync.get('dcbestFilterEnabled').then(v=>typeof v.dcbestFilterEnabled === 'boolean')`);
+    if (!seeded) await sleep(100);
+  }
+  assert.ok(seeded,'Firefox initialized the installed settings');
   await evaluate(options,`(async () => {
     await chrome.storage.sync.set({galleryBlockEnabled:false,builtinDcbestBlockEnabled:false,dcbestBlockedIds:['fixture'],dcbestFilterEnabled:true});
     await chrome.storage.local.set({dcbDcbestSourceCacheV1:{51:{gid:'fixture',at:Date.now()}}});
