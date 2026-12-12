@@ -89,8 +89,13 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
       assert.equal(await overlay.locator('.dcbpv-vote').count(), mode === 'article' ? 1 : 0);
       assert.equal(await card.count(), 0);
       if (mode === 'comments') {
-        await overlay.locator('.dcbpv-comments-actions [data-act=reload]').click();
+        const before=(await reads()).length;
+        const reload=overlay.locator('.dcbpv-comments-actions [data-act=reload]');
+        assert.equal(await reload.textContent(),'댓글만 새로고침');
+        await reload.click();
         await page.clock.runFor(2000);
+        assert.deepEqual((await reads()).slice(before).map(m=>m.method),['POST']);
+        assert.match(await overlay.innerText(),/댓글을 갱신했습니다/);
         assert.equal(await overlay.getAttribute('data-mode'), 'comments');
         assert.equal(await overlay.locator('.dcbpv-article').count(), 0);
         assert.match(await overlay.innerText(), /First comment/);
@@ -127,6 +132,15 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     // A confirmed restriction on refresh invalidates both snapshot caches.
     await page.locator('#title').click({button:'right'});
     await page.clock.runFor(400);
+    await page.evaluate(()=>{window.readStatus=429;});
+    const beforeLimit=(await reads()).length;
+    const commentReload=overlay.locator('.dcbpv-comments-actions [data-act=reload]');
+    await commentReload.click();
+    await page.clock.runFor(500);
+    assert.match(await overlay.innerText(),/댓글 요청이 제한/);
+    await commentReload.click();
+    await page.clock.runFor(500);
+    assert.deepEqual((await reads()).slice(beforeLimit).map(m=>m.method),['POST']);
     await page.evaluate(()=>{window.readStatus=403;});
     const beforeDenied=(await reads()).length;
     await overlay.locator('.dcbpv-header [data-act=reload]').click();

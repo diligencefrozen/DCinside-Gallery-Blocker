@@ -38,6 +38,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   ]);
 
   const cache = new Map();
+  const commentReads = new WeakMap();
   // Only extension-generated comment lists are indexed. The offsets refer to
   // sanitized HTML, never to live rows with filters, media players or editors.
   const commentRowIndexes = new Map();
@@ -176,7 +177,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return cached.data;
   }
 
-  function writePreviewCache(url, data){
+  function writePreviewCache(url, data, time = Date.now()){
     // Raw documents are needed only while resolving comments/media. Do not
     // retain page scripts, hidden fields or duplicate HTML after completion.
     data.dynamicYouTube = previewMayContainDynamicYouTube(data);
@@ -186,7 +187,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     cache.delete(key);
     const bytes = 2 * ((data.articleHTML?.length || 0) + (data.commentsHTML?.length || 0) + (data.writerHTML?.length || 0));
     if (bytes > 16 * 1024 * 1024) return;
-    cache.set(key, { time: Date.now(), data, bytes });
+    cache.set(key, { time, data, bytes });
     while (cache.size > CACHE_MAX_ENTRIES) cache.delete(cache.keys().next().value);
     let size = 0;
     for (const entry of cache.values()) size += entry.bytes || 0;
@@ -1008,7 +1009,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (act === "compose-cancel") return cancelPreviewComposer();
     if (act === "open") return window.open(data.url, "_blank", "noopener");
     if (act === "report" && data.reportUrl) return window.open(data.reportUrl, "_blank", "noopener");
-    if (act === "reload") return openPreview(data.url, { force: true });
+    if (act === "reload") {
+      const button = overlay.querySelector(".dcbpv-comments-actions [data-act=reload]");
+      if (event.target === button && commentReads.has(data)) {
+        if (event.isTrusted) return refreshPreviewComments(data,button);
+        return;
+      }
+      return openPreview(data.url, { force: true });
+    }
     if (act === "share") return showShare(data);
   }
 
@@ -3902,8 +3910,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
   }
 
-  async function fetchCommentsFromEndpoint(articleUrl, articleDoc, signal, cacheMode){
-    const info = previewRequestInfo(articleUrl, articleDoc);
+  async function fetchCommentsFromEndpoint(articleUrl, articleDoc, signal, cacheMode, options = {}){
+    const info = options.info || previewRequestInfo(articleUrl, articleDoc);
     if (!info.id || !info.no) return { html: "", debug: [{ error: "id/no 없음", info }] };
 
     const endpoints = commentEndpointCandidates(articleUrl);
@@ -3946,7 +3954,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           ? await fetchTextDirect(requestUrl, signal, requestOptions)
           : await fetchText(requestUrl, signal, requestOptions);
       } catch (firstError) {
-        if (signal?.aborted || firstError?.name === 'AbortError' || PREVIEW_THROTTLE_STATUSES.has(Number(firstError?.status))) throw firstError;
+        if (options.single || signal?.aborted || firstError?.name === 'AbortError' || ARTICLE_READ_NOTICES.has(Number(firstError?.status))) throw firstError;
         // 미니/인물 댓글은 background service worker fetch가 페이지 내부 AJAX와 다르게 보일 수 있다.
         // direct가 실패하면 기존 background 브릿지로, background가 실패하면 direct로 교차 fallback한다.
         try {
@@ -3979,6 +3987,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       return { html, total, debug };
     };
 
+    if (options.single) return tryRequest("POST", endpoints[0], bodies[0]);
     let postAttempts = 0;
     postLoop:
     for (const endpoint of endpoints) {
@@ -3996,7 +4005,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           previewCommentLog(articleUrl, "error", item);
           // 서버가 제한 신호를 보냈다면 미리보기 재시도를 즉시 중단한다.
           // 원래 디시 페이지의 댓글 요청이 회복할 여지를 남기는 것이 우선이다.
-          if (PREVIEW_THROTTLE_STATUSES.has(Number(error?.status || 0))) {
+          if (ARTICLE_READ_NOTICES.has(Number(error?.status || 0))) {
             error.commentDebug = debug;
             throw error;
           }
@@ -4021,7 +4030,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           const item = { method: "GET", endpoint, status: Number(error?.status || 0), error: error?.message || String(error), body: safeCommentBodyForLog(body) };
           debug.push(item);
           previewCommentLog(articleUrl, "error", item);
-          if (PREVIEW_THROTTLE_STATUSES.has(Number(error?.status || 0))) {
+          if (ARTICLE_READ_NOTICES.has(Number(error?.status || 0))) {
             error.commentDebug = debug;
             throw error;
           }
@@ -4171,7 +4180,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if (needsComments) {
         const commentSourceHtml = data?.desktopRawHtml || data?.rawHtml || "";
         const articleDoc = new DOMParser().parseFromString(commentSourceHtml, "text/html");
-        const endpointResult = await fetchCommentsFromEndpoint(url, articleDoc, signal, cacheMode);
+        const info = previewRequestInfo(url, articleDoc);
+        commentReads.set(data, {info, expires:Date.now()+CACHE_TTL});
+        const endpointResult = await fetchCommentsFromEndpoint(url, articleDoc, signal, cacheMode, {info});
         if (endpointResult?.debug) data.commentDebug = [...(data.commentDebug || []), ...endpointResult.debug];
         if (mobileTotal === null && Number.isSafeInteger(endpointResult?.total)) {
           data.commentTotal = endpointResult.total;
@@ -4194,6 +4205,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     } catch (commentError) {
       if (signal.aborted) throw new DOMException("Aborted", "AbortError");
       data.commentError = commentError?.message || String(commentError);
+      data.commentStatus = Number(commentError?.status || 0);
       if (commentError?.commentDebug) data.commentDebug = [...(data.commentDebug || []), ...commentError.commentDebug];
     }
 
@@ -5470,6 +5482,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (commentsPending) {
       return previewStatusCard("댓글을 준비하고 있어요", "본문은 계속 읽으셔도 좋아요. 준비되면 여기에 표시됩니다.");
     }
+    if (ARTICLE_READ_NOTICES.has(data.commentStatus)) {
+      return previewStatusCard("댓글 요청이 제한되었습니다", "잠시 후 원문에서 확인해 주세요.", false);
+    }
     return `${previewStatusCard(data.commentError ? "댓글을 불러오지 못했어요" : "아직 표시할 댓글이 없어요", data.commentError ? "위의 새로고침으로 다시 시도하거나, 원문에서 확인해 주세요." : "댓글 쓰기로 대화에 참여할 수 있어요.", false)}${previewCommentDebugEnabled(data.url) && commentDebugLines.length ? `<small>${escapeText(commentDebugLines.join(" | "))}</small>` : ""}`;
   }
 
@@ -5969,6 +5984,71 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
   }
 
+  async function refreshPreviewComments(data,button){
+    const request = commentReads.get(data);
+    if (!request || request.busy || activeOpenPromise || !button.isConnected) return;
+    let status = button.parentElement.querySelector('[role=status]');
+    if (!status) {
+      status = document.createElement('span');
+      status.setAttribute('role','status');
+      button.before(status);
+    }
+    if (Date.now() >= request.expires || ARTICLE_READ_NOTICES.has(data.commentStatus)) {
+      status.textContent = '원문에서 최신 댓글을 확인해 주세요.';
+      return;
+    }
+    const version = previewRequestVersion;
+    const controller = new AbortController();
+    activeAbort = controller;
+    const current = () => version === previewRequestVersion && currentPreviewData === data &&
+      button.isConnected && !controller.signal.aborted;
+    request.busy = true;
+    button.setAttribute('aria-disabled','true');
+    status.textContent = '댓글을 불러오는 중…';
+    try {
+      const result = await fetchCommentsFromEndpoint(data.url,null,controller.signal,'reload',{info:request.info,single:true});
+      if (!current()) return;
+      if (!result.html && result.total !== 0) throw new Error('댓글 응답 오류');
+      data.commentsHTML = result.html;
+      data.commentTotal = result.total;
+      data.commentTitle = previewCommentTitle(result.total);
+      data.commentError = '';
+      data.commentStatus = 0;
+      const key = previewCacheKey(data.url);
+      const entry = cache.get(key);
+      if (entry?.data === data) {
+        if (result.total !== null && actualCommentItemCountFromHtml(result.html) >= result.total) {
+          writePreviewCache(data.url,data,entry.time);
+        } else {
+          cache.delete(key);
+        }
+      }
+      liteCache.delete(previewCacheKey(data.url));
+      updatePreviewComments(data);
+      status.textContent = '댓글을 갱신했습니다.';
+    } catch (error) {
+      if (!current()) return;
+      data.commentStatus = Number(error?.status || 0);
+      if (ARTICLE_READ_NOTICES.has(data.commentStatus)) {
+        if ([401,403,404,410].includes(data.commentStatus)) {
+          data.commentsHTML = '';
+          data.commentError = '댓글 접근 제한';
+          data.commentTotal = null;
+          data.commentTitle = '댓글';
+          liteCache.delete(previewCacheKey(data.url));
+          updatePreviewComments(data);
+        }
+        status.textContent = '댓글 요청이 제한되었습니다. 원문에서 확인해 주세요.';
+      } else {
+        status.textContent = '댓글을 갱신하지 못했습니다.';
+      }
+    } finally {
+      request.busy = false;
+      button.removeAttribute('aria-disabled');
+      if (activeAbort === controller) activeAbort = null;
+    }
+  }
+
   function updatePreviewComments(data,composerResult){
     const overlay = document.getElementById(OVERLAY_ID);
     if (!overlay || overlay.dataset.dcbpvUrl !== data.url) return false;
@@ -5981,6 +6061,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const commentRoot = commentsSection?.querySelector(".dcbpv-comment-html");
     const commentTitle = commentsSection?.querySelector(".dcbpv-comments-title");
     if (!commentsSection || !commentRoot) return false;
+    const reload = commentsSection.querySelector('[data-act=reload]');
+    if (reload) reload.textContent = commentReads.has(data) ? '댓글만 새로고침' : '새로고침';
 
     if (commentTitle) commentTitle.textContent = data.commentTitle || "댓글";
     const previousCount = commentRoot.querySelectorAll(".dcbpv-comment-item[data-dcbpv-index]").length;
@@ -6129,7 +6211,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
               <span class="dcbpv-thread-count"></span>
               <div class="dcbpv-comments-actions">
                 <button type="button" data-act="compose" aria-expanded="false" aria-controls="dcbpv-composer">댓글 입력창 열기</button>
-                <button type="button" data-act="reload">새로고침</button>
+                <button type="button" data-act="reload">${commentReads.has(data) ? '댓글만 새로고침' : '새로고침'}</button>
               </div>
             </div>
             <article class="dcbpv-html dcbpv-comment-html">${commentEmptyHtml}</article>
