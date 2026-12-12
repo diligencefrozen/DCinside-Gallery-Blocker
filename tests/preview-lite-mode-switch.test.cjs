@@ -129,6 +129,34 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     }
     await page.mouse.click(2,2);
     assert.equal(await overlay.count(),0,'an intentional backdrop click dismisses the preview');
+    await page.evaluate(()=>{
+      document.querySelector('tr').insertAdjacentHTML('afterend',
+        '<tr class="ub-content" data-dcb-list-hidden="1"><td class="gall_tit"><a href="/board/view/?id=test&no=3">hidden</a></td></tr>'+
+        '<tr class="ub-content"><td class="gall_tit"><a href="/mini/board/view/?id=test&no=4">other gallery</a></td></tr>');
+    });
+    await page.locator('#comments').click({button:'right'});
+    await page.clock.runFor(500);
+    const previous=overlay.getByRole('button',{name:'이전 게시글'});
+    const next=overlay.getByRole('button',{name:'다음 게시글'});
+    assert.ok(await previous.isDisabled());
+    assert.match(await overlay.locator('.dcbpv-neighbors').innerText(),/1 \/ 2/);
+    const beforeNav=(await reads()).length;
+    await next.click();
+    await page.clock.runFor(500);
+    assert.match(await overlay.getAttribute('data-dcbpv-url'),/no=2/);
+    assert.equal(await overlay.getAttribute('data-mode'),'comments');
+    assert.ok(await next.isDisabled());
+    await previous.click();
+    await page.clock.runFor(500);
+    assert.match(await overlay.getAttribute('data-dcbpv-url'),/no=1/);
+    assert.equal((await reads()).length,beforeNav,'navigation reuses the two cached articles');
+    await page.evaluate(()=>document.querySelector('.dcbpv-comments').style.minHeight='3000px');
+    const scroller=overlay.locator('.dcbpv-scroll');
+    await page.keyboard.press('PageDown');
+    assert.ok(await scroller.evaluate(el=>el.scrollTop>0));
+    await page.keyboard.press('PageUp');
+    assert.equal(await scroller.evaluate(el=>el.scrollTop),0);
+    await page.keyboard.press('Escape');
     // A confirmed restriction on refresh invalidates both snapshot caches.
     await page.locator('#title').click({button:'right'});
     await page.clock.runFor(400);

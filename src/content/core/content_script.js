@@ -84,6 +84,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   let previewRequestVersion = 0;
   let previewReturnFocus = null;
+  let previewOriginList = null;
   let previewScrollLock = null;
   let previewActivationQueuedAt = 0;
   let nextPreviewActivationMs = 0;
@@ -516,6 +517,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${OVERLAY_ID} .dcbpv-recommend-auth :is(input,button){padding:6px;border:1px solid #94a3b8;border-radius:5px;color:inherit;background:transparent;font:inherit}
       #${OVERLAY_ID} .dcbpv-empty{padding:22px 0;text-align:center;border:0;color:#64748b;background:transparent}
       #${OVERLAY_ID} .dcbpv-actions{display:flex;flex-shrink:0;gap:10px;flex-wrap:wrap;margin:0;padding:14px 26px;border-top:1px solid #e2e8f0;background:#fbfcfe}
+      #${OVERLAY_ID} .dcbpv-neighbors{display:flex;align-items:center;gap:8px;margin-inline-start:auto;color:var(--dcbpv-muted);font-size:13px;font-variant-numeric:tabular-nums}
+      #${OVERLAY_ID} .dcbpv-neighbors button:disabled{opacity:.4;cursor:default}
       #${OVERLAY_ID} .dcbpv-btn{flex:0 0 auto;min-width:88px;border:1px solid #dbe2ec;border-radius:10px;background:transparent;color:#334155;padding:9px 20px;cursor:pointer;font-weight:600;font-size:13px;transition:.12s}
       #${OVERLAY_ID} .dcbpv-btn:hover{background:#f8fafc;border-color:#cbd5e1;transform:translateY(-1px)}
       #${OVERLAY_ID} .dcbpv-btn.primary{min-width:min(220px,48%);margin-right:auto;background:#315fe5;border-color:#315fe5;color:#fff}#${OVERLAY_ID} .dcbpv-btn.primary:hover{background:#254dbe}
@@ -1071,6 +1074,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (overlay) overlay.remove();
     currentPreviewData = null;
     if (preserveSession) return;
+    previewOriginList = null;
     fullPreviewMode = "article";
     clearPreviewLoadingTimer();
     cancelScheduledPreview();
@@ -6081,6 +6085,55 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return true;
   }
 
+  function visiblePreviewPosts(){
+    const posts = new Map();
+    if (!previewOriginList?.isConnected) return [];
+    const gallery = galleryIdFrom(location.href);
+    const type = previewGalleryTypeFromUrl(location.href);
+    for (const link of previewOriginList.querySelectorAll('.gall_tit a[href*="board/view"]')) {
+      if (link.closest('.reply_numbox,.reply_num,[hidden],[data-dcb-hidden="1"],[data-dcb-list-hidden],[data-dcb-list-placeholder-hidden],[data-dcb-keyword-hidden],[data-dcb-keyword-soft-hidden],.dcb-account-activity-hidden,.dcb-account-activity-pending,.dcb-userblock-hidden')) continue;
+      if (!link.getClientRects().length || getComputedStyle(link).visibility !== 'visible') continue;
+      const url = previewUrlFromTarget(link);
+      if (!url || link.origin !== location.origin || !/^\d+$/.test(articleNumberFrom(url))) continue;
+      if (galleryIdFrom(url)!==gallery || previewGalleryTypeFromUrl(url)!==type) continue;
+      posts.set(previewCacheKey(url),url);
+    }
+    return [...posts.values()];
+  }
+
+  function addPreviewNeighbors(overlay,data){
+    const posts = visiblePreviewPosts();
+    const key = previewCacheKey(data.url);
+    const index = posts.findIndex(url => previewCacheKey(url) === key);
+    if (index < 0 || posts.length < 2) return;
+    const group = document.createElement('div');
+    group.className = 'dcbpv-neighbors';
+    const position = document.createElement('span');
+    position.textContent = (index+1)+' / '+posts.length;
+    position.setAttribute('aria-label','목록 '+posts.length+'개 중 '+(index+1)+'번째');
+    function control(step,label,icon){
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'dcbpv-icon';
+      button.title = label;
+      button.setAttribute('aria-label',label);
+      button.textContent = icon;
+      button.disabled = !posts[index+step];
+      button.addEventListener('click',event=>{
+        if (!event.isTrusted || previewComposer?.submitting || !group.isConnected ||
+            !currentPreviewData || previewCacheKey(currentPreviewData.url)!==key) return;
+        const live = visiblePreviewPosts();
+        const current = live.findIndex(url => previewCacheKey(url) === key);
+        if (current < 0 || !live[current+step]) return;
+        if (previewActivationTimer || activeRequestKey && activeRequestKey !== key) return;
+        schedulePreviewOpen(live[current+step],fullPreviewMode);
+      });
+      return button;
+    }
+    group.append(control(-1,'이전 게시글','‹'),position,control(1,'다음 게시글','›'));
+    overlay.querySelector(':scope > .dcbpv-panel > .dcbpv-actions').append(group);
+  }
+
   function markRenderedPreviewRead(data, overlay){
     if (data.articleUnavailable || isWeakPreviewData(data)) return;
     const requestVersion = previewRequestVersion;
@@ -6225,6 +6278,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         </nav>
       </section>`;
 
+    addPreviewNeighbors(overlay,data);
     mountPreview(overlay);
     if (deferRows) {
       commentsObserver = new IntersectionObserver(entries => {
@@ -7256,6 +7310,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (!url) return;
     event.preventDefault();
     event.stopPropagation();
+    previewOriginList = event.target.closest('.gall_list');
     schedulePreviewOpen(url, target?.mode || "article");
   }, true);
 
@@ -7263,6 +7318,17 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const overlay = document.getElementById(OVERLAY_ID);
     if (event.isComposing || event.keyCode === 229 || (event.key === "Escape" && event.repeat)) return;
     if(overlay && previewNavigator?.quickKey?.(event)){event.preventDefault();event.stopPropagation();return;}
+    if (overlay && ['PageUp','PageDown'].includes(event.key) && !event.defaultPrevented &&
+        !event.altKey && !event.metaKey && !event.shiftKey && !event.ctrlKey &&
+        !document.getElementById(SHARE_ID) &&
+        !event.target.closest?.('input,textarea,select,iframe,video,audio,[contenteditable],[role=textbox],[data-dcbpv-user-menu]')) {
+      const scroller=overlay.querySelector('.dcbpv-scroll');
+      if (scroller) {
+        event.preventDefault();
+        if (!event.repeat) scroller.scrollBy({top:(event.key==='PageUp'?-1:1)*scroller.clientHeight*0.9,behavior:'instant'});
+        return;
+      }
+    }
     if (event.key === "Tab" && overlay) {
       const scope = document.getElementById(SHARE_ID) || overlay;
       const focusable = [...scope.querySelectorAll("a[href],button,input,textarea,video[controls],iframe,[tabindex='0']")]
