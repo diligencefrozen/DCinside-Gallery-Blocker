@@ -13,13 +13,13 @@ for (const engine of [chromium,firefox]) {
       (count?'<a class="reply_numbox"><span class="reply_num">['+count+']</span></a>':'')+
       '</td><td class="gall_count">'+count+'</td><td class="gall_recommend">'+count+'</td></tr>';
     const list = rows => '<table class="gall_list"><tbody>'+rows+'</tbody></table><input name="s_keyword">';
-    const initial = list(row(1));
+    const initial = '<meta charset="utf-8"><title>목록</title>'+list(row(1));
     await page.route('**/*',route=>route.fulfill({contentType:'text/html',body:initial}));
     await page.goto(url);
     await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.evaluate(html=>{
-      window.config={autoRefreshEnabled:true,autoRefreshInterval:10,autoRefreshAdaptive:true,autoRefreshPauseOnInteraction:true};
+      window.config={autoRefreshEnabled:true,autoRefreshInterval:10,autoRefreshAdaptive:true,autoRefreshPauseOnInteraction:true,autoRefreshNewPosts:true};
       window.calls=[];
       window.responseHTML=html;
       window.saved=[];
@@ -33,6 +33,7 @@ for (const engine of [chromium,firefox]) {
         return {url,ok:!window.limit,status:window.limit?429:200,text:async()=>responseHTML};
       };
       window.original=document.querySelector('tr');
+      original.classList.add('dcb-read-post');
       window.mutations=0;
       new MutationObserver(records=>mutations+=records.length).observe(document.querySelector('tbody'),{childList:true,subtree:true});
     },initial);
@@ -56,6 +57,14 @@ for (const engine of [chromium,firefox]) {
     assert.equal(await page.evaluate(()=>original===document.querySelector('tr:last-child')),true);
     assert.equal(await page.locator('.reply_num').textContent(),'[5]');
     assert.equal(await page.locator('tr').count(),2);
+    await page.clock.runFor(20);
+    assert.equal(await page.title(),'(1) 목록');
+    assert.equal(await page.locator('[data-dcb-read-boundary] .gall_num').textContent(),'1');
+    await page.evaluate(()=>document.querySelector('tr').hidden=true);
+    await page.clock.runFor(20);
+    assert.equal(await page.title(),'목록');
+    assert.equal(await page.locator('[data-dcb-read-boundary]').count(),0);
+    await page.evaluate(()=>document.querySelector('tr').hidden=false);
     await page.locator('input').focus();
     assert.equal(await tick(15),4);
     await page.evaluate(()=>document.activeElement.blur());
@@ -70,8 +79,17 @@ for (const engine of [chromium,firefox]) {
     assert.equal(await tick(1),5);
     await page.evaluate(()=>change({autoRefreshAdaptive:false}));
     assert.equal(await tick(10),6);
+    assert.equal(await page.title(),'(1) 목록');
+    await page.evaluate(()=>document.querySelector('tr').classList.add('dcb-read-post'));
+    await page.clock.runFor(20);
+    assert.equal(await page.title(),'목록');
+    await page.evaluate(()=>document.querySelector('tr').classList.remove('dcb-read-post'));
+    await page.clock.runFor(20);
+    assert.equal(await page.title(),'(1) 목록');
     await page.evaluate(()=>window.limit=true);
     assert.equal(await tick(10),7);
+    assert.equal(await page.title(),'목록');
+    assert.equal(await page.locator('[data-dcb-read-boundary]').count(),0);
     assert.equal(await tick(100),7);
     assert.deepEqual(await page.evaluate(()=>saved),[{autoRefreshEnabled:false}]);
   });

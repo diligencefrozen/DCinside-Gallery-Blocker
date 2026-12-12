@@ -199,7 +199,7 @@ const IMAGE_ACCOUNT_RULE_DEFAULT = {
 const BACKUP_KEYS = [
   "repeatCommentsEnabled", "repeatCommentsCount", "repeatCommentsLength",
   "previewCommentBadges", "previewRelativeTime",
-  "autoRefreshAdaptive", "autoRefreshPauseOnInteraction",
+  "autoRefreshAdaptive", "autoRefreshPauseOnInteraction", "autoRefreshNewPosts",
   "blockedIds", "removeSelectors", "removeSelectorsGall", "removeSelectorsSearch",
   "userBlockEnabled", "userBlockTriggerMode", "userBlockHoverHintEnabled", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
   "hideMainEnabled", "hideGallEnabled", "hideSearchEnabled",
@@ -222,6 +222,7 @@ const BACKUP_DEFAULTS = {
   previewCommentBadges: false,
   previewRelativeTime: false,
   autoRefreshAdaptive: false,
+  autoRefreshNewPosts: false,
   autoRefreshPauseOnInteraction: false,
   blockedIds: [],
   dcbestFilterEnabled: false, dcbestBlockedIds: [], userBlockReplyMode: "show",
@@ -2242,7 +2243,7 @@ if (hideCommentEl) {
 }
 
 const optionalControls = ['repeatCommentsEnabled', 'repeatCommentsCount', 'repeatCommentsLength',
-  'autoRefreshAdaptive', 'autoRefreshPauseOnInteraction', 'previewCommentBadges', 'previewRelativeTime']
+  'autoRefreshAdaptive', 'autoRefreshPauseOnInteraction', 'autoRefreshNewPosts', 'previewCommentBadges', 'previewRelativeTime']
   .map(id => document.getElementById(id)).filter(Boolean);
 
 function displayOptionalControl(input, value) {

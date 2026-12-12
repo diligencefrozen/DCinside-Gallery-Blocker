@@ -10,6 +10,13 @@
   let refreshInterval = 60;
   let adaptive = false;
   let pauseOnInteraction = false;
+  let showNewPosts = false;
+  let additions = new WeakMap();
+  let markerObserver = null;
+  let markerFrame = 0;
+  let boundary = null;
+  let originalTitle = '';
+  let markedTitle = null;
   let quietRounds = 0;
   const quietFactors = [1, 1.5, 2, 4];
   const currentInterval = () => Math.min(MAX_INTERVAL, Math.ceil(refreshInterval * quietFactors[quietRounds]));
@@ -74,6 +81,7 @@
         100% { background: transparent; }
       }
       tr.dcb-auto-refresh-added { animation: dcbAutoRowAdded 7s ease-out; }
+      .gall_list tr[data-dcb-read-boundary] > td { box-shadow: inset 0 2px #6085ed !important; }
     `;
     document.head.appendChild(style);
   }
@@ -183,6 +191,60 @@
     return !!postNo(row) && !isNoticeRow(row);
   }
 
+  function setNewPostCount(count){
+    if (document.title !== markedTitle) originalTitle = document.title;
+    const next = count ? '(' + count + ') ' + originalTitle : originalTitle;
+    if (document.title !== next) document.title = next;
+    markedTitle = count ? next : null;
+  }
+
+  function updateMarkers(){
+    markerFrame = 0;
+    const unread = new Set();
+    let next = null;
+    let hasUnread = false;
+    for (const row of $$('.gall_list tbody tr.ub-content')) {
+      if (!isNormalPost(row) || !row.getClientRects().length || getComputedStyle(row).visibility !== 'visible') continue;
+      const id = postNo(row);
+      if (row.classList.contains('dcb-read-post')) {
+        if (hasUnread && !next) next = row;
+      } else {
+        hasUnread = true;
+        if (additions.get(row) === id) unread.add(id);
+      }
+    }
+    if (boundary !== next) {
+      boundary?.removeAttribute('data-dcb-read-boundary');
+      boundary = next;
+      boundary?.setAttribute('data-dcb-read-boundary','');
+    }
+    setNewPostCount(unread.size);
+  }
+
+  function watchMarkers(){
+    markerObserver?.disconnect();
+    markerObserver = null;
+    cancelAnimationFrame(markerFrame);
+    markerFrame = 0;
+    boundary?.removeAttribute('data-dcb-read-boundary');
+    boundary = null;
+    if (markedTitle !== null) setNewPostCount(0);
+    const table = $('.gall_list');
+    if (!showNewPosts || !autoRefreshEnabled || !isListView() || !table) {
+      additions = new WeakMap();
+      return;
+    }
+    const schedule = () => {
+      if (!markerFrame) markerFrame = requestAnimationFrame(updateMarkers);
+    };
+    markerObserver = new MutationObserver(records => {
+      if (records.some(r => r.target.matches('tbody, tr'))) schedule();
+    });
+    markerObserver.observe(table, {subtree:true, childList:true, attributes:true,
+      attributeFilter:['class','hidden','style','data-no','data-dcb-list-hidden','data-dcb-keyword-hidden','data-dcb-keyword-soft-hidden']});
+    schedule();
+  }
+
   function updateCounts(row, incoming){
     let changed = false;
     for (const selector of ["td.gall_count", "td.gall_recommend", ".gall_tit .reply_num, .gall_tit .reply_numbox"]) {
@@ -263,6 +325,7 @@
 
     const fragment = document.createDocumentFragment();
     const importedRows = freshRows.map(cloneRow);
+    if (showNewPosts) for (const row of importedRows) additions.set(row,postNo(row));
     importedRows.forEach((row) => fragment.appendChild(row));
     liveBody.insertBefore(fragment, insertAnchor(liveBody));
 
@@ -441,6 +504,7 @@
             ? `HTTP ${error.status} 감지 · 안전을 위해 자동 중지`
             : `${consecutiveFailures}회 연속 실패 · 안전을 위해 자동 중지`);
         autoRefreshEnabled = false;
+        watchMarkers();
         console.warn(`[DCB] ${lastStatus}`);
         await chrome.storage.sync.set({ autoRefreshEnabled: false });
       } else {
@@ -482,7 +546,7 @@
     }, 1000);
   }
 
-  const defaults = {autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false};
+  const defaults = {autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false};
   let configured = false;
   function applySettings(values){
     configured = true;
@@ -493,6 +557,8 @@
     refreshInterval = clampInterval(values.autoRefreshInterval);
     adaptive = values.autoRefreshAdaptive === true;
     pauseOnInteraction = values.autoRefreshPauseOnInteraction === true;
+    showNewPosts = values.autoRefreshNewPosts === true;
+    watchMarkers();
     quietRounds = 0;
     lastStatus = autoRefreshEnabled ? "대기 중" : "OFF";
 
@@ -545,6 +611,8 @@
   function handleUrlChange(){
     if (lastHref === location.href) return;
     lastHref = location.href;
+    additions = new WeakMap();
+    watchMarkers();
     quietRounds = 0;
     previewPauseGeneration++;
     refreshController?.abort();
