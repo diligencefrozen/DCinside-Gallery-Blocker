@@ -1709,39 +1709,44 @@
   <section class="card" id="settingsAreas">
     <h2>🧹 메인 페이지 영역 숨기기</h2>
     <p class="note">디시인사이드 메인에서 제거할 영역을 지정하세요.<br>
-      페이지에서 원하는 영역을 우클릭한 뒤 <b>🧹 이 영역 숨기기</b>를 누르면 자동으로 추가됩니다.<br>
-      예: <code>div.time_best</code></p>
-    <div class="row">
-      <input id="newSel" type="text" placeholder="CSS Selector">
-      <button id="addSelBtn">추가</button>
-      <button id="addRecSel">✅ 기본 숨김만 적용</button>
-    </div>
+      페이지에서 원하는 영역을 우클릭한 뒤 <b>🧹 이 영역 숨기기</b>를 누르면 자동으로 추가됩니다.</p>
+    <button id="addRecSel">기본 숨김 항목 추가</button>
+    <details><summary>고급 · 영역 직접 입력</summary>
+      <div class="row">
+        <input id="newSel" type="text" aria-label="메인 영역 선택자" placeholder="예: div.time_best">
+        <button id="addSelBtn">추가</button>
+      </div>
+    </details>
     <ul id="selList"></ul>
   </section>
 
-  <section class="card">
+  <section class="card" id="settingsGalleryAreas">
     <h2>🧹 갤러리 페이지 영역 숨기기</h2>
     <p class="note">갤러리(게시글,목록) 페이지에서 숨길 영역을 지정하세요.<br>
-      페이지에서 원하는 영역을 우클릭한 뒤 <b>🧹 이 영역 숨기기</b>를 누르면 자동으로 추가됩니다.<br>
-      예: <code>div.ad_bottom_list</code></p>
-    <div class="row">
-      <input id="newGallSel" type="text" placeholder="CSS Selector">
-      <button id="addGallSelBtn">추가</button>
-      <button id="addRecGallSel">✅ 기본 숨김만 적용</button>
-    </div>
+      페이지에서 원하는 영역을 우클릭한 뒤 <b>🧹 이 영역 숨기기</b>를 누르면 자동으로 추가됩니다.</p>
+    <div id="galleryAreaChoices" class="stack" role="group" aria-label="숨길 갤러리 영역"></div>
+    <p class="note"><a href="#toggleHideGall">갤러리 영역 숨기기</a>가 켜져 있을 때 적용됩니다.</p>
+    <button id="addRecGallSel">기본 숨김 항목 추가</button>
+    <details><summary>고급 · 영역 직접 입력</summary>
+      <div class="row">
+        <input id="newGallSel" type="text" aria-label="갤러리 영역 선택자" placeholder="예: div.ad_bottom_list">
+        <button id="addGallSelBtn">추가</button>
+      </div>
+    </details>
     <ul id="gallSelList"></ul>
   </section>
 
   <section class="card">
     <h2>🧹 검색 페이지 영역 숨기기</h2>
     <p class="note">검색 페이지에서 숨길 영역을 지정하세요.<br>
-      페이지에서 원하는 영역을 우클릭한 뒤 <b>🧹 이 영역 숨기기</b>를 누르면 자동으로 추가됩니다.<br>
-      예: <code>div.integrate_cont.news_result</code></p>
-    <div class="row">
-      <input id="newSearchSel" type="text" placeholder="CSS Selector">
-      <button id="addSearchSelBtn">추가</button>
-      <button id="addRecSearchSel">✅ 기본 숨김만 적용</button>
-    </div>
+      페이지에서 원하는 영역을 우클릭한 뒤 <b>🧹 이 영역 숨기기</b>를 누르면 자동으로 추가됩니다.</p>
+    <button id="addRecSearchSel">기본 숨김 항목 추가</button>
+    <details><summary>고급 · 영역 직접 입력</summary>
+      <div class="row">
+        <input id="newSearchSel" type="text" aria-label="검색 영역 선택자" placeholder="예: div.integrate_cont.news_result">
+        <button id="addSearchSelBtn">추가</button>
+      </div>
+    </details>
     <ul id="searchSelList"></ul>
   </section>
 

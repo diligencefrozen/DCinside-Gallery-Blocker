@@ -39,7 +39,7 @@
     ['gamemecaBlockEnabled','게임메카 숨기기'],
     ['doryBlockEnabled','댓글돌이 광고 숨기기'],
     ['settingsAreas','메인 페이지 영역 숨기기','화면 정리'],
-    ['newGallSel','갤러리 영역 숨기기','화면 정리'],
+    ['settingsGalleryAreas','갤러리 영역 숨기기','화면 정리 최근 방문 오른쪽 사이드바 갤러리 이미지 개념글'],
     ['newSearchSel','검색 영역 숨기기','화면 정리'],
     ['settingsNotes','이용자 메모 관리','기록'],
     ['settingsDcRecords','디시 차단·메모 기록 가져오기','불러오기'],

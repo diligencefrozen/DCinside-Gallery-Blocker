@@ -32,4 +32,21 @@ test('settings search opens the original option and keyboard navigation reaches 
   await field.fill('<img onerror=alert(1)>');
   assert.equal(await options.locator('.settings-search img,.settings-search button').count(),0);
   assert.ok(await options.locator('.settings-search [role=status]').isVisible());
+  await options.evaluate(()=>chrome.storage.sync.set({hideGallEnabled:true,removeSelectorsGall:['.existing']}));
+  const gallery = await context.newPage();
+  await gallery.route('**/*',route=>route.fulfill({contentType:'text/html',body:
+    '<div id="top"><div class="wrap_inner"><main id="container"><aside class="right_content">오른쪽</aside>'+
+    '<div id="gall_top_recom">추천</div><div class="existing">기존</div></main></div></div>'}));
+  await gallery.goto('https://gall.dcinside.com/board/lists/?id=fixture');
+  const side = options.getByRole('checkbox',{name:'오른쪽 사이드바'});
+  await field.fill('사이드바');
+  await field.press('Enter');
+  await side.check();
+  await options.getByRole('checkbox',{name:'상단 개념글 추천'}).check();
+  await gallery.locator('#gall_top_recom').waitFor({state:'hidden'});
+  assert.equal(await gallery.locator('.right_content').isVisible(),false);
+  await side.uncheck();
+  await gallery.locator('.right_content').waitFor();
+  assert.equal(await gallery.locator('.existing').isVisible(),false);
+  assert.equal(await gallery.locator('#gall_top_recom').isVisible(),false);
 });

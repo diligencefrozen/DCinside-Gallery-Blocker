@@ -1387,19 +1387,66 @@ function renderRec(blocked) {
   });
 }
 
+const galleryAreaInputs = new Map();
+const galleryAreaChoices = document.getElementById('galleryAreaChoices');
+let galleryAreaWrite = Promise.resolve();
+if (galleryAreaChoices) {
+  const areas = [
+    ['최근 방문 갤러리', '#top :is(#visit_history,#recently_gallery,.visit_history,.recently):not(.write_div *)'],
+    ['오른쪽 사이드바', '#top > .wrap_inner > #container > .right_content'],
+    ['갤러리 소개 이미지', '#container > .left_content .issue_wrap .img_contbox > .bgcover'],
+    ['상단 개념글 추천', 'div#gall_top_recom'],
+    ['하단 광고', 'div.ad_bottom_list[style]'],
+    ['오른쪽 추천', 'div.content_box.r_recommend[data-rand]'],
+    ['오른쪽 실시간 베스트', 'div.content_box.r_timebest'],
+    ['오른쪽 디시미디어', 'div.content_box.r_dcmedia']
+  ];
+  for (const [name, selector] of areas) {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    galleryAreaInputs.set(selector,input);
+    label.append(input, ' '+name);
+    galleryAreaChoices.append(label);
+    input.addEventListener('change',()=>{
+      const enabled = input.checked;
+      input.disabled = true;
+      galleryAreaWrite = galleryAreaWrite.then(async()=>{
+        const {removeSelectorsGall} = await chrome.storage.sync.get({removeSelectorsGall:[]});
+        const next = new Set(removeSelectorsGall);
+        if (enabled) next.add(selector);
+        else next.delete(selector);
+        await chrome.storage.sync.set({removeSelectorsGall:[...next]});
+        input.checked = enabled;
+      }).catch(()=>{
+        input.checked = !enabled;
+        alert('숨길 영역을 저장하지 못했습니다.');
+      }).finally(()=>{input.disabled=false});
+    });
+  }
+}
+
 function renderSel(arr, targetUl, key) {
   if (!targetUl) return;
+  if (key === 'removeSelectorsGall') {
+    for (const [selector,input] of galleryAreaInputs) {
+      if (!input.disabled) input.checked = arr.includes(selector);
+    }
+    arr = arr.filter(selector=>!galleryAreaInputs.has(selector));
+  }
 
   targetUl.innerHTML = "";
 
   if (!arr.length) {
-    targetUl.innerHTML = '<p class="note">숨길 영역이 없습니다.</p>';
+    targetUl.innerHTML = '<p class="note">추가로 지정한 영역이 없습니다.</p>';
     return;
   }
 
   arr.forEach(sel => {
     const li = document.createElement("li");
-    li.innerHTML = `<span>${sel}</span>`;
+    const text = document.createElement('span');
+    text.textContent = sel;
+    li.append(text);
 
     const del = document.createElement("button");
     del.textContent = "삭제";
