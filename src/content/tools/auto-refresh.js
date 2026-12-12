@@ -8,6 +8,11 @@
 
   let autoRefreshEnabled = false;
   let refreshInterval = 60;
+  let adaptive = false;
+  let pauseOnInteraction = false;
+  let quietRounds = 0;
+  const quietFactors = [1, 1.5, 2, 4];
+  const currentInterval = () => Math.min(MAX_INTERVAL, Math.ceil(refreshInterval * quietFactors[quietRounds]));
   let remainingSeconds = 60;
   let countdownInterval = null;
   let refreshing = false;
@@ -49,7 +54,10 @@
 
   const isListView = () => /\/board\/lists(?:\/|$)/.test(location.pathname) && !!new URLSearchParams(location.search).get("id");
   const isPreviewActive = () => pausedByPreview || pausedByLitePreview || !!window.isPreviewOpen || !!window.isPreviewLiteOpen;
-  const shouldPause = () => !document.visibilityState || document.hidden || isPreviewActive() || !isListView();
+  const interacting = () => pauseOnInteraction && !!document.querySelector(
+    '.gall_list tbody:hover, .list_search:focus-within, #searchbox:focus-within, input[name="s_keyword"]:focus'
+  );
+  const shouldPause = () => !document.visibilityState || document.hidden || isPreviewActive() || interacting() || !isListView();
 
   function ensureAnimation(){
     if (document.getElementById(ANIMATION_ID)) return;
@@ -108,6 +116,7 @@
     if (!isListView()) return "목록 페이지에서만 작동";
     if (isPreviewActive()) return "미리보기 사용 중 일시중지";
     if (document.hidden) return "백그라운드 일시중지";
+    if (interacting()) return "목록 확인 또는 검색 중 일시중지";
     return lastStatus;
   }
 
@@ -125,8 +134,9 @@
         "></div>
         <span>자동 새로고침: <strong>${refreshing ? "갱신 중" : timeLabel(remainingSeconds)}</strong></span>
       </div>
-      <div style="margin-top:6px;color:#9ca3af;font-size:11px;line-height:1.35;">${small} · ${refreshInterval}초 주기</div>
+      <div style="margin-top:6px;color:#9ca3af;font-size:11px;line-height:1.35;"></div>
     `;
+    countdownElement.lastElementChild.textContent = small + " · " + currentInterval() + "초 주기";
     notifyCountdownChanged();
   }
 
@@ -153,7 +163,7 @@
   }
 
   function resetCountdown(){
-    remainingSeconds = refreshInterval;
+    remainingSeconds = currentInterval();
     updateCountdown();
   }
 
@@ -173,8 +183,35 @@
     return !!postNo(row) && !isNoticeRow(row);
   }
 
-  function currentNumbers(){
-    return new Set($$("tr.ub-content").map(postNo).filter(Boolean));
+  function updateCounts(row, incoming){
+    let changed = false;
+    for (const selector of ["td.gall_count", "td.gall_recommend", ".gall_tit .reply_num, .gall_tit .reply_numbox"]) {
+      const live = row.querySelector(selector);
+      const fresh = incoming.querySelector(selector);
+      const target = live?.querySelector(".reply_num") || live;
+      const value = fresh?.textContent.trim();
+      if (!/^(?:[\d,]+|\[[\d,]+\])$/.test(value)) continue;
+      if (!target && fresh.matches(".reply_num,.reply_numbox")) {
+        const title = row.querySelector(".gall_tit a[href]");
+        if (!title || title.origin !== location.origin || !title.pathname.endsWith("/board/view/")) continue;
+        const link = document.createElement("a");
+        link.className = "reply_numbox";
+        link.href = title.href;
+        link.hash = "focus_cmt";
+        const count = document.createElement("span");
+        count.className = "reply_num";
+        count.textContent = value;
+        link.append(count);
+        title.after(link);
+        changed = true;
+        continue;
+      }
+      if (!target || target.childElementCount) continue;
+      if (target.textContent.trim() === value) continue;
+      target.textContent = value;
+      changed = true;
+    }
+    return changed;
   }
 
   function insertAnchor(tbody){
@@ -207,12 +244,22 @@
       throw error;
     }
 
-    const exists = currentNumbers();
-    const freshRows = $$("tr.ub-content", fetchedBody)
-      .filter((row) => isNormalPost(row) && !exists.has(postNo(row)))
-      .slice(0, MAX_IMPORT_ROWS);
-
-    if (!freshRows.length) return { added: 0, message: "새 글 없음" };
+    const existing = new Map($$("tr.ub-content", liveBody).map(row => [postNo(row),row]));
+    const freshRows = [];
+    const seen = new Set();
+    let changed = 0;
+    for (const row of $$("tr.ub-content", fetchedBody)) {
+      const id = postNo(row);
+      if (!id || seen.has(id) || isNoticeRow(row)) continue;
+      seen.add(id);
+      const live = existing.get(id);
+      if (live) {
+        if (updateCounts(live,row)) changed++;
+      } else if (freshRows.length < MAX_IMPORT_ROWS) {
+        freshRows.push(row);
+      }
+    }
+    if (!freshRows.length) return { added: 0, message: changed ? changed + "개 글 수치 갱신" : "새 글 없음" };
 
     const fragment = document.createDocumentFragment();
     const importedRows = freshRows.map(cloneRow);
@@ -236,10 +283,10 @@
     try {
       const expected = new URL(requestedUrl);
       const actual = new URL(String(rawUrl || ""));
-      return /^https?:$/.test(actual.protocol)
-        && actual.hostname === expected.hostname
-        && /\/board\/lists(?:\/|$)/.test(actual.pathname)
-        && actual.searchParams.get("id") === expected.searchParams.get("id");
+      return actual.origin === expected.origin
+        && actual.pathname.replace(/\/$/, "") === expected.pathname.replace(/\/$/, "")
+        && ["id","page","s_type","s_keyword","search_head","exception_mode","sort_type"]
+          .every(key => actual.searchParams.get(key) === expected.searchParams.get(key));
     } catch (_) {
       return false;
     }
@@ -376,10 +423,11 @@
       }
       const fetchedDoc = new DOMParser().parseFromString(html, "text/html");
       const result = mergeFreshRows(fetchedDoc);
+      quietRounds = adaptive && !result.added ? Math.min(quietRounds + 1, quietFactors.length - 1) : 0;
       consecutiveFailures = 0;
       lastStatus = result.message;
     } catch (error) {
-      if (interrupted()) { lastStatus = "일시중지"; return; }
+      if (interrupted() && !THROTTLE_STATUSES.has(Number(error?.status))) { lastStatus = "일시중지"; return; }
       consecutiveFailures += 1;
       const throttled = THROTTLE_STATUSES.has(Number(error?.status));
       const invalidResponse = error?.code === "INVALID_LIST_RESPONSE";
@@ -434,30 +482,33 @@
     }, 1000);
   }
 
-  function applySettings(enabled, interval){
-    autoRefreshEnabled = !!enabled;
-    refreshInterval = clampInterval(interval);
-    remainingSeconds = refreshInterval;
-    consecutiveFailures = 0;
+  const defaults = {autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false};
+  let configured = false;
+  function applySettings(values){
+    configured = true;
+    previewPauseGeneration++;
+    refreshController?.abort();
+    if (!autoRefreshEnabled) consecutiveFailures = 0;
+    autoRefreshEnabled = values.autoRefreshEnabled === true;
+    refreshInterval = clampInterval(values.autoRefreshInterval);
+    adaptive = values.autoRefreshAdaptive === true;
+    pauseOnInteraction = values.autoRefreshPauseOnInteraction === true;
+    quietRounds = 0;
     lastStatus = autoRefreshEnabled ? "대기 중" : "OFF";
 
     if (autoRefreshEnabled) startAutoRefresh();
     else stopCountdown();
   }
 
-  globalThis.DCBRuntimeSettingsCache.get({ autoRefreshEnabled: false, autoRefreshInterval: 60 }, ({ autoRefreshEnabled, autoRefreshInterval }) => {
-    const run = () => applySettings(autoRefreshEnabled, autoRefreshInterval);
+  globalThis.DCBRuntimeSettingsCache.get(defaults, values => {
+    const run = () => { if (!configured) applySettings(values); };
     if (globalThis.DCBStartupScheduler) globalThis.DCBStartupScheduler.schedule("auto-refresh:init", run, "background");
     else setTimeout(run, 100);
   });
 
   (globalThis.DCBRuntimeSettingsCache?.onChanged || chrome.storage.onChanged).addListener((changes, area) => {
     if (area !== "sync") return;
-    if (!changes.autoRefreshEnabled && !changes.autoRefreshInterval) return;
-    applySettings(
-      changes.autoRefreshEnabled ? changes.autoRefreshEnabled.newValue : autoRefreshEnabled,
-      changes.autoRefreshInterval ? changes.autoRefreshInterval.newValue : refreshInterval
-    );
+    if (Object.keys(defaults).some(key => changes[key])) globalThis.DCBRuntimeSettingsCache.get(defaults, applySettings);
   });
 
   function onPreviewPauseChange(open){
@@ -480,15 +531,23 @@
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (autoRefreshEnabled) {
-      resetCountdown();
-      showCountdown();
-    }
+    onPreviewPauseChange(document.hidden);
   });
+
+  function checkInteraction(event) {
+    if (!autoRefreshEnabled || !pauseOnInteraction) return;
+    const area = event.target.closest?.('.gall_list tbody,.list_search,#searchbox,input[name="s_keyword"]');
+    if (!area || area.contains(event.relatedTarget)) return;
+    onPreviewPauseChange(event.type === 'mouseover' || event.type === 'focusin');
+  }
+  for (const event of ['mouseover','mouseout','focusin','focusout']) document.addEventListener(event, checkInteraction, true);
 
   function handleUrlChange(){
     if (lastHref === location.href) return;
     lastHref = location.href;
+    quietRounds = 0;
+    previewPauseGeneration++;
+    refreshController?.abort();
     if (autoRefreshEnabled) {
       lastStatus = "주소 변경 감지";
       startAutoRefresh();

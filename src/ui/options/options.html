@@ -1292,6 +1292,17 @@
       <input type="range" id="autoRefreshIntervalRange" min="10" max="600" step="10" title="새로고침 간격 슬라이더">
     </div>
     <p class="note">최소 10초, 최대 600초(10분)까지 설정할 수 있습니다. 여러 창·탭의 요청은 순서대로 간격을 조정하며, 접속 제한 응답이나 반복 실패가 감지되면 자동으로 꺼집니다.</p>
+    <div class="setting-row">
+      <div class="setting-copy">
+        <label for="autoRefreshAdaptive">새 글이 없으면 간격 자동 조절</label>
+        <p class="note">설정한 간격의 최대 4배까지 늘리고 새 글이 오면 원래 간격으로 돌아갑니다. 최대 10분입니다.</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="autoRefreshAdaptive"><span class="slider"></span></label>
+    </div>
+    <div class="setting-row">
+      <div class="setting-copy"><label for="autoRefreshPauseOnInteraction">목록에 마우스를 올리거나 검색할 때 잠시 멈추기</label></div>
+      <label class="switch"><input type="checkbox" id="autoRefreshPauseOnInteraction"><span class="slider"></span></label>
+    </div>
   </section>
 
   <section class="card stack" id="settingsDisplay">
