@@ -11,13 +11,16 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     const page = await browser.newPage({ viewport: { width: 1000, height: 750 } });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.setContent(`<table class="gall_list"><tbody>
+    const listUrl = 'https://gall.dcinside.com/board/lists/?id=test';
+    const listHtml = `<table class="gall_list"><tbody>
       <tr class="ub-content"><td class="gall_tit"><a id="title" href="https://gall.dcinside.com/board/view/?id=test&no=1">First title</a> <a id="comments" class="reply_numbox" href="https://gall.dcinside.com/board/view/?id=test&no=1#focus_cmt"><span class="reply_num">[2]</span></a></td></tr>
       <tr class="ub-content"><td class="gall_tit"><a id="nestedtitle" href="https://gall.dcinside.com/board/view/?id=test&no=2"><b>Nested title</b> <span id="nestedcomment" class="reply_num">[2]</span></a></td></tr>
-    </tbody></table>`);
+    </tbody></table>`;
+    await page.route('**/*', route => route.fulfill({contentType:'text/html',
+      body:route.request().url() === listUrl ? listHtml : '<!doctype html>'}));
+    await page.goto(listUrl);
     await page.clock.install();
     await page.evaluate(() => {
-      if (!crypto.randomUUID) crypto.randomUUID = () => Math.random().toString();
       window.calls = [];
       const get = (defaults, cb) => { cb?.(defaults); return Promise.resolve(defaults); };
       window.chrome = {
