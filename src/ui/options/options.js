@@ -1066,6 +1066,9 @@ function parseBackupPayload(raw) {
 }
 
 function normalizeBackupFields(sync) {
+  for (const input of optionalControls) {
+    if (Object.hasOwn(sync,input.id) && !validOptionalValue(input,sync[input.id])) throw Error('invalid-option');
+  }
   for (const key of ['keywordBlockCategories','keywordHideCategories']) {
     if (Object.hasOwn(sync,key)) sync[key] = DCBKeywordCategoryUI.normalize(sync[key]);
   }
@@ -2245,21 +2248,28 @@ const optionalControls = ['repeatCommentsEnabled', 'repeatCommentsCount', 'repea
   'autoRefreshAdaptive', 'autoRefreshPauseOnInteraction', 'autoRefreshNewPosts', 'previewCommentBadges', 'previewRelativeTime']
   .map(id => document.getElementById(id)).filter(Boolean);
 
+function validOptionalValue(input, value) {
+  return input.type === 'checkbox' ? typeof value === 'boolean'
+    : Number.isInteger(value) && value >= Number(input.min) && value <= Number(input.max);
+}
+
 function displayOptionalControl(input, value) {
   if (input.type === 'checkbox') {
     input.checked = value === true;
   } else {
-    input.value = Number.isInteger(value) && value >= Number(input.min) && value <= Number(input.max)
-      ? value : BACKUP_DEFAULTS[input.id];
+    input.value = validOptionalValue(input,value) ? value : BACKUP_DEFAULTS[input.id];
   }
 }
 
 for (const input of optionalControls) {
   input.addEventListener('change', async () => {
     const value = input.type === 'checkbox' ? input.checked : input.valueAsNumber;
-    displayOptionalControl(input, value);
+    if (!validOptionalValue(input,value)) {
+      input.reportValidity();
+      return;
+    }
     try {
-      await chrome.storage.sync.set({[input.id]:input.type === 'checkbox' ? input.checked : input.valueAsNumber});
+      await chrome.storage.sync.set({[input.id]:value});
     } catch {
       const stored = await chrome.storage.sync.get(input.id);
       displayOptionalControl(input, stored[input.id]);

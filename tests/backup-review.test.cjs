@@ -39,6 +39,13 @@ test('installed backup review preserves missing fields and conflicts, undoes onc
     return dialogs.pop();
   };
   const before = await snapshot();
+  assert.deepEqual(await page.evaluate(()=>[
+    {repeatCommentsCount:1},{repeatCommentsCount:11},{repeatCommentsLength:1.2},
+    {autoRefreshNewPosts:'true'},{previewRelativeTime:0},{repeatCommentsLength:50,repeatCommentsCount:10}
+  ].map(values=>{
+    try { parseBackupPayload({version:8,storage:{sync:values}}); return true; }
+    catch (_) { return false; }
+  })),[false,false,false,false,false,true]);
   const sync = {blockedKeywords:['later','earlier','later'],previewEnabled:false,autoRefreshAdaptive:true};
   const local = {blockedUids:['newuser','newuser'],userMemos:{a:{memo:'conflict'},b:{memo:'new'}}};
   await upload(sync,local);
