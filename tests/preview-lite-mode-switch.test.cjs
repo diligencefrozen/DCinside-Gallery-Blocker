@@ -169,6 +169,21 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     await page.clock.runFor(500);
     assert.match(await overlay.getAttribute('data-dcbpv-url'),/no=1/);
     assert.equal((await reads()).length,beforeNav,'navigation reuses the two cached articles');
+    await page.evaluate(()=>window.nextId='7');
+    await overlay.locator('.dcbpv-comments-actions [data-act=reload]').click();
+    await page.evaluate(()=>{
+      Object.defineProperty(document,'hidden',{value:true,configurable:true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.clock.runFor(800);
+    await page.evaluate(()=>{
+      delete document.hidden;
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.nextId='';
+    });
+    assert.match(await overlay.innerText(),/댓글 갱신을 취소했습니다/);
+    assert.equal(await overlay.locator('[data-dcbpv-native-id="7"]').count(),0);
+    assert.equal((await reads()).length,beforeNav+1,'visibility does not reissue a cancelled manual request');
     await page.evaluate(()=>document.querySelector('.dcbpv-comments').style.minHeight='3000px');
     const scroller=overlay.locator('.dcbpv-scroll');
     await page.keyboard.press('PageDown');

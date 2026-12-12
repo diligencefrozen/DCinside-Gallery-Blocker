@@ -6090,7 +6090,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   async function refreshPreviewComments(data,button){
     const request = commentReads.get(data);
-    if (!request || request.busy || activeOpenPromise || !button.isConnected) return;
+    if (!request || request.busy || activeOpenPromise || !button.isConnected || document.hidden) return;
     let status = button.parentElement.querySelector('[role=status]');
     if (!status) {
       status = document.createElement('span');
@@ -6109,6 +6109,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     request.busy = true;
     button.setAttribute('aria-disabled','true');
     status.textContent = '댓글을 불러오는 중…';
+    controller.signal.addEventListener('abort',() => {
+      if (button.isConnected) status.textContent = '댓글 갱신을 취소했습니다.';
+    },{once:true});
     try {
       const result = await fetchCommentsFromEndpoint(data.url,null,controller.signal,'reload',{info:request.info,single:true});
       if (!current()) return;
@@ -6621,6 +6624,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       mediaObserver?.disconnect();
       mediaObserver = null;
       for (const state of activePreviewVideos.values()) pausePreviewVideo(state);
+      if (commentReads.get(data)?.busy) activeAbort?.abort();
       if (activeOpenPromise) {
         resumeCommentsUrl = activeRequestUrl;
         previewRequestVersion++;
