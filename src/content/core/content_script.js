@@ -911,6 +911,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
 
   function resetPreviewSurface(){
+    stopCommentClock(document.getElementById(OVERLAY_ID));
     globalThis.DCBPhotoViewer?.close();
     commentPageObserver?.disconnect();
     commentPageObserver = null;
@@ -2824,21 +2825,69 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return node?.getAttribute('datetime') || node?.getAttribute('title') || node?.textContent?.replace(/\s+/g, " ").trim() || "";
   }
 
-  function formatPreviewCommentTime(raw){
+  function parseCommentTime(raw){
     const text=String(raw||'').trim();
     let match=text.match(/^(\d{4})[-.](\d{2})[-.](\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/);
-    if(!match && /^\d{4}-\d{2}-\d{2}T.*(?:Z|[+-]\d{2}:\d{2})$/.test(text)){
+    if(!match && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(text)){
       const date=new Date(text);
-      if(Number.isFinite(date.getTime())){
+      if(Number.isFinite(date.getTime()) && parseCommentTime(text.slice(0,19))){
         const parts=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(date).map(p=>[p.type,p.value]));
         match=['',parts.year,parts.month,parts.day,parts.hour,parts.minute,parts.second];
       }
     }
-    if(!match)return text;
+    if(!match)return null;
     const [,year,month,day,hour,minute,second]=match;
     const check=new Date(Date.UTC(+year,+month-1,+day,+hour,+minute,+second));
-    if(check.getUTCFullYear()!==+year||check.getUTCMonth()!==+month-1||check.getUTCDate()!==+day||+hour>23||+minute>59||+second>59)return text;
-    return `${year}.${month}.${day} ${+hour<12?'AM':'PM'} ${String(+hour%12||12).padStart(2,'0')}:${minute}:${second}`;
+    if(check.getUTCFullYear()!==+year||check.getUTCMonth()!==+month-1||check.getUTCDate()!==+day||+hour>23||+minute>59||+second>59)return null;
+    return {
+      timestamp: check.getTime() - 9*3600000,
+      label: `${year}.${month}.${day} ${+hour<12?'AM':'PM'} ${String(+hour%12||12).padStart(2,'0')}:${minute}:${second}`
+    };
+  }
+
+  function formatPreviewCommentTime(raw){
+    return parseCommentTime(raw)?.label || String(raw || '').trim();
+  }
+
+  const commentDates = new WeakMap();
+  let clockRoot = null;
+  let clockTimer = 0;
+
+  function stopCommentClock(root){
+    if (root !== clockRoot) return;
+    clearTimeout(clockTimer);
+    clockRoot = null;
+    clockTimer = 0;
+  }
+
+  function updateCommentClock(){
+    clearTimeout(clockTimer);
+    if (!clockRoot?.isConnected) return stopCommentClock(clockRoot);
+    if (document.hidden) return;
+    const now = Date.now();
+    let next = Infinity;
+    for (const time of clockRoot.querySelectorAll('.dcbpv-time[data-dcbpv-full-time]')) {
+      const raw = time.dataset.dcbpvFullTime;
+      let entry = commentDates.get(time);
+      if (entry?.raw !== raw) {
+        entry = {raw, date:parseCommentTime(raw)};
+        commentDates.set(time,entry);
+      }
+      if (!entry.date) continue;
+      const age = now - entry.date.timestamp;
+      const units = age < 3600000 ? 60000 : age < 86400000 ? 3600000 : 86400000;
+      const label = age < 0 ? entry.date.label : age < 60000 ? '방금 전'
+        : Math.floor(age / units) + (units === 60000 ? '분 전' : units === 3600000 ? '시간 전' : '일 전');
+      if (time.textContent !== label) time.textContent = label;
+      next = Math.min(next, age < 0 ? -age : units - age % units);
+    }
+    if (Number.isFinite(next)) clockTimer = setTimeout(updateCommentClock, Math.max(1000, Math.min(next,86400000)));
+  }
+
+  function syncCommentClock(root, conf){
+    if (conf.previewRelativeTime !== true) return stopCommentClock(root);
+    clockRoot = root;
+    updateCommentClock();
   }
 
   const PREVIEW_DCCON_PACKAGE_ATTRS = [
@@ -4612,6 +4661,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
 
   const PREVIEW_FILTER_DEFAULTS = {
+    previewRelativeTime: false,
     previewCommentBadges: false,
     userBlockEnabled: true,
     userBlockReplyMode: "show",
@@ -5223,6 +5273,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     try {
     const conf = await previewSettings();
     if (!isCurrent()) return;
+    syncCommentClock(overlay,conf);
 
     const articleSection = overlay.querySelector(".dcbpv-article")?.closest(".dcbpv-section");
     const commentsSection = overlay.querySelector(".dcbpv-comments");
@@ -5613,6 +5664,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if(time&&time.dataset.dcbpvFullTime!==entry.date){time.dataset.dcbpvFullTime=entry.date;time.textContent=formatPreviewCommentTime(entry.date);time.title=entry.date;}
     }
     if(!overlay)return;
+    if (clockRoot === overlay && times.size) updateCommentClock();
     if(newRows){
       decoratePreviewReplyActions(overlay);
     }else if(previousOwned.length || state.owned.length){
@@ -6426,7 +6478,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   (globalThis.DCBRuntimeSettingsCache?.onChanged || chrome.storage.onChanged).addListener((changes, area) => {
     if (!currentPreviewData || area !== "sync" && area !== "local") return;
     const keys = new Set([
-      "previewCommentBadges", "userBlockEnabled", "userBlockReplyMode", "includeGray", "hideDCGray", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
+      "previewRelativeTime", "previewCommentBadges", "userBlockEnabled", "userBlockReplyMode", "includeGray", "hideDCGray", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
       "showUidBadge", "hideAnonymousEnabled", "hideForeignIpEnabled", "doryBlockEnabled", "keywordBlockEnabled", "blockedKeywords", "keywordBlockTargets",
       "keywordBlockCategories", "keywordHideEnabled", "hiddenKeywords", "keywordHideTargets", "keywordHideCategories"
     ]);
@@ -6556,6 +6608,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   ].join(",");
 
   document.addEventListener("visibilitychange", () => {
+    if (clockRoot) updateCommentClock();
     const data = currentPreviewData;
     const overlay = document.getElementById(OVERLAY_ID);
     overlay?.toggleAttribute("data-motion-paused", document.hidden);
@@ -6654,6 +6707,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const state = liteState;
     liteState = null;
     if (!state) return;
+    stopCommentClock(state.card);
     clearTimeout(state.timer);
     clearTimeout(state.leaveTimer);
     clearTimeout(state.movieTimer);
@@ -7179,6 +7233,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       summarizeHiddenComments(rows,raw.size-visible);
       focused?.button?.focus({preventScroll:true});
       preparePreviewPresentation(rows);
+      syncCommentClock(state.card,conf);
       if(conf.showUidBadge)addUidBadges(rows);
       if(conf.showMemberIpInfo!==false)refreshPreviewMemberIpBadges(rows);
       refreshPreviewUserMemos(rows);
