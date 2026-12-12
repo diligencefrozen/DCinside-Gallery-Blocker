@@ -26,7 +26,7 @@
     "showMemberIpInfo", "hideForeignIpEnabled", "hideAnonymousEnabled", "showUidBadge",
     "userMemoEnabled", "noticeBlockEnabled", "userBlockEnabled", "gamemecaBlockEnabled",
     "doryBlockEnabled", "hideDccon", "hideTextCon", "hideComment", "hideImgComment",
-    "autoRefreshEnabled", "previewEnabled", "builtinDcbestBlockEnabled",
+    "autoRefreshEnabled", "previewEnabled", "repeatCommentsEnabled", "builtinDcbestBlockEnabled",
     "dcbShowWriterActivity", "dcbApplyFontToDc", "linkWarnEnabled", "compactListEnabled", ...configKeys
   ];
   const planKeySet = new Set(planKeys);
@@ -69,6 +69,7 @@
       add("dccon", settings.hideDccon === true || settings.hideTextCon === true, "normal");
       add("comment-cleaner", isView && settings.hideComment === true, "normal");
       add("img-comment-cleaner", isView && settings.hideImgComment === true, "normal");
+      add("repeat-comments", settings.repeatCommentsEnabled === true, "normal");
       add("auto-refresh", isList && settings.autoRefreshEnabled === true, "idle");
       add("image-blocker", settings.dcbImageBlockConfig?.enabled === true, "critical");
       add("image-tools", !globalThis.__DCB_ACCOUNT_ACTIVITY_BLOCKER__ && (settings.dcbShowWriterActivity === true || settings.dcbImageAccountRules?.enabled === true), settings.dcbImageAccountRules?.enabled === true ? "critical" : "idle");

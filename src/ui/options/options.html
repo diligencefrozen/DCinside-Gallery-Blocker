@@ -1796,6 +1796,21 @@
         <span class="slider"></span>
       </label>
     </div>
+    <div class="setting-row">
+      <div class="setting-copy">
+        <label for="repeatCommentsEnabled">반복 댓글 접기</label>
+        <p class="note">같은 글의 댓글에서 첫 번째만 보이고 나머지는 하나씩 펼칠 수 있습니다. 두 미리보기에도 적용됩니다.</p>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="repeatCommentsEnabled">
+        <span class="slider"></span>
+      </label>
+    </div>
+    <details>
+      <summary>반복 댓글 기준</summary>
+      <label>같은 댓글 <input type="number" id="repeatCommentsCount" min="2" max="10" step="1">개 이상</label>
+      <label>최소 <input type="number" id="repeatCommentsLength" min="1" max="50" step="1">자</label>
+    </details>
     <div class="row" style="justify-content:space-between;margin-bottom:12px">
       <span>디시콘 숨기기</span>
       <label class="switch" title="디시콘 숨기기">

@@ -197,6 +197,7 @@ const IMAGE_ACCOUNT_RULE_DEFAULT = {
 };
 
 const BACKUP_KEYS = [
+  "repeatCommentsEnabled", "repeatCommentsCount", "repeatCommentsLength",
   "blockedIds", "removeSelectors", "removeSelectorsGall", "removeSelectorsSearch",
   "userBlockEnabled", "userBlockTriggerMode", "userBlockHoverHintEnabled", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
   "hideMainEnabled", "hideGallEnabled", "hideSearchEnabled",
@@ -213,6 +214,9 @@ const BACKUP_KEYS = [
 ];
 
 const BACKUP_DEFAULTS = {
+  repeatCommentsEnabled: false,
+  repeatCommentsCount: 3,
+  repeatCommentsLength: 5,
   blockedIds: [],
   dcbestFilterEnabled: false, dcbestBlockedIds: [], userBlockReplyMode: "show",
   removeSelectors: [],
@@ -2184,6 +2188,32 @@ if (hideCommentEl) {
   });
 }
 
+const optionalControls = ['repeatCommentsEnabled', 'repeatCommentsCount', 'repeatCommentsLength']
+  .map(id => document.getElementById(id)).filter(Boolean);
+
+function displayOptionalControl(input, value) {
+  if (input.type === 'checkbox') {
+    input.checked = value === true;
+  } else {
+    input.value = Number.isInteger(value) && value >= Number(input.min) && value <= Number(input.max)
+      ? value : BACKUP_DEFAULTS[input.id];
+  }
+}
+
+for (const input of optionalControls) {
+  input.addEventListener('change', async () => {
+    const value = input.type === 'checkbox' ? input.checked : input.valueAsNumber;
+    displayOptionalControl(input, value);
+    try {
+      await chrome.storage.sync.set({[input.id]:input.type === 'checkbox' ? input.checked : input.valueAsNumber});
+    } catch {
+      const stored = await chrome.storage.sync.get(input.id);
+      displayOptionalControl(input, stored[input.id]);
+      alert('설정을 저장하지 못했습니다.');
+    }
+  });
+}
+
 if (hideImgCommentEl) {
   hideImgCommentEl.addEventListener("change", e => {
     chrome.storage.sync.set({ hideImgComment: !!e.target.checked });
@@ -2362,6 +2392,7 @@ if (importUserMemoBtn && importUserMemoFile) {
 
 /* ───── 초기 로드 ───── */
 function applyOptionsSettings(conf = {}, { refreshAsync = true } = {}) {
+  for (const input of optionalControls) displayOptionalControl(input, conf[input.id]);
   let {
     blockedIds = [],
     removeSelectors = [],
@@ -2596,6 +2627,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
       hideCommentEl.checked = !!changes.hideComment.newValue;
     }
 
+    for (const input of optionalControls) {
+      if (changes[input.id]) displayOptionalControl(input, changes[input.id].newValue);
+    }
     if (changes.hideImgComment && hideImgCommentEl) {
       hideImgCommentEl.checked = !!changes.hideImgComment.newValue;
     }

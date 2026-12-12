@@ -275,6 +275,7 @@ const DCB_LAZY_FEATURE_FILES = Object.freeze({
   "dccon": ["src/content/dccon/cleaner-dccon.js", "src/shared/storage/dccon-block-store.js", "src/content/dccon/dccon-blocker.js"],
   "comment-cleaner": ["src/content/cleaner/cleaner-comment.js"],
   "img-comment-cleaner": ["src/content/cleaner/cleaner-img-comment.js"],
+  "repeat-comments": ["src/content/cleaner/repeat-comments.js"],
   "auto-refresh": ["src/content/tools/auto-refresh.js"],
   "image-tools": ["src/content/image/image-account-filter.js", "src/content/user/account-activity-blocker.js"],
   "image-blocker": ["src/content/image/image-blocker.js"],
