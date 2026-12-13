@@ -4796,19 +4796,21 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   async function previewSettings({ forLite = false } = {}){
     const defaults = forLite ? {...PREVIEW_FILTER_DEFAULTS,dcbImageAccountRules:null} : PREVIEW_FILTER_DEFAULTS;
+    const store = globalThis.DCBUserBlockStore;
     const [sync, local] = await Promise.all([
       globalThis.DCBRuntimeSettingsCache?.get
         ? globalThis.DCBRuntimeSettingsCache.get(defaults)
         : storageGet("sync", defaults),
-      storageGet("local", { blockedUids: [] })
+      // The read-only store already includes legacy local and sync rules.
+      forLite && store?.getAllTokens && store.getAllTokensReadOnly
+        ? {} : storageGet("local", { blockedUids: [] })
     ]);
 
     let storeTokens = [];
     let storeAvailable = false;
     if (forLite && globalThis.DCBRuntimeSettingsCache?.source === 'empty') throw new Error('Preview settings unavailable');
     try {
-      if (globalThis.DCBUserBlockStore?.getAllTokens) {
-        const store = globalThis.DCBUserBlockStore;
+      if (store?.getAllTokens) {
         const reader = store.getAllTokensReadOnly || (!forLite && store.getAllTokens);
         if (!reader) throw new Error('Read-only settings unavailable');
         const tokens = await reader();
@@ -6998,6 +7000,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${LITE_ID} button{cursor:pointer;padding:8px 12px;border:1px solid #94a3b8;border-radius:6px;background:transparent;color:inherit;font:inherit}
       #${LITE_ID} .dcb-lite-votes{flex:none;display:flex;gap:20px;padding-top:9px;margin-top:9px;border-top:1px solid #94a3b866;font-weight:600;animation:dcb-lite-reveal 250ms 70ms both}
       #${LITE_ID} .dcb-lite-comments{border-top:1px solid var(--lite-border);margin-top:12px;padding-top:12px;animation:dcb-lite-reveal 250ms ease-out both}
+      #${LITE_ID}[data-instant],#${LITE_ID}[data-instant] :is(.dcb-lite-title,.dcb-lite-article,.dcb-lite-comments,.dcb-lite-votes){animation:none}
       #${LITE_ID} .dcb-lite-comments-heading{font-size:14px;font-weight:700;margin:0 0 8px}
       #${LITE_ID} .dcb-lite-comment-note{color:var(--lite-muted);font-size:12px;overflow-wrap:anywhere}
       #${LITE_ID} .dcbpv-comment-item{padding:9px 0;border-bottom:1px solid var(--lite-track);line-height:1.55;overflow-wrap:anywhere}
@@ -7349,8 +7352,31 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return list;
   }
 
+  function setLiteLoadingText(state){
+    state.card.querySelector('.dcb-lite-status').textContent = '불러오는 중';
+    state.card.querySelector('.dcb-lite-wait-text').textContent = state.mode==='comments' ? '댓글을 불러오는 중…' : '본문을 불러오는 중…';
+  }
+
   // Wait only for the local/global read gate, never retry a server response.
-  function waitLiteRead(ms,signal){
+  async function waitLiteRead(ms,state){
+    const {signal}=state.abort;
+    const until=Date.now()+ms;
+    const status=state.card.querySelector('.dcb-lite-status');
+    const update=()=>{status.textContent='요청 대기 · 약 '+Math.max(1,Math.ceil((until-Date.now())/1000))+'초';};
+    state.waiting=true;
+    state.card.querySelector('.dcb-lite-wait-text').textContent='서버 요청 간격을 지키기 위해 잠시 기다립니다.';
+    update();
+    const countdown=setInterval(update,1000);
+    try {
+      await waitLiteTimer(ms,signal);
+    } finally {
+      clearInterval(countdown);
+      state.waiting=false;
+      if(liteState===state && !signal.aborted)setLiteLoadingText(state);
+    }
+  }
+
+  function waitLiteTimer(ms,signal){
     return new Promise((resolve,reject)=>{
       if(signal.aborted){reject(new DOMException('Aborted','AbortError'));return;}
       const abort=()=>{clearTimeout(timer);reject(new DOMException('Aborted','AbortError'));};
@@ -7359,20 +7385,26 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     });
   }
 
-  async function fetchLiteRead(url,signal,options={}){
+  async function fetchLiteRead(state){
+    const {url,abort:{signal}}=state;
     const deadline=Date.now()+15000;
+    let settings;
     for(;;){
       const wait = LITE_READ_GAP_MS-(Date.now()-liteLastRequestAt);
-      if(wait>0)await waitLiteRead(wait,signal);
+      if(wait>0)await waitLiteRead(wait,state);
       if(signal.aborted)throw new DOMException('Aborted','AbortError');
       try{
         liteLastRequestAt=Date.now();
-        return await fetchText(url,signal,{...options,previewLite:true});
+        const response=fetchText(url,signal,{previewLite:true});
+        // Overlap local reads with the GET. A settings change aborts this card.
+        // Handle rejection immediately, including when the GET fails first.
+        settings ??= previewSettings({forLite:true}).catch(()=>null);
+        return {response:await response,settings};
       }catch(error){
         // Only a background gate rejection, before any network request, can wait again.
         if(!error.liteGateWaitMs || Date.now()+error.liteGateWaitMs>deadline || signal.aborted)throw error;
         liteLastRequestAt=Date.now()-LITE_READ_GAP_MS;
-        await waitLiteRead(error.liteGateWaitMs,signal);
+        await waitLiteRead(error.liteGateWaitMs,state);
       }
     }
   }
@@ -7511,24 +7543,34 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     void run();
   }
 
+  function stillHoveringLite(state){
+    if(!liteAllowed(state.anchor))return false;
+    if(state.anchor.matches(':hover'))return true;
+    // Firefox can dispatch pointerover before updating :hover, even through
+    // the microtasks that complete a cache hit. Verify the trusted hit instead.
+    return state.point && liteContains(state,document.elementFromPoint(state.point.x,state.point.y));
+  }
+
   async function finishLitePreview(state){
-    if (liteState !== state || !liteAllowed(state.anchor) || !state.anchor.matches(':hover')) { if(liteState===state)cancelLitePreview(); return; }
+    if (liteState !== state || (!state.point && !stillHoveringLite(state))) { if(liteState===state)cancelLitePreview(); return; }
     const body = state.card.querySelector('.dcb-lite-body');
     state.card.dataset.phase = 'fetch';
-    state.card.querySelector('.dcb-lite-status').textContent = '불러오는 중';
-    body.querySelector('.dcb-lite-wait-text').textContent = state.mode==='comments' ? '댓글을 불러오는 중…' : '본문을 불러오는 중…';
+    setLiteLoadingText(state);
     try {
       const key = previewCacheKey(state.url);
-      const full = readPreviewCache(state.url);
-      let entry = liteCache.get(key);
+      const entry = liteCache.get(key);
       let data = entry && Date.now()-entry.time<CACHE_TTL ? entry.data : null;
+      const full = !data && readPreviewCache(state.url);
+      let settings;
       if(!data && full && !full.articleUnavailable){
         const snapshot=liteSnapshotFromData(full);
         if(snapshot.commentTotal!==null && snapshot.inlineCount>=snapshot.commentTotal)data=snapshot;
       }
       if (!data) {
         // Exactly one automatic article GET; comments are sequential, immediate reads.
-        const response = await fetchLiteRead(state.url,state.abort.signal);
+        const read = await fetchLiteRead(state);
+        const response = read.response;
+        settings = read.settings;
         if (liteState !== state || state.abort.signal.aborted) return;
         data = await liteSnapshot(response.text,state.url,response.finalUrl || state.url,state.abort.signal);
         if (liteState !== state || state.abort.signal.aborted) return;
@@ -7537,8 +7579,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         if (data.articleHTML.length + data.writerHTML.length + data.commentsHTML.length < 512*1024) liteCache.set(key,{time:Date.now(),data});
         while(liteCache.size>16)liteCache.delete(liteCache.keys().next().value);
       }
-      const conf = await previewSettings({forLite:true});
-      if(liteState!==state || !liteAllowed(state.anchor) || !state.anchor.matches(':hover')) { if(liteState===state)cancelLitePreview(); return; }
+      const conf = await (settings || previewSettings({forLite:true}));
+      if(!conf)throw new Error('Preview settings unavailable');
+      if(liteState!==state || !stillHoveringLite(state)) { if(liteState===state)cancelLitePreview(); return; }
       const result = liteFilter(data,conf);
       state.authorUid = result.authorUid;
       state.settings = conf;
@@ -7576,7 +7619,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
   }
 
-  function startLitePreview({anchor,trigger,url,mode}){
+  function startLitePreview({anchor,trigger,url,mode},event){
     if (liteState?.anchor===anchor && liteState.mode===mode && liteState.url===url) return;
     cancelLitePreview();
     if(!liteAllowed(anchor))return;
@@ -7588,15 +7631,33 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const delayMs = seconds !== null && globalThis.DCBSettingsSchema?.valid('previewLiteDelay',seconds)
       ? Math.round(seconds * 1000) : LITE_DELAY_MS;
     card.style.setProperty('--dcb-lite-delay',delayMs+'ms');
+    if(delayMs===0)card.dataset.instant='1';
     card.innerHTML='<div class="dcb-lite-header"><strong class="dcb-lite-label">미리보기 라이트</strong><span class="dcb-lite-status">대기 중</span></div><div class="dcb-lite-body"><div class="dcb-lite-wait"><span class="dcb-lite-orbit" aria-hidden="true"></span><span class="dcb-lite-wait-text"></span></div><div class="dcb-lite-skeleton" aria-hidden="true"><i></i><i></i></div></div><div class="dcb-lite-progress" aria-hidden="true"></div>';
     document.documentElement.appendChild(card);
     card.querySelector('.dcb-lite-wait-text').textContent=mode==='comments'?'댓글 미리보기 준비 중':'미리보기 준비 중';
     const state={anchor,trigger,url,mode,card,abort:new AbortController(),timer:0,leaveTimer:0};
+    if(delayMs===0 && event.isTrusted)state.point={x:event.clientX,y:event.clientY};
     card.addEventListener('focusout',event=>{
-      if(liteState===state && !card.contains(event.relatedTarget) && !card.matches(':hover') && !anchor.matches(':hover'))scheduleLiteLeave(state);
+      if(liteState===state && !card.contains(event.relatedTarget) && !card.matches(':hover') && !state.anchor.matches(':hover'))scheduleLiteLeave(state);
     });
-    liteState=state;emitLitePreviewState(true);positionLite(state);
-    state.timer=setTimeout(()=>void finishLitePreview(state),delayMs);
+    liteState=state;emitLitePreviewState(true);
+    if(delayMs===0)void finishLitePreview(state);
+    else state.timer=setTimeout(()=>void finishLitePreview(state),delayMs);
+    if(liteState===state)positionLite(state);
+  }
+
+  // A direct title ↔ count move during an instant read still needs the same
+  // snapshot. Only transfer a loading card, never a filtered or revealed one.
+  function switchInstantTarget(state,event){
+    if(!state.point || !event.isTrusted || state.settings || state.card.dataset.phase!=='fetch')return false;
+    const next=liteHoverTarget(event.relatedTarget);
+    if(!next || next.url!==state.url || next.mode===state.mode || !liteAllowed(next.anchor))return false;
+    Object.assign(state,next);
+    state.point={x:event.clientX,y:event.clientY};
+    state.card.dataset.mode=state.mode;
+    if(!state.waiting)setLiteLoadingText(state);
+    positionLite(state);
+    return true;
   }
 
   function liteContains(state,target){
@@ -7617,10 +7678,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if(event.pointerType!=='mouse' || event.buttons)return;
     if(liteState && liteContains(liteState,event.target)){clearTimeout(liteState.leaveTimer);liteState.leaveTimer=0;return;}
     const hover=liteHoverTarget(event.target);
-    if(hover)startLitePreview(hover);else if(liteState && !liteState.leaveTimer)scheduleLiteLeave(liteState);
+    if(hover)startLitePreview(hover,event);else if(liteState && !liteState.leaveTimer)scheduleLiteLeave(liteState);
   },true);
   document.addEventListener('pointerout',event=>{
-    if(liteState && liteContains(liteState,event.target) && !liteContains(liteState,event.relatedTarget))scheduleLiteLeave(liteState);
+    if(liteState && liteContains(liteState,event.target) && !liteContains(liteState,event.relatedTarget) &&
+        !switchInstantTarget(liteState,event))scheduleLiteLeave(liteState);
   },true);
   document.addEventListener('pointerdown',event=>{if(liteState && !liteState.card.contains(event.target))cancelLitePreview();},true);
   document.addEventListener('scroll',event=>{if(liteState && !liteState.card.contains(event.target))cancelLitePreview();},true);

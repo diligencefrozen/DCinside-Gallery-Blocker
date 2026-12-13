@@ -209,6 +209,7 @@ for (const engine of [chromium, firefox]) {
     };
     await newPost(8);
     assert.equal(await card.getAttribute('aria-busy'),'true');
+    assert.match(await card.textContent(),/요청 간격/);
     assert.equal((await reads()).length,4);
     await tick(799);
     assert.equal((await reads()).length,4);
@@ -297,10 +298,14 @@ for (const engine of [chromium, firefox]) {
     assert.equal(await card.count(),0);
     await destination(14);
     await hover('#comments');
+    assert.equal(await card.getAttribute('data-phase'),'fetch','no hover timer for zero');
+    assert.match(await card.textContent(),/요청 대기 · 약 5초/);
     await tick(1);
     assert.equal(await card.getAttribute('data-phase'),'fetch');
     assert.equal((await reads()).length,before+1,'zero delay still respects the article read gap');
-    await tick(4598);
+    await tick(1000);
+    assert.match(await card.textContent(),/요청 대기 · 약 4초/);
+    await tick(3598);
     assert.equal((await reads()).length,before+1);
     await tick(1);
     assert.equal((await reads()).length,before+2);
@@ -312,6 +317,43 @@ for (const engine of [chromium, firefox]) {
     await page.keyboard.press('Escape');
     await page.clock.fastForward(500000);
     assert.equal((await reads()).length,before+2,'cancelled long timer never reads');
+    // Hold the article and filter responses independently. No clock advance
+    // is needed for either read, and no unfiltered content may be painted.
+    await destination(15);
+    await page.evaluate(()=>{
+      const send=chrome.runtime.sendMessage;
+      chrome.runtime.sendMessage=(m,cb)=>{
+        if(m.method!=='GET')return send(m,cb);
+        messages.push(m);
+        window.releaseArticle=()=>cb({ok:true,status:200,finalUrl:m.url,
+          text:'<meta property="og:title" content="Fixture title"><div class="gall_writer" data-uid="tester"></div><div class="write_div">Private body</div><span id="comment_total_15">0</span>'});
+      };
+      window.DCBUserBlockStore={getAllTokens(){throw Error('unexpected write path');},
+        getAllTokensReadOnly:()=>new Promise(resolve=>{window.releaseRules=()=>resolve([]);})};
+    });
+    await hover('#title');
+    assert.equal((await reads()).length,before+3);
+    assert.equal(await page.evaluate(()=>typeof releaseRules),'function','checking rules during GET');
+    await hover('#comments');
+    assert.equal(await card.getAttribute('data-mode'),'comments');
+    assert.equal(await page.evaluate(()=>messages.some(m=>m.type==='dcb.cancelFetch')),false);
+    await page.evaluate(()=>releaseArticle());
+    assert.doesNotMatch(await card.textContent(),/Private body|Fixture title/);
+    await page.evaluate(()=>{delete window.DCBUserBlockStore;releaseRules();});
+    assert.equal(await reveal.count(),1);
+    await reveal.click();
+    assert.equal(await card.locator('.dcb-lite-article,.dcb-lite-votes').count(),0);
+    assert.match(await card.textContent(),/Fixture title/);
+    await page.keyboard.press('Escape');
+    await hover('#title');
+    assert.equal(await reveal.count(),1,'cached instant re-entry rechecks the keyword');
+    await reveal.click();
+    assert.match(await card.textContent(),/Private body/);
+    const parts=card.locator('.dcb-lite-title,.dcb-lite-article,.dcb-lite-comments,.dcb-lite-votes');
+    assert.deepEqual(await parts.evaluateAll(nodes=>[nodes[0].closest('#dcb-preview-lite'),...nodes].map(n=>getComputedStyle(n).animationName)),
+      Array(5).fill('none'),'zero has no card or content fades, even with normal motion');
+    assert.equal((await reads()).length,before+3,'direct mode switch and reopen reuse one GET');
+    await page.keyboard.press('Escape');
     await delay(undefined);
     await away();
     await hover('#title');
