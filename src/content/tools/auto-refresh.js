@@ -9,6 +9,9 @@
   let autoRefreshEnabled = false;
   let refreshInterval = 60;
   let adaptive = false;
+  let partialPaging = false;
+  let browsingPages = false;
+  const pagingSelector = '.bottom_paging_box, .bottom_paging, .paging, .pagination';
   let pauseOnInteraction = false;
   let showNewPosts = false;
   let additions = new WeakMap();
@@ -252,6 +255,12 @@
       const fresh = incoming.querySelector(selector);
       const target = live?.querySelector(".reply_num") || live;
       const value = fresh?.textContent.trim();
+      if (!fresh && live && selector.includes('.reply_num') && incoming.querySelector('.gall_tit a[href]') &&
+          /^\[?[\d,]+\]?$/.test(target.textContent.trim()) && !target.childElementCount) {
+        (live.closest('.reply_numbox') || target).remove();
+        changed = true;
+        continue;
+      }
       if (!/^(?:[\d,]+|\[[\d,]+\])$/.test(value)) continue;
       if (!target && fresh.matches(".reply_num,.reply_numbox")) {
         const title = row.querySelector(".gall_tit a[href]");
@@ -287,8 +296,81 @@
     return rows.find(isNormalPost) || null;
   }
 
+  function cleanCopy(node){
+    const copy = document.importNode(node,true);
+    copy.querySelectorAll('script,style,iframe,object,embed,form,base,link,meta,svg,math').forEach(el=>el.remove());
+    for (const el of [copy,...copy.querySelectorAll('*')]) {
+      for (const attr of [...el.attributes]) {
+        if (/^(on|data-dcb)|^(srcdoc|srcset|formaction|autofocus)$/i.test(attr.name)) el.removeAttribute(attr.name);
+        if (/^(href|src)$/i.test(attr.name)) {
+          try {
+            const target = new URL(attr.value,location.href);
+            if (!['http:','https:'].includes(target.protocol)) el.removeAttribute(attr.name);
+          } catch { el.removeAttribute(attr.name); }
+        }
+      }
+    }
+    return copy;
+  }
+
+  function matchesArticle(row,id){
+    const link = row.querySelector('.gall_tit a[href]');
+    if (!link || row.dataset.no && row.dataset.no !== id) return false;
+    try {
+      const url = new URL(link.getAttribute('href'),location.href);
+      return url.origin === location.origin && url.pathname.replace(/\/$/,'') === location.pathname.replace(/lists\/?$/,'view')
+        && url.searchParams.get('no') === id && url.searchParams.get('id') === new URL(location.href).searchParams.get('id');
+    } catch { return false; }
+  }
+
+  function updateWriter(live,incoming){
+    const old = live.querySelector('td.gall_writer'), next = incoming.querySelector('td.gall_writer');
+    if (!old || !next || old.contains(document.activeElement) || !next.querySelector('.nickname')) return false;
+    const identity = el => ['uid','ip','nick'].map(key=>el.dataset[key] || '');
+    const prev = identity(old), fresh = identity(next);
+    if (!fresh.some(Boolean) || fresh.every((value,i)=>value===prev[i])) return false;
+    old.replaceWith(cleanCopy(next));
+    return true;
+  }
+
+  function pageKey(raw){
+    const url = new URL(raw,location.href);
+    url.searchParams.delete('page');
+    url.searchParams.delete('_dcb_auto_refresh');
+    url.searchParams.sort();
+    return url.origin+url.pathname.replace(/\/$/,'')+'?'+url.searchParams;
+  }
+
+  function swapPage(doc,url){
+    const live=$('.gall_list tbody'), next=$('.gall_list tbody',doc);
+    const pager=$(pagingSelector), nextPager=$(pagingSelector,doc);
+    const page=new URL(url).searchParams.get('page') || '1';
+    const rows=next ? $$('tr.ub-content',next).filter(isNormalPost) : [];
+    const current=nextPager?.querySelector('[aria-current="page"],strong,em.on');
+    if (!live || !pager || !nextPager || current?.textContent.trim()!==page ||
+        !rows.length || rows.some(row=>!matchesArticle(row,postNo(row))) ||
+        new Set(rows.map(postNo)).size!==rows.length) {
+      throw Object.assign(Error('목록을 확인하지 못했습니다.'),{code:'INVALID_LIST_RESPONSE'});
+    }
+    const bodyCopy=cleanCopy(next), pagerCopy=cleanCopy(nextPager);
+    if (shouldPause()) return;
+    history.pushState({dcbListPage:true},'',url);
+    browsingPages=true;
+    lastHref=location.href;
+    additions=new WeakMap();
+    live.replaceChildren(...bodyCopy.children);
+    pager.replaceWith(pagerCopy);
+    watchMarkers();
+    const table=live.closest('table');
+    table?.scrollIntoView({block:'start',behavior:'instant'});
+    const heading=pagerCopy.querySelector('[aria-current="page"],strong,em.on');
+    heading.tabIndex=-1;
+    heading.focus({preventScroll:true});
+    document.dispatchEvent(new CustomEvent('dcb-soft-refresh',{detail:{added:0,rows:[...live.rows],navigated:true}}));
+  }
+
   function cloneRow(row){
-    const cloned = document.importNode(row, true);
+    const cloned = cleanCopy(row);
     cloned.classList.add("dcb-auto-refresh-added");
     cloned.querySelectorAll("[id]").forEach((node) => {
       node.id = `${node.id}-dcb-refresh-${Date.now().toString(36)}`;
@@ -306,7 +388,14 @@
       throw error;
     }
 
-    const existing = new Map($$("tr.ub-content", liveBody).map(row => [postNo(row),row]));
+    const existing = new Map($$("tr.ub-content", liveBody).filter(isNormalPost).map(row => [postNo(row),row]));
+    const updated = [];
+    const removed = [];
+    const byId = new Map();
+    for (const row of $$("tr.ub-content",fetchedBody)) {
+      const id=postNo(row);
+      if (id) byId.set(id,(byId.get(id)||0)+1);
+    }
     const freshRows = [];
     const seen = new Set();
     let changed = 0;
@@ -315,13 +404,29 @@
       if (!id || seen.has(id) || isNoticeRow(row)) continue;
       seen.add(id);
       const live = existing.get(id);
+      // Absence can mean a page boundary, filter or concurrent refresh.
+      if (!matchesArticle(row,id)) {
+        if (live && byId.get(id)===1 && row.dataset.no===id && matchesArticle(live,id) &&
+            row.matches('.deleted,[data-deleted="1"]') && !row.querySelector('.gall_tit a[href]') &&
+            /^삭제된 (게시물|게시글|글)(입니다)?[.]?$/.test(row.querySelector('.gall_tit')?.textContent.trim())) {
+          removed.push(live);
+        }
+        continue;
+      }
       if (live) {
+        if (!matchesArticle(live,id)) continue;
+        if (updateWriter(live,row)) updated.push(live);
         if (updateCounts(live,row)) changed++;
       } else if (freshRows.length < MAX_IMPORT_ROWS) {
         freshRows.push(row);
       }
     }
-    if (!freshRows.length) return { added: 0, message: changed ? changed + "개 글 수치 갱신" : "새 글 없음" };
+    for (const row of removed) row.remove();
+    if (updated.length || removed.length) {
+      document.dispatchEvent(new CustomEvent('dcb-soft-refresh',{detail:{added:0,rows:updated,removed:removed.length}}));
+      changed+=updated.length+removed.length;
+    }
+    if (!freshRows.length) return { added: 0, message: changed ? changed + "개 글 변경 반영" : "새 글 없음" };
 
     const fragment = document.createDocumentFragment();
     const importedRows = freshRows.map(cloneRow);
@@ -346,10 +451,8 @@
     try {
       const expected = new URL(requestedUrl);
       const actual = new URL(String(rawUrl || ""));
-      return actual.origin === expected.origin
-        && actual.pathname.replace(/\/$/, "") === expected.pathname.replace(/\/$/, "")
-        && ["id","page","s_type","s_keyword","search_head","exception_mode","sort_type"]
-          .every(key => actual.searchParams.get(key) === expected.searchParams.get(key));
+      return pageKey(actual) === pageKey(expected)
+        && actual.searchParams.getAll('page').join(',') === expected.searchParams.getAll('page').join(',');
     } catch (_) {
       return false;
     }
@@ -420,7 +523,7 @@
     return false;
   }
 
-  async function performAutoRefresh(){
+  async function performAutoRefresh(pageUrl = null){
     if (refreshing || !autoRefreshEnabled) return;
     if (shouldPause()) {
       resetCountdown();
@@ -459,7 +562,7 @@
       refreshController = controller;
       timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
       const requestHref = location.href;
-      const requestUrl = listUrl();
+      const requestUrl = pageUrl || listUrl();
       const response = await fetch(requestUrl, {
         credentials: "include",
         cache: "no-store",
@@ -485,6 +588,12 @@
         return;
       }
       const fetchedDoc = new DOMParser().parseFromString(html, "text/html");
+      if (pageUrl) {
+        swapPage(fetchedDoc,pageUrl);
+        quietRounds=consecutiveFailures=0;
+        lastStatus='페이지 이동 완료';
+        return;
+      }
       const result = mergeFreshRows(fetchedDoc);
       quietRounds = adaptive && !result.added ? Math.min(quietRounds + 1, quietFactors.length - 1) : 0;
       consecutiveFailures = 0;
@@ -546,7 +655,7 @@
     }, 1000);
   }
 
-  const defaults = {autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false};
+  const defaults = {autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false, autoRefreshPartialPaging:false};
   let configured = false;
   function applySettings(values){
     configured = true;
@@ -555,6 +664,7 @@
     if (!autoRefreshEnabled) consecutiveFailures = 0;
     autoRefreshEnabled = values.autoRefreshEnabled === true;
     refreshInterval = clampInterval(values.autoRefreshInterval);
+    partialPaging = values.autoRefreshPartialPaging === true;
     adaptive = values.autoRefreshAdaptive === true;
     pauseOnInteraction = values.autoRefreshPauseOnInteraction === true;
     showNewPosts = values.autoRefreshNewPosts === true;
@@ -633,6 +743,28 @@
     history[name].__dcbAutoRefreshPatched = true;
   });
 
-  window.addEventListener("popstate", () => setTimeout(handleUrlChange, 0));
+  document.addEventListener('click',event=>{
+    if (!partialPaging || !autoRefreshEnabled || refreshing || shouldPause() || !event.isTrusted ||
+        event.button!==0 || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link=event.target.closest?.('a[href]');
+    if (!link || link.hasAttribute('download') || link.target && link.target!=='_self' ||
+        !$(pagingSelector)?.contains(link) || link.closest('.gall_list, [data-dcb-owned]')) return;
+    const url=new URL(link.href);
+    if (url.hash || url.username || url.password || pageKey(url)!==pageKey(location.href) ||
+        url.searchParams.getAll('page').length>1 || !/^[1-9]\d{0,6}$/.test(url.searchParams.get('page')||'1') ||
+        (url.searchParams.get('page')||'1')===(new URL(location.href).searchParams.get('page')||'1')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void performAutoRefresh(url.href);
+  },true);
+  window.addEventListener("popstate", () => {
+    if (browsingPages && pageKey(lastHref)===pageKey(location.href) &&
+        new URL(lastHref).searchParams.get('page')!==new URL(location.href).searchParams.get('page')) {
+      refreshController?.abort();
+      location.reload();
+      return;
+    }
+    setTimeout(handleUrlChange,0);
+  });
   window.addEventListener("beforeunload", stopCountdown);
 })();

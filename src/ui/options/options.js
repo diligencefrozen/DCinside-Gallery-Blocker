@@ -199,7 +199,7 @@ const IMAGE_ACCOUNT_RULE_DEFAULT = {
 const BACKUP_KEYS = [
   "repeatCommentsEnabled", "repeatCommentsCount", "repeatCommentsLength",
   "previewCommentBadges", "previewRelativeTime",
-  "autoRefreshAdaptive", "autoRefreshPauseOnInteraction", "autoRefreshNewPosts",
+  "autoRefreshAdaptive", "autoRefreshPauseOnInteraction", "autoRefreshNewPosts", "autoRefreshPartialPaging",
   "blockedIds", "removeSelectors", "removeSelectorsGall", "removeSelectorsSearch",
   "userBlockEnabled", "userBlockTriggerMode", "userBlockHoverHintEnabled", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
   "hideMainEnabled", "hideGallEnabled", "hideSearchEnabled",
@@ -223,6 +223,7 @@ const BACKUP_DEFAULTS = {
   previewRelativeTime: false,
   autoRefreshAdaptive: false,
   autoRefreshNewPosts: false,
+  autoRefreshPartialPaging: false,
   autoRefreshPauseOnInteraction: false,
   blockedIds: [],
   dcbestFilterEnabled: false, dcbestBlockedIds: [], userBlockReplyMode: "show",
@@ -2252,7 +2253,7 @@ if (hideCommentEl) {
 }
 
 const optionalControls = ['repeatCommentsEnabled', 'repeatCommentsCount', 'repeatCommentsLength',
-  'autoRefreshAdaptive', 'autoRefreshPauseOnInteraction', 'autoRefreshNewPosts', 'previewCommentBadges', 'previewRelativeTime']
+  'autoRefreshAdaptive', 'autoRefreshPauseOnInteraction', 'autoRefreshNewPosts', 'autoRefreshPartialPaging', 'previewCommentBadges', 'previewRelativeTime']
   .map(id => document.getElementById(id)).filter(Boolean);
 
 function validOptionalValue(input, value) {

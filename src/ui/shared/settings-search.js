@@ -18,6 +18,7 @@
     ['galleryBlockEnabled','갤러리 접근 차단','갤 차단'],
     ['dcbestFilterEnabled','실베 필터','실시간 베스트 원출처'],
     ['autoRefreshEnabled','자동 새로고침','갱신 시간 주기 간격'],
+    ['autoRefreshPartialPaging','페이지를 넘길 때 목록만 바꾸기','부분 페이지 이동 자동 새로고침'],
     ['autoRefreshAdaptive','새 글이 없으면 간격 자동 조절','적응형 자동 새로고침'],
     ['autoRefreshPauseOnInteraction','목록 확인·검색 중 잠시 멈추기','마우스 일시정지 자동 새로고침'],
     ['settingsFonts','글꼴과 글자 크기','폰트 확대 배율'],

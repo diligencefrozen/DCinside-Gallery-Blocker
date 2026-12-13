@@ -3,6 +3,64 @@ const assert = require('node:assert/strict');
 const {chromium, firefox} = require('playwright');
 
 for (const engine of [chromium,firefox]) {
+  test(engine.name()+' refresh only changes confirmed rows and paging keeps scope and request gates',async t=>{
+    const browser=await engine.launch();
+    t.after(()=>browser.close());
+    const page=await browser.newPage();
+    page.setDefaultTimeout(6000);
+    const url='https://gall.dcinside.com/board/lists/?id=fixture&search_head=10&s_keyword=aa';
+    const row=(id,uid='stable')=>'<tr class="ub-content" data-no="'+id+'"><td class="gall_num">'+id+
+      '</td><td class="gall_tit"><a href="/board/view/?id=fixture&no='+id+'">Title</a></td>'+
+      '<td class="gall_writer" data-uid="'+uid+'"><span class="nickname">'+uid+'</span></td></tr>';
+    const list=(rows,n=1)=>'<table class="gall_list"><tbody>'+rows+'</tbody></table>'+
+      '<div class="bottom_paging_box"><strong>'+n+'</strong><a href="'+url+'&page=2">2</a></div>';
+    const initial=list(row(4)+row(3)+row(2)+row(1));
+    await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:initial}));
+    await page.goto(url);
+    await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});
+    await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
+    await page.evaluate(body=>{
+      window.response=body;
+      window.calls=[];
+      window.permits=0;
+      window.chrome={runtime:{sendMessage:async()=>{permits++;return {ok:true,granted:true,grantedAt:Date.now()}}},storage:{sync:{set:async()=>{}}}};
+      window.DCBRuntimeSettingsCache={get:(d,cb)=>cb({...d,autoRefreshEnabled:true,autoRefreshPartialPaging:true,autoRefreshInterval:10}),onChanged:{addListener(){}}};
+      window.DCBStartupScheduler={schedule:(_,run)=>run()};
+      window.fetch=async url=>{calls.push(url); if(window.hold)await new Promise(resolve=>window.release=resolve);return {url,ok:true,text:async()=>response}};
+      window.old=[...document.querySelectorAll('.gall_writer')];
+      window.events=[];
+      document.addEventListener('dcb-soft-refresh',e=>events.push(e.detail.rows.length));
+    },initial);
+    await page.addScriptTag({path:'src/content/tools/auto-refresh.js'});
+    await page.clock.runFor(10000);
+    assert.deepEqual(await page.evaluate(()=>events),[]);
+    await page.evaluate(body=>window.response=body,list(row(4,'changed')+row(3)+
+      '<tr class="ub-content deleted" data-no="2"><td class="gall_num">2</td><td class="gall_tit">삭제된 글입니다.</td></tr>'));
+    await page.clock.runFor(10000);
+    assert.deepEqual(await page.evaluate(()=>old.map(w=>w.isConnected)),[false,true,false,true]);
+    assert.deepEqual(await page.evaluate(()=>events),[1]);
+    await page.evaluate(body=>{window.response=body;window.hold=true;},list(row(12),2));
+    await page.locator('.bottom_paging_box a').click();
+    await page.evaluate(()=>{
+      document.dispatchEvent(new CustomEvent('dcb-preview-state',{detail:{open:true}}));
+      release();
+    });
+    await page.clock.runFor(200);
+    assert.equal(page.url(),url);
+    assert.equal(await page.locator('[data-no="12"]').count(),0);
+    await page.evaluate(()=>{
+      window.hold=false;
+      document.dispatchEvent(new CustomEvent('dcb-preview-state',{detail:{open:false}}));
+    });
+    await page.locator('.bottom_paging_box a').click();
+    await page.clock.runFor(100);
+    assert.equal(page.url(),url+'&page=2');
+    assert.deepEqual(await page.locator('.gall_num').allTextContents(),['12']);
+    assert.deepEqual(await page.evaluate(()=>[calls.length,permits]),[4,4]);
+    await page.goBack();
+    await page.locator('[data-no="4"]').waitFor();
+    assert.equal(page.url(),url);
+  });
   test(engine.name()+' refresh keeps live rows, adjusts quiet intervals and respects independent pauses',async t=>{
     const browser = await engine.launch({executablePath:engine.executablePath()});
     t.after(()=>browser.close());
