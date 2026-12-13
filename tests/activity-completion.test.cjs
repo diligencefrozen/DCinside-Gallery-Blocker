@@ -55,7 +55,7 @@ for(const [engine,type] of Object.entries({chromium,firefox}))test(engine+' comp
     document.body.innerHTML='<style>td{height:30px}table{width:100%}.cmt_info{height:40px}</style><table class="gall_list"><tbody>'+Array.from({length:100},(_,i)=>`<tr class="ub-content"><td class="gall_tit ub-word">글 ${i}</td><td>${writer(i)}</td></tr>`).join('')+'</tbody></table><ul class="cmt_list">'+Array.from({length:2000},(_,i)=>`<li><div class="cmt_info">${writer(i%100)}<div class="fr"></div></div></li>`).join('')+'</ul>';
   });
   await page.addStyleTag({path:'src/content/appearance/writer-layout.css'});
-  for(const file of ['src/shared/dom-mutation-bus.js','src/content/user/writer-layout.js','src/content/image/image-account-filter.js','src/content/user/account-activity-blocker.js']) {
+  for(const file of ['src/shared/settings-schema.js','src/shared/dom-mutation-bus.js','src/content/user/writer-layout.js','src/content/image/image-account-filter.js','src/content/user/account-activity-blocker.js']) {
     let content=fs.readFileSync(file,'utf8');
     if(file.endsWith('account-activity-blocker.js'))content=content.replace(/\}\)\(\);\s*$/,'window.activityRetained=()=>[...writersByUid.values()].reduce((n,s)=>n+s.size,0);})();');
     await page.addScriptTag({content});

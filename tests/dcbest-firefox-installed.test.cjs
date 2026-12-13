@@ -88,7 +88,9 @@ test('Firefox temporary add-on filters Best after reload with gallery access ena
   let seeded=false;
   for (let i=0;i<60 && !seeded;i++) {
     seeded=await evaluate(options,`document.readyState === 'complete' &&
-      browser.storage.sync.get('dcbestFilterEnabled').then(v=>typeof v.dcbestFilterEnabled === 'boolean')`);
+      Promise.all([browser.storage.sync.get('dcbestFilterEnabled'),browser.storage.local.get('dcbSettingsBatchV1')])
+        .then(([v,local])=>typeof v.dcbestFilterEnabled === 'boolean' &&
+          local.dcbSettingsBatchV1?.phase==='committed' && !local.dcbSettingsBatchV1.failed)`);
     if (!seeded) await sleep(100);
   }
   assert.ok(seeded,'Firefox initialized the installed settings');

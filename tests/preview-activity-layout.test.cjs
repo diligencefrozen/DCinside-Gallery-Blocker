@@ -47,6 +47,9 @@ async function fixture(type, token = true, heavy = false) {
     window.DCBRuntimeSettingsCache = {get:get(sync),onChanged:chrome.storage.onChanged};
   }, {token,heavy});
   await page.addStyleTag({content:read('src/content/appearance/writer-layout.css')});
+  if (!baseline || execFileSync('git',['ls-tree','--name-only',baseline,'src/shared/settings-schema.js']).length) {
+    await page.addScriptTag({content:read('src/shared/settings-schema.js')});
+  }
   for(const file of ['shared/dom-mutation-bus','shared/keyword-matcher','content/user/writer-layout','content/image/image-account-filter','content/user/account-activity-blocker']) {
     let content = read('src/'+file+'.js');
     if(heavy==='profile' && file.endsWith('writer-layout')) content=content.replace(/\}\)\(\);\s*$/,'const measuredFit=fitWriter;fitWriter=function(w){globalThis.previewFitCalls=(globalThis.previewFitCalls||0)+1;return measuredFit(w)};})();');

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,11 +13,17 @@ test('new installation keeps instant user blocking as the approved default', () 
   const probe = read('src/content/user/ctx-probe.js');
   const popup = read('src/ui/popup/popup.js');
   const options = read('src/ui/options/options.js');
-  assert.match(background, /patch\.userBlockTriggerMode\s*=\s*"instant"/);
+  assert.match(background, /const patch = DCBSettingsSchema\.installPatch\(seed\)/);
+  const context = {};
+  vm.runInNewContext(read('src/shared/settings-schema.js'),context);
+  assert.equal(context.DCBSettingsSchema.installPatch({}).userBlockTriggerMode,'instant');
+  assert.ok(!Object.hasOwn(context.DCBSettingsSchema.installPatch({userBlockTriggerMode:'contextMenu'}),'userBlockTriggerMode'));
   assert.match(probe, /userBlockTriggerModeCache\s*=\s*"instant"/);
   assert.match(probe, /return USER_BLOCK_TRIGGER_MODES\.has\(v\) \? v : "instant"/);
-  assert.match(popup, /userBlockTriggerMode:\s*"instant"/);
-  assert.match(options, /userBlockTriggerMode:\s*"instant"/);
+  const schema = read('src/shared/settings-schema.js');
+  assert.match(schema, /userBlockTriggerMode:\s*"instant"/);
+  assert.match(popup, /const DEFAULTS = Object\.fromEntries\(\[[^\]]*"userBlockTriggerMode"[^\]]*\]\.map\(key => \[key,DCBSettingsSchema\.defaults\[key\]\]/);
+  assert.match(options, /const BACKUP_DEFAULTS = DCBSettingsSchema\.defaults/);
   assert.match(probe, /userBlockTriggerModeCache === "instant"/);
 });
 

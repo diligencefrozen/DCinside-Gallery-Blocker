@@ -43,6 +43,7 @@ const SETTINGS_BATCH_KEY = "dcbSettingsBatchV1";
 let settingsMutationQueue = Promise.resolve();
 let settingsMutationApplying = false;
 let settingsChangesDuringBatch = {};
+let committedBatchSettings = null;
 let settingsTransactionsPending = 0;
 let settingsLocalKeysDuringBatch = new Set();
 let lastSettingsEpochAt = 0;
@@ -300,7 +301,7 @@ function isDcbContentSender(sender) {
 }
 
 const DCB_FIREFOX_BOOTSTRAP_COMMON = Object.freeze([
-  "src/shared/runtime-settings-cache.js",
+  "src/shared/settings-schema.js", "src/shared/runtime-settings-cache.js",
   "src/shared/startup-scheduler.js",
   "src/shared/dom-mutation-bus.js",
   "src/content/appearance/font-config.js",
@@ -1590,92 +1591,7 @@ async function applyInstalledSettings({ reason, previousVersion }, epoch) {
       DEFAULT_OFF_MIGRATION_KEY
     ]);
 
-    const patch = {};
-
-    if (typeof seed.blockMode === "undefined") {
-      patch.blockMode = "smart";
-    }
-
-    if (typeof seed.galleryBlockEnabled === "undefined") {
-      patch.galleryBlockEnabled =
-        typeof seed.enabled === "boolean" ? !!seed.enabled : true;
-    }
-
-    if (seed.dcbestFilterEnabled === undefined) patch.dcbestFilterEnabled = false;
-    if (seed.dcbestBlockedIds === undefined) patch.dcbestBlockedIds = [];
-    if (seed.userBlockReplyMode === undefined) patch.userBlockReplyMode = "show";
-
-    if (typeof seed.builtinDcbestBlockEnabled === "undefined") {
-      patch.builtinDcbestBlockEnabled = true;
-    }
-
-    if (typeof seed.userBlockEnabled === "undefined") {
-      patch.userBlockEnabled = true;
-    }
-
-    if (typeof seed.userBlockTriggerMode === "undefined") {
-      patch.userBlockTriggerMode = "instant";
-    }
-
-    if (typeof seed.userBlockHoverHintEnabled === "undefined") {
-      patch.userBlockHoverHintEnabled = true;
-    }
-
-    if (typeof seed.gamemecaBlockEnabled === "undefined") {
-      patch.gamemecaBlockEnabled = true;
-    }
-
-    if (typeof seed.doryBlockEnabled === "undefined") {
-      patch.doryBlockEnabled = true;
-    }
-
-    if (typeof seed.noticeBlockEnabled === "undefined") {
-      patch.noticeBlockEnabled = true;
-    }
-
-    if (!Array.isArray(seed.blockedIds)) {
-      patch.blockedIds = [];
-    }
-
-    if (typeof seed.dcbFontFamily === "undefined") {
-      patch.dcbFontFamily = "Noto Sans KR";
-    }
-
-    if (typeof seed.dcbFontCustomFamily === "undefined") {
-      patch.dcbFontCustomFamily = "";
-    }
-
-    if (typeof seed.dcbFontScale === "undefined") {
-      patch.dcbFontScale = 100;
-    }
-
-    if (typeof seed.dcbApplyFontToDc === "undefined") {
-      patch.dcbApplyFontToDc = false;
-    }
-
-    if (typeof seed.previewEnabled === "undefined") patch.previewEnabled = true;
-    if (typeof seed.previewLiteEnabled === "undefined") patch.previewLiteEnabled = true;
-
-    if (typeof seed.showMemberIpInfo === "undefined") {
-      patch.showMemberIpInfo = true;
-    }
-
-    if (typeof seed.userMemoEnabled === "undefined") {
-      patch.userMemoEnabled = false;
-    }
-
-    if (typeof seed.recentPostsEnabled === "undefined") {
-      patch.recentPostsEnabled = false;
-    }
-
-    if (typeof seed.recentPostsLimit === "undefined") {
-      patch.recentPostsLimit = 5;
-    } else {
-      const safeRecentPostsLimit = Math.min(5, Math.max(1, Number.parseInt(seed.recentPostsLimit, 10) || 5));
-      if (safeRecentPostsLimit !== seed.recentPostsLimit) {
-        patch.recentPostsLimit = safeRecentPostsLimit;
-      }
-    }
+    const patch = DCBSettingsSchema.installPatch(seed);
 
     if (!seed[IMAGE_BLOCK_CONFIG_KEY] || typeof seed[IMAGE_BLOCK_CONFIG_KEY] !== "object") {
       patch[IMAGE_BLOCK_CONFIG_KEY] = IMAGE_BLOCK_INSTALL_DEFAULT;
@@ -1922,32 +1838,34 @@ chrome.storage.onChanged.addListener((c, area) => {
     scheduleDnrSync();
   }
 
-  if (area === "sync") {
-    // Mirror the full sync setting state into one local hot snapshot. Content
-    // scripts read this single snapshot instead of waking storage.sync independently.
-    void patchRuntimeSettingsHotCache(c);
-
-    const patch = {};
-    for (const key of KEYWORD_SYNC_KEYS) {
-      if (c[key]) patch[key] = c[key].newValue;
-    }
-    if (Object.keys(patch).length) void writeKeywordHotCache(patch);
-
-    const dcbestPatch = {};
-    for (const key of DCBEST_FILTER_SYNC_KEYS) {
-      if (c[key]) dcbestPatch[key] = c[key].newValue;
-    }
-    if (Object.keys(dcbestPatch).length) void writeDcbestFilterHotCache(dcbestPatch);
-
-    if ([...CRITICAL_FILTER_SYNC_KEYS].some((key) => c[key])) {
-      scheduleCriticalFilterHotCacheSeed();
-    }
-  }
+  if (area === "sync") mirrorChangedSettings(c);
 
   if (area === "local" && globalThis.DCBUserBlockStore?.isRelevantChange?.(c)) {
     scheduleCriticalFilterHotCacheSeed();
   }
 });
+
+function mirrorChangedSettings(c) {
+  // Mirror the full sync setting state into one local hot snapshot. Content
+  // scripts read this single snapshot instead of waking storage.sync independently.
+  void patchRuntimeSettingsHotCache(c);
+
+  const patch = {};
+  for (const key of KEYWORD_SYNC_KEYS) {
+    if (c[key]) patch[key] = c[key].newValue;
+  }
+  if (Object.keys(patch).length) void writeKeywordHotCache(patch);
+
+  const dcbestPatch = {};
+  for (const key of DCBEST_FILTER_SYNC_KEYS) {
+    if (c[key]) dcbestPatch[key] = c[key].newValue;
+  }
+  if (Object.keys(dcbestPatch).length) void writeDcbestFilterHotCache(dcbestPatch);
+
+  if ([...CRITICAL_FILTER_SYNC_KEYS].some((key) => c[key])) {
+    scheduleCriticalFilterHotCacheSeed();
+  }
+}
 
 function validHotCacheData(entry, version) {
   return entry?.version === version && entry?.data && typeof entry.data === "object"
@@ -1976,6 +1894,7 @@ async function writeAllSettingsHotCaches(runtimeData, tokens, epoch = null) {
   };
   if (epoch) records[SETTINGS_BATCH_KEY] = { epoch, phase: "committed", committedAt: stamp, localKeys: [...settingsLocalKeysDuringBatch] };
   await chrome.storage.local.set(records);
+  if (epoch) committedBatchSettings = runtimeData;
   return { ok: true, committedAt: stamp };
 }
 
@@ -2019,6 +1938,12 @@ function runSettingsTransaction(work, plannedLocalKeys = []) {
       throw error;
     } finally {
       settingsMutationApplying = false;
+      // A sync change can arrive after the last read but before local.set
+      // resolves. Queue that delta before a subsequent transaction can start.
+      const pending = Object.entries(settingsChangesDuringBatch).filter(([key, change]) =>
+        committedBatchSettings && !backupSame(change.newValue, committedBatchSettings[key]));
+      committedBatchSettings = null;
+      if (pending.length) mirrorChangedSettings(Object.fromEntries(pending));
       settingsChangesDuringBatch = {};
       settingsLocalKeysDuringBatch.clear();
       scheduleDnrSync();
@@ -2105,6 +2030,14 @@ async function writeBackupFields(keys, values) {
 async function applyBackupImport(message, epoch) {
   const sync = message.sync && typeof message.sync === "object" && !Array.isArray(message.sync) ? message.sync : {};
   const local = message.local && typeof message.local === "object" && !Array.isArray(message.local) ? { ...message.local } : {};
+  // Undo restores the exact previous values, including unrecognized legacy forms.
+  if (!message.undo && globalThis.DCBSettingsSchema) {
+    for (const values of [sync,local]) {
+      for (const [key,value] of Object.entries(values)) {
+        if (!DCBSettingsSchema.valid(key,value)) throw Error("invalid-option");
+      }
+    }
+  }
   // Settings transaction/cache/history keys are owned by the background.
   for (const key of [SETTINGS_BATCH_KEY, RUNTIME_SETTINGS_HOT_CACHE_KEY, KEYWORD_HOT_CACHE_KEY,
     DCBEST_FILTER_HOT_CACHE_KEY, CRITICAL_FILTER_HOT_CACHE_KEY, "dcbReadPosts"]) delete local[key];

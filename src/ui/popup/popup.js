@@ -103,63 +103,17 @@ const userMemoList = document.getElementById("userMemoList");
 const refreshUserMemoListBtn = document.getElementById("refreshUserMemoListBtn");
 
 /* ───────── defaults ───────── */
-const DEFAULTS = {
-  enabled: true,
-  galleryBlockEnabled: undefined,
-  builtinDcbestBlockEnabled: true,
-  blockMode: "smart",
-  quickBlockButtonPosition: "right-top",
-  quickBlockButtonPositionSavedAt: 0,
-  hideComment: false,
-  hideImgComment: false,
-  hideDccon: false,
-  hideTextCon: false,
-  previewEnabled: true,
-  previewLiteEnabled: true,
-
-  keywordBlockEnabled: false,
-  blockedKeywords: [],
-  keywordBlockTargets: {
-    listTitle: true,
-    viewTitle: true,
-    viewBody: true,
-    comments: true
-  },
-
-  autoRefreshEnabled: false,
-  autoRefreshInterval: 60,
-  readPostsHighlightEnabled: true,
-  delay: 5,
-
-  userBlockEnabled: true,
-  userBlockTriggerMode: "instant",
-  userBlockHoverHintEnabled: true,
-  blockedUids: [],
-  hideDCGray: undefined,
-
-  hideMainEnabled: true,
-  hideGallEnabled: true,
-  hideSearchEnabled: true,
-
-  showUidBadge: false,
-  showMemberIpInfo: true,
-  hideAnonymousEnabled: false,
-  hideForeignIpEnabled: false,
-  gamemecaBlockEnabled: true,
-  doryBlockEnabled: true,
-  noticeBlockEnabled: true,
-  linkWarnEnabled: true,
-
-  userMemoEnabled: false,
-  compactListEnabled: false,
-  contentCenteringEnabled: false,
-  blockedIds: [],
-
-  dcbFontFamily: "Noto Sans KR",
-  dcbFontCustomFamily: "",
-  dcbFontScale: 100,
-  dcbApplyFontToDc: false
-};
+const DEFAULTS = Object.fromEntries([
+  "enabled", "galleryBlockEnabled", "builtinDcbestBlockEnabled", "blockMode", "quickBlockButtonPosition",
+  "quickBlockButtonPositionSavedAt", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
+  "previewEnabled", "previewLiteEnabled", "keywordBlockEnabled", "blockedKeywords", "keywordBlockTargets",
+  "autoRefreshEnabled", "autoRefreshInterval", "readPostsHighlightEnabled", "delay", "userBlockEnabled",
+  "userBlockTriggerMode", "userBlockHoverHintEnabled", "blockedUids", "hideDCGray", "hideMainEnabled",
+  "hideGallEnabled", "hideSearchEnabled", "showUidBadge", "showMemberIpInfo", "hideAnonymousEnabled",
+  "hideForeignIpEnabled", "gamemecaBlockEnabled", "doryBlockEnabled", "noticeBlockEnabled", "linkWarnEnabled",
+  "userMemoEnabled", "compactListEnabled", "contentCenteringEnabled", "blockedIds", "dcbFontFamily",
+  "dcbFontCustomFamily", "dcbFontScale", "dcbApplyFontToDc"
+].map(key => [key,DCBSettingsSchema.defaults[key]]));
 
 const UI_SETTINGS_CACHE = globalThis.DCBUiSettingsCache;
 const readPostsHighlightController = UI_SETTINGS_CACHE?.booleanSetting?.(
@@ -1686,7 +1640,7 @@ const instantPopupSettings = UI_SETTINGS_CACHE?.read?.(DEFAULTS) || DEFAULTS;
 applyPopupSettings(instantPopupSettings, { refreshAsync: false });
 
 function finishPopupSettingsLoad(conf = {}) {
-  const merged = { ...DEFAULTS, ...(conf || {}) };
+  const merged = { ...DEFAULTS, ...DCBSettingsSchema.normalizePatch(conf) };
   UI_SETTINGS_CACHE?.merge?.(merged);
   applyPopupSettings(merged, { refreshAsync: true });
 }
@@ -1909,7 +1863,7 @@ if (readPostsHighlightToggle) {
 }
 
 function updateAutoRefreshInterval(v) {
-  const num = Math.round(Math.max(10, Math.min(600, parseInt(v, 10) || 60)) / 10) * 10;
+  const num = DCBSettingsSchema.numberInput('autoRefreshInterval',v);
   setValue(autoRefreshIntervalNum, num);
   setValue(autoRefreshIntervalRange, num);
   chrome.storage.sync.set({ autoRefreshInterval: num });
@@ -1923,7 +1877,7 @@ if (autoRefreshIntervalRange) {
 }
 
 function updateDelay(v) {
-  const num = Math.max(0, Math.min(10, parseFloat(v) || 0));
+  const num = DCBSettingsSchema.numberInput('delay',v);
   setValue(delayNum, num);
   setValue(delayRange, num);
   chrome.storage.sync.set({ delay: num });
@@ -2169,6 +2123,7 @@ document.addEventListener("visibilitychange", () => {
 
 /* ───────── 스토리지 외부 변경 반영 ───────── */
 chrome.storage.onChanged.addListener((c, a) => {
+  if (a === 'sync') c = DCBSettingsSchema.normalizeChanges(c);
   if (a === "sync") {
     if (c.blockedIds || c.builtinDcbestBlockEnabled) refreshQuickGalleryState();
     if (c.builtinDcbestBlockEnabled && builtinDcbestBlockToggle) {

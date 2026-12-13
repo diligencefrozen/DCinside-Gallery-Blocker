@@ -1,5 +1,6 @@
 // Unified Manifest V3 background entry for Chromium and Firefox.
 // Dependencies expose their APIs on globalThis so the existing background code stays shared.
+import "../shared/settings-schema.js";
 import "../shared/block-stats-history.js";
 import "../shared/release-version.js";
 import "../shared/dcbest-settings.js";

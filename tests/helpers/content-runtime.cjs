@@ -14,6 +14,6 @@ module.exports=async function installContentRuntime(page){
       };
     }
   });
-  for(const file of ['runtime-settings-cache.js','dom-mutation-bus.js'])await page.addScriptTag({path:path.join(__dirname,'../../src/shared',file)});
+  for(const file of ['settings-schema.js','runtime-settings-cache.js','dom-mutation-bus.js'])await page.addScriptTag({path:path.join(__dirname,'../../src/shared',file)});
   await page.evaluate(()=>DCBRuntimeSettingsCache.ready);
 };

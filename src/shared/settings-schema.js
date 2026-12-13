@@ -1,0 +1,263 @@
+// Shared defaults for persisted DCB settings. Missing keys stay missing in patches.
+// Domain stores still own record normalization, migrations and transactional writes.
+(() => {
+  "use strict";
+  if (globalThis.DCBSettingsSchema) return;
+  const liteDelayMs = 600;
+  const categories = { profanity:false, politics:false, poll:false, promotion:false, hate:false };
+  const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
+  const defaults = {
+    repeatCommentsEnabled: false,
+    repeatCommentsCount: 3,
+    repeatCommentsLength: 5,
+    previewCommentBadges: false,
+    previewRelativeTime: false,
+    autoRefreshAdaptive: false,
+    autoRefreshNewPosts: false,
+    autoRefreshPartialPaging: false,
+    autoRefreshPauseOnInteraction: false,
+    blockedIds: [],
+    dcbestFilterEnabled: false, dcbestBlockedIds: [], userBlockReplyMode: "show",
+    removeSelectors: [],
+    removeSelectorsGall: [],
+    removeSelectorsSearch: [],
+    userBlockEnabled: true,
+    userBlockTriggerMode: "instant",
+    userBlockHoverHintEnabled: true,
+    blockedUids: [],
+    hideComment: false,
+    hideImgComment: false,
+    hideDccon: false,
+    hideTextCon: false,
+    hideMainEnabled: true,
+    hideGallEnabled: true,
+    hideSearchEnabled: true,
+    enabled: true,
+    galleryBlockEnabled: undefined,
+    builtinDcbestBlockEnabled: true,
+    blockMode: "smart",
+    quickBlockButtonPosition: "right-top",
+    quickBlockButtonPositionSavedAt: 0,
+    autoRefreshEnabled: false,
+    autoRefreshInterval: 60,
+    delay: 5,
+    showUidBadge: false,
+    showMemberIpInfo: true,
+    linkWarnEnabled: true,
+    hideDCGray: undefined,
+    previewEnabled: true,
+    previewLiteEnabled: true,
+    readPostsHighlightEnabled: true,
+    hideAnonymousEnabled: false,
+    hideForeignIpEnabled: false,
+    gamemecaBlockEnabled: true,
+    doryBlockEnabled: true,
+    noticeBlockEnabled: true,
+    compactListEnabled: false,
+    contentCenteringEnabled: false,
+    dcbQuickMenu: null,
+    userMemoEnabled: false,
+    userMemos: {},
+    dcbImageBlockConfig: {
+      enabled: false,
+      hideMemberImages: true,
+      hideGuestImages: true,
+      toolbar: false,
+      blurAnonymous: false,
+      blurSemi: false,
+      blurNew: false,
+      blurFixed: false,
+      blurManager: false,
+      normalPost: false,
+      recommendedPost: false,
+      skipSmall: false,
+      minWidth: 160,
+      minHeight: 160,
+      tallImage: false,
+      maxHeight: 1200,
+      shortcuts: false,
+      hideBlockedNotice: false
+    },
+    dcbImageBlockRecords: {},
+    dcbImageBlockAuthorTargets: [],
+    dcbImageAccountRules: {
+      enabled: false,
+      blockPosts: true,
+      blockComments: true,
+      ageRuleEnabled: false,
+      maxPublicAgeDays: 30,
+      postRuleEnabled: true,
+      minPostCount: 5,
+      commentRuleEnabled: true,
+      minCommentCount: 10,
+      activityMatchMode: "both",
+      holdWhileChecking: false,
+      cacheHours: 72
+    },
+    dcbDcconBlockState: {
+      version: 1,
+      items: {},
+      groups: {}
+    },
+    keywordBlockEnabled: false,
+    blockedKeywords: [],
+    keywordBlockTargets: targets,
+    keywordBlockCategories: categories,
+    keywordHideEnabled: false,
+    hiddenKeywords: [],
+    keywordHideTargets: targets,
+    keywordHideCategories: categories,
+    recentPostsEnabled: false,
+    recentPostsLimit: 5,
+    dcbMaskLastScope: undefined,
+    dcbMaskWriterNames: "off",
+    dcbShowWriterActivity: false,
+    dcbFontFamily: "Noto Sans KR",
+    dcbFontCustomFamily: "",
+    dcbFontScale: 100,
+    dcbApplyFontToDc: false
+  };
+  const choices = {
+    blockMode: ["smart","redirect","block"],
+    quickBlockButtonPosition: ["right-top","right-middle","right-bottom","left-top","left-middle","left-bottom","hidden"],
+    userBlockReplyMode: ["show","hide"],
+    userBlockTriggerMode: ["instant","contextMenu"],
+    dcbMaskWriterNames: ["off","all","members"],
+    dcbMaskLastScope: ["off","all","members"]
+  };
+  const ranges = {
+    // Keep previously stored intervals, including non-multiples of the UI step.
+    autoRefreshInterval: {min:10,max:600,step:10},
+    delay: {min:0,max:10,step:0.5},
+    recentPostsLimit: {min:1,max:5,step:1},
+    repeatCommentsCount: {min:2,max:10,step:1},
+    repeatCommentsLength: {min:1,max:50,step:1},
+    dcbFontScale: {min:90,max:140,step:5},
+    quickBlockButtonPositionSavedAt: {min:0,max:Number.MAX_SAFE_INTEGER,step:1}
+  };
+
+  function integer(value, fallback, min, max) {
+    const parsed = Number.parseInt(value, 10);
+    if (!Number.isFinite(parsed)) return fallback;
+    return Math.min(max, Math.max(min, parsed));
+  }
+
+  function normalizeAccountRules(value = {}) {
+    const base = defaults.dcbImageAccountRules;
+    const source = value && typeof value === "object" ? value : {};
+    return {
+      enabled: source.enabled === true,
+      blockPosts: source.blockPosts !== false,
+      blockComments: source.blockComments !== false,
+      ageRuleEnabled: false,
+      maxPublicAgeDays: integer(source.maxPublicAgeDays, base.maxPublicAgeDays, 0, 3650),
+      postRuleEnabled: source.postRuleEnabled !== false,
+      minPostCount: integer(source.minPostCount, base.minPostCount, 0, 1_000_000),
+      commentRuleEnabled: source.commentRuleEnabled !== false,
+      minCommentCount: integer(source.minCommentCount, base.minCommentCount, 0, 1_000_000),
+      activityMatchMode: source.activityMatchMode === "any" ? "any" : "both",
+      holdWhileChecking: source.holdWhileChecking === true,
+      cacheHours: integer(source.cacheHours, base.cacheHours, 24, 168)
+    };
+  }
+
+  function freeze(value) {
+    if (value && typeof value === 'object') {
+      for (const child of Object.values(value)) freeze(child);
+      Object.freeze(value);
+    }
+    return value;
+  }
+  function valid(key,value) {
+    if (!Object.hasOwn(defaults,key)) return true;
+    if (key === 'galleryBlockEnabled' || key === 'hideDCGray') return value == null || typeof value === 'boolean';
+    if (key === 'dcbMaskLastScope' && value == null) return true;
+    if (Object.hasOwn(choices,key)) return choices[key].includes(value);
+    if (Object.hasOwn(ranges,key)) {
+      const {min,max} = ranges[key];
+      return Number.isFinite(value) && value >= min && value <= max && (key === 'delay' || Number.isInteger(value));
+    }
+    const sample = defaults[key];
+    if (Array.isArray(sample)) return Array.isArray(value) && value.every(entry => typeof entry === 'string');
+    if (typeof sample !== 'object') return typeof value === typeof sample;
+    if (value === null) return sample === null;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+    if (sample === categories || sample === targets) {
+      return Object.keys(sample).every(id => !Object.hasOwn(value,id) || typeof value[id] === 'boolean');
+    }
+    return true;
+  }
+
+  function migrate(key,value) {
+    if (key === 'dcbImageBlockRecords' && typeof value === 'string') {
+      try { return JSON.parse(value); } catch { return value; }
+    }
+    if (key === 'readPostsHighlightEnabled') {
+      if (value === 1 || typeof value === 'string' && value.trim().toLowerCase() === 'true') return true;
+      if (value === 0 || typeof value === 'string' && value.trim().toLowerCase() === 'false') return false;
+    }
+    if (Object.hasOwn(ranges,key) && !key.startsWith('repeatComments') &&
+        typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value.trim())) return Number(value);
+    return value;
+  }
+
+  function normalize(key,value,strict = false) {
+    const migrated = migrate(key,value);
+    if (valid(key,migrated)) return migrated;
+    if (strict) throw Error('invalid-option');
+    const fallback = defaults[key];
+    if (Array.isArray(fallback) && Array.isArray(value)) return value.filter(item=>typeof item === 'string');
+    if ((fallback === targets || fallback === categories) && value && typeof value === 'object') {
+      return Object.fromEntries(Object.entries(fallback).map(([k,v])=>[k,typeof value[k] === 'boolean' ? value[k] : v]));
+    }
+    return fallback;
+  }
+
+  function normalizePatch(input,strict = false) {
+    const result = {...input};
+    for (const key of Object.keys(result)) {
+      if (['__proto__','prototype','constructor'].includes(key)) delete result[key];
+      else if (Object.hasOwn(defaults,key)) result[key] = normalize(key,result[key],strict);
+    }
+    return result;
+  }
+
+  function normalizeChanges(changes) {
+    const result = {...changes};
+    for (const [key,change] of Object.entries(result)) {
+      if (change?.newValue === undefined || !Object.hasOwn(defaults,key)) continue;
+      result[key] = {...change,newValue:normalize(key,change.newValue)};
+    }
+    return result;
+  }
+
+  // Limit the installation seed to keys that were historically written at install.
+  const installKeys = [
+    "blockMode","builtinDcbestBlockEnabled","dcbestFilterEnabled","dcbestBlockedIds","userBlockReplyMode",
+    "userBlockEnabled","userBlockTriggerMode","userBlockHoverHintEnabled","gamemecaBlockEnabled",
+    "doryBlockEnabled","noticeBlockEnabled","dcbFontFamily","dcbFontCustomFamily","dcbFontScale",
+    "dcbApplyFontToDc","previewEnabled","previewLiteEnabled","showMemberIpInfo","userMemoEnabled","recentPostsEnabled"
+  ];
+  function installPatch(seed) {
+    const patch = {};
+    for (const key of installKeys) if (seed[key] === undefined) patch[key] = defaults[key];
+    if (seed.galleryBlockEnabled === undefined) {
+      patch.galleryBlockEnabled = typeof seed.enabled === 'boolean' ? seed.enabled : defaults.enabled;
+    }
+    if (!Array.isArray(seed.blockedIds)) patch.blockedIds = [];
+    const limit = numberInput('recentPostsLimit',Number.parseInt(seed.recentPostsLimit,10) || defaults.recentPostsLimit);
+    if (limit !== seed.recentPostsLimit) patch.recentPostsLimit = limit;
+    return patch;
+  }
+
+  function numberInput(key,raw) {
+    const {min,max,step} = ranges[key];
+    const value = String(raw).trim() ? Number(raw) : NaN;
+    if (!Number.isFinite(value)) return defaults[key];
+    return Math.round(Math.max(min,Math.min(max,value))/step)*step;
+  }
+
+  globalThis.DCBSettingsSchema = freeze({
+    defaults, liteDelayMs, choices, ranges, installPatch, normalizeAccountRules, valid, normalize, normalizePatch, normalizeChanges, numberInput
+  });
+})();

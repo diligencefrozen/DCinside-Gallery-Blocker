@@ -13,6 +13,7 @@
   if (globalThis.DCBRuntimeSettingsCache) return;
 
   const api = typeof browser !== "undefined" ? browser : chrome;
+  const schema = globalThis.DCBSettingsSchema;
   const HOT_KEY = "dcbRuntimeSettingsHotCacheV1";
   const VERSION = 1;
   let state = null;
@@ -71,7 +72,7 @@
 
   function hotData(record, committed = false) {
     if (record?.version !== VERSION || !record.data || typeof record.data !== "object") return false;
-    const next = clone(record.data);
+    const next = clone(schema?.normalizePatch(record.data) || record.data);
     for (const [key, change] of syncOverrides) {
       if (JSON.stringify(next[key]) === JSON.stringify(change.newValue)) syncOverrides.delete(key);
       else if (!committed || change.seenAt > Number(record.updatedAt || 0)) {
@@ -154,6 +155,7 @@
   }
 
   function receiveChanges(changes, area, allowIncomplete = false) {
+    if (area === "sync" && schema) changes = schema.normalizeChanges(changes);
     const marker = area === "local" ? changes[BATCH_KEY]?.newValue : null;
     if (marker?.epoch === committedEpoch) return;
     if (marker && committedEpoch && Number(String(marker.epoch).split(":")[0])
@@ -250,6 +252,7 @@
     if (api?.storage?.sync) {
       try {
         state = await api.storage.sync.get(null);
+        if (schema) state = schema.normalizePatch(state);
         for (const [key, newValue] of Object.entries(state)) syncOverrides.set(key, { newValue, seenAt: Date.now() });
         source = "sync-recovery";
         return state;

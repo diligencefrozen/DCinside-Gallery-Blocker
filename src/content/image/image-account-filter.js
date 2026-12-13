@@ -11,22 +11,8 @@
   // 전역 큐에서 요청 간격을 두므로 한 페이지의 마지막 판정까지 기다릴 수 있게 한다.
   const CONTENT_TIMEOUT_MS = 120_000;
 
-  const DEFAULT_SETTINGS = Object.freeze({
-    enabled: false,
-    blockPosts: true,
-    blockComments: true,
-    // 갤로그 게시글·댓글 페이지 추가 조회를 없애기 위해 연령 판정은 중단한다.
-    ageRuleEnabled: false,
-    maxPublicAgeDays: 30,
-    postRuleEnabled: true,
-    minPostCount: 5,
-    commentRuleEnabled: true,
-    minCommentCount: 10,
-    activityMatchMode: "both",
-    // 조회가 밀려도 화면이 빈 것처럼 보이지 않게 선숨김을 사용하지 않는다.
-    holdWhileChecking: false,
-    cacheHours: 72
-  });
+  const DEFAULT_SETTINGS = DCBSettingsSchema.defaults.dcbImageAccountRules;
+  const normalizeSettings = DCBSettingsSchema.normalizeAccountRules;
 
   const cleanText = (value) => String(value ?? "").trim();
 
@@ -34,24 +20,6 @@
     const parsed = Number.parseInt(value, 10);
     if (!Number.isFinite(parsed)) return fallback;
     return Math.min(max, Math.max(min, parsed));
-  }
-
-  function normalizeSettings(value = {}) {
-    const source = value && typeof value === "object" ? value : {};
-    return {
-      enabled: source.enabled === true,
-      blockPosts: source.blockPosts !== false,
-      blockComments: source.blockComments !== false,
-      ageRuleEnabled: false,
-      maxPublicAgeDays: boundedInteger(source.maxPublicAgeDays, DEFAULT_SETTINGS.maxPublicAgeDays, 0, 3650),
-      postRuleEnabled: source.postRuleEnabled !== false,
-      minPostCount: boundedInteger(source.minPostCount, DEFAULT_SETTINGS.minPostCount, 0, 1_000_000),
-      commentRuleEnabled: source.commentRuleEnabled !== false,
-      minCommentCount: boundedInteger(source.minCommentCount, DEFAULT_SETTINGS.minCommentCount, 0, 1_000_000),
-      activityMatchMode: source.activityMatchMode === "any" ? "any" : "both",
-      holdWhileChecking: source.holdWhileChecking === true,
-      cacheHours: boundedInteger(source.cacheHours, DEFAULT_SETTINGS.cacheHours, 24, 168)
-    };
   }
 
   function normalizeUid(value) {

@@ -1,6 +1,6 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
 const {chromium,firefox}=require('playwright');
-const files=['src/shared/dom-mutation-bus.js','src/content/image/image-account-filter.js','src/content/user/account-activity-blocker.js'];
+const files=['src/shared/settings-schema.js','src/shared/dom-mutation-bus.js','src/content/image/image-account-filter.js','src/content/user/account-activity-blocker.js'];
 
 test('activity profiles and Firefox bootstrap precede optional idle features',()=>{
   require('../src/background/content-script-profiles.js');

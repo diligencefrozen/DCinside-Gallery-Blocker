@@ -144,149 +144,19 @@ const recSearchSelectors = [
   "section.right_content"
 ];
 
-const KEYWORD_DEFAULT_TARGETS = {
-  listTitle: true,
-  viewTitle: true,
-  viewBody: true,
-  comments: true
-};
+const KEYWORD_DEFAULT_TARGETS = DCBSettingsSchema.defaults.keywordBlockTargets;
 
 const IMAGE_BLOCK_CONFIG_KEY = "dcbImageBlockConfig";
 const IMAGE_BLOCK_RECORD_KEY = "dcbImageBlockRecords";
 const IMAGE_BLOCK_AUTHOR_TARGET_KEY = "dcbImageBlockAuthorTargets";
 const IMAGE_ACCOUNT_RULE_KEY = "dcbImageAccountRules";
 const DCCON_BLOCK_STATE_KEY = "dcbDcconBlockState";
-const DCCON_BLOCK_STATE_DEFAULT = {
-  version: 1,
-  items: {},
-  groups: {}
-};
-const IMAGE_BLOCK_CONFIG_DEFAULT = {
-  enabled: false,
-  hideMemberImages: true,
-  hideGuestImages: true,
-  toolbar: false,
-  blurAnonymous: false,
-  blurSemi: false,
-  blurNew: false,
-  blurFixed: false,
-  blurManager: false,
-  normalPost: false,
-  recommendedPost: false,
-  skipSmall: false,
-  minWidth: 160,
-  minHeight: 160,
-  tallImage: false,
-  maxHeight: 1200,
-  shortcuts: false,
-  hideBlockedNotice: false
-};
-const IMAGE_ACCOUNT_RULE_DEFAULT = {
-  enabled: false,
-  blockPosts: true,
-  blockComments: true,
-  ageRuleEnabled: false,
-  maxPublicAgeDays: 30,
-  postRuleEnabled: true,
-  minPostCount: 5,
-  commentRuleEnabled: true,
-  minCommentCount: 10,
-  activityMatchMode: "both",
-  holdWhileChecking: false,
-  cacheHours: 72
-};
 
-const BACKUP_KEYS = [
-  "repeatCommentsEnabled", "repeatCommentsCount", "repeatCommentsLength",
-  "previewCommentBadges", "previewRelativeTime",
-  "autoRefreshAdaptive", "autoRefreshPauseOnInteraction", "autoRefreshNewPosts", "autoRefreshPartialPaging",
-  "blockedIds", "removeSelectors", "removeSelectorsGall", "removeSelectorsSearch",
-  "userBlockEnabled", "userBlockTriggerMode", "userBlockHoverHintEnabled", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
-  "hideMainEnabled", "hideGallEnabled", "hideSearchEnabled",
-  "enabled", "galleryBlockEnabled", "dcbestFilterEnabled", "dcbestBlockedIds", "userBlockReplyMode", "builtinDcbestBlockEnabled", "blockMode", "quickBlockButtonPosition", "quickBlockButtonPositionSavedAt", "autoRefreshEnabled",
-  "autoRefreshInterval", "delay", "showUidBadge", "showMemberIpInfo", "linkWarnEnabled", "hideDCGray",
-  "previewEnabled", "previewLiteEnabled", "readPostsHighlightEnabled", "hideAnonymousEnabled", "hideForeignIpEnabled", "gamemecaBlockEnabled", "doryBlockEnabled", "noticeBlockEnabled", "compactListEnabled", "contentCenteringEnabled", "dcbQuickMenu",
-  "userMemoEnabled", "userMemos",
-  IMAGE_BLOCK_CONFIG_KEY, IMAGE_BLOCK_RECORD_KEY, IMAGE_BLOCK_AUTHOR_TARGET_KEY, IMAGE_ACCOUNT_RULE_KEY,
-  DCCON_BLOCK_STATE_KEY,
-  "keywordBlockEnabled", "blockedKeywords", "keywordBlockTargets", "keywordBlockCategories",
-  "keywordHideEnabled", "hiddenKeywords", "keywordHideTargets", "keywordHideCategories",
-  "dcbMaskWriterNames", "dcbMaskLastScope", "dcbShowWriterActivity",
-  "dcbFontFamily", "dcbFontCustomFamily", "dcbFontScale", "dcbApplyFontToDc"
-];
-
-const BACKUP_DEFAULTS = {
-  repeatCommentsEnabled: false,
-  repeatCommentsCount: 3,
-  repeatCommentsLength: 5,
-  previewCommentBadges: false,
-  previewRelativeTime: false,
-  autoRefreshAdaptive: false,
-  autoRefreshNewPosts: false,
-  autoRefreshPartialPaging: false,
-  autoRefreshPauseOnInteraction: false,
-  blockedIds: [],
-  dcbestFilterEnabled: false, dcbestBlockedIds: [], userBlockReplyMode: "show",
-  removeSelectors: [],
-  removeSelectorsGall: [],
-  removeSelectorsSearch: [],
-  userBlockEnabled: true,
-  userBlockTriggerMode: "instant",
-  userBlockHoverHintEnabled: true,
-  blockedUids: [],
-  hideComment: false,
-  hideImgComment: false,
-  hideDccon: false,
-  hideTextCon: false,
-  hideMainEnabled: true,
-  hideGallEnabled: true,
-  hideSearchEnabled: true,
-  enabled: true,
-  galleryBlockEnabled: undefined,
-  builtinDcbestBlockEnabled: true,
-  blockMode: "smart",
-  quickBlockButtonPosition: "right-top",
-  quickBlockButtonPositionSavedAt: 0,
-  autoRefreshEnabled: false,
-  autoRefreshInterval: 60,
-  delay: 5,
-  showUidBadge: false,
-  showMemberIpInfo: true,
-  linkWarnEnabled: true,
-  hideDCGray: undefined,
-  previewEnabled: true,
-  previewLiteEnabled: true,
-  readPostsHighlightEnabled: true,
-  hideAnonymousEnabled: false,
-  hideForeignIpEnabled: false,
-  gamemecaBlockEnabled: true,
-  doryBlockEnabled: true,
-  noticeBlockEnabled: true,
-  compactListEnabled: false,
-  contentCenteringEnabled: false,
-  dcbQuickMenu: null,
-  userMemoEnabled: false,
-  userMemos: {},
-  [IMAGE_BLOCK_CONFIG_KEY]: IMAGE_BLOCK_CONFIG_DEFAULT,
-  [IMAGE_BLOCK_RECORD_KEY]: {},
-  [IMAGE_BLOCK_AUTHOR_TARGET_KEY]: [],
-  [IMAGE_ACCOUNT_RULE_KEY]: IMAGE_ACCOUNT_RULE_DEFAULT,
-  [DCCON_BLOCK_STATE_KEY]: DCCON_BLOCK_STATE_DEFAULT,
-  keywordBlockEnabled: false,
-  blockedKeywords: [],
-  keywordBlockTargets: KEYWORD_DEFAULT_TARGETS,
-  keywordBlockCategories: globalThis.DCBKeywordCategoryUI.normalize(),
-  keywordHideEnabled: false,
-  hiddenKeywords: [],
-  keywordHideTargets: KEYWORD_DEFAULT_TARGETS,
-  keywordHideCategories: globalThis.DCBKeywordCategoryUI.normalize(),
-  dcbMaskWriterNames: "off",
-  dcbShowWriterActivity: false,
-  dcbFontFamily: "Noto Sans KR",
-  dcbFontCustomFamily: "",
-  dcbFontScale: 100,
-  dcbApplyFontToDc: false
-};
+const DCCON_BLOCK_STATE_DEFAULT = DCBSettingsSchema.defaults.dcbDcconBlockState;
+const IMAGE_BLOCK_CONFIG_DEFAULT = DCBSettingsSchema.defaults.dcbImageBlockConfig;
+const normalizeImageAccountRules = DCBSettingsSchema.normalizeAccountRules;
+const BACKUP_KEYS = Object.keys(DCBSettingsSchema.defaults);
+const BACKUP_DEFAULTS = DCBSettingsSchema.defaults;
 
 const PERSISTENT_LOCAL_BACKUP_KEYS = [
   "quickBlockButtonPosition",
@@ -449,27 +319,13 @@ function setValue(el, value) {
   if (el) el.value = value;
 }
 
-function clampNumber(value, min, max, fallback) {
-  const n = Number(value);
-  if (!Number.isFinite(n)) return fallback;
-  return Math.max(min, Math.min(max, n));
-}
-
 function getGalleryBlockEnabled(conf = {}) {
   return typeof conf.galleryBlockEnabled === "boolean"
     ? conf.galleryBlockEnabled
     : !!conf.enabled;
 }
 
-const QUICK_BLOCK_POSITION_VALUES = new Set([
-  "right-top",
-  "right-middle",
-  "right-bottom",
-  "left-top",
-  "left-middle",
-  "left-bottom",
-  "hidden"
-]);
+const QUICK_BLOCK_POSITION_VALUES = new Set(DCBSettingsSchema.choices.quickBlockButtonPosition);
 
 const QUICK_BLOCK_POSITION_KEY = "quickBlockButtonPosition";
 const QUICK_BLOCK_POSITION_SAVED_AT_KEY = "quickBlockButtonPositionSavedAt";
@@ -706,14 +562,14 @@ function refreshOptionDcThemeState() {
 }
 
 function updateDelay(value) {
-  const num = clampNumber(value, 0, 10, 5);
+  const num = DCBSettingsSchema.numberInput('delay',value);
   setValue(delayNumEl, num);
   setValue(delayRangeEl, num);
   chrome.storage.sync.set({ delay: num });
 }
 
 function updateAutoRefreshInterval(value) {
-  const num = Math.round(clampNumber(value, 10, 600, 60) / 10) * 10;
+  const num = DCBSettingsSchema.numberInput('autoRefreshInterval',value);
   setValue(autoRefreshIntervalNumEl, num);
   setValue(autoRefreshIntervalRangeEl, num);
   chrome.storage.sync.set({ autoRefreshInterval: num });
@@ -795,28 +651,6 @@ function normalizeImageAuthorTargets(value) {
   return out;
 }
 
-function normalizeImageAccountRules(value) {
-  const source = value && typeof value === "object" ? value : {};
-  const int = (input, fallback, min, max) => {
-    const parsed = Number.parseInt(input, 10);
-    return Number.isFinite(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
-  };
-  return {
-    enabled: source.enabled === true,
-    blockPosts: source.blockPosts !== false,
-    blockComments: source.blockComments !== false,
-    ageRuleEnabled: false,
-    maxPublicAgeDays: int(source.maxPublicAgeDays, IMAGE_ACCOUNT_RULE_DEFAULT.maxPublicAgeDays, 0, 3650),
-    postRuleEnabled: source.postRuleEnabled !== false,
-    minPostCount: int(source.minPostCount, IMAGE_ACCOUNT_RULE_DEFAULT.minPostCount, 0, 1_000_000),
-    commentRuleEnabled: source.commentRuleEnabled !== false,
-    minCommentCount: int(source.minCommentCount, IMAGE_ACCOUNT_RULE_DEFAULT.minCommentCount, 0, 1_000_000),
-    activityMatchMode: source.activityMatchMode === "any" ? "any" : "both",
-    holdWhileChecking: source.holdWhileChecking === true,
-    cacheHours: int(source.cacheHours, IMAGE_ACCOUNT_RULE_DEFAULT.cacheHours, 24, 168)
-  };
-}
-
 function normalizeDcconBlockState(value) {
   if (globalThis.DCBDcconBlockStore?.normalizeState) {
     return DCBDcconBlockStore.normalizeState(value);
@@ -862,10 +696,7 @@ function sanitizeImport(raw) {
 }
 
 function normalizeReadPostsHighlightValue(value) {
-  if (typeof value === "boolean") return value;
-  if (value === 1 || (typeof value === "string" && value.trim().toLowerCase() === "true")) return true;
-  if (value === 0 || (typeof value === "string" && value.trim().toLowerCase() === "false")) return false;
-  return true;
+  return DCBSettingsSchema.normalize('readPostsHighlightEnabled',value);
 }
 
 function downloadJson(filename, data) {
@@ -978,6 +809,7 @@ function parseBackupPayload(raw) {
       IMAGE_BLOCK_AUTHOR_TARGET_KEY,
       DCCON_BLOCK_STATE_KEY
     ].forEach((key) => delete sync[key]);
+    normalizeBackupFields(sync);
     if (Object.prototype.hasOwnProperty.call(sync, IMAGE_BLOCK_CONFIG_KEY)) {
       sync[IMAGE_BLOCK_CONFIG_KEY] = normalizeImageBlockConfig(sync[IMAGE_BLOCK_CONFIG_KEY]);
     }
@@ -993,6 +825,7 @@ function parseBackupPayload(raw) {
       if (Object.prototype.hasOwnProperty.call(localSource, key)) local[key] = localSource[key];
     });
 
+    Object.assign(local, DCBSettingsSchema.normalizePatch(local,true));
     if (Object.prototype.hasOwnProperty.call(local, QUICK_BLOCK_POSITION_KEY)) {
       local[QUICK_BLOCK_POSITION_KEY] = normalizeQuickBlockPosition(local[QUICK_BLOCK_POSITION_KEY]);
       local[QUICK_BLOCK_POSITION_SAVED_AT_KEY] = quickBlockPositionTimestamp(local[QUICK_BLOCK_POSITION_SAVED_AT_KEY])
@@ -1026,15 +859,15 @@ function parseBackupPayload(raw) {
     }
 
     if (!Object.keys(sync).length && !Object.keys(local).length && !blockedUids?.length) throw new Error("empty");
-    normalizeBackupFields(sync);
     return { sync: DCBDcbestSettings.normalizePatch(sync), local, blockedUids };
   }
 
   // 7.3.38 이하 백업 파일도 그대로 불러올 수 있게 유지한다.
   const legacy = sanitizeImport(raw);
   const local = {};
-  const sync = DCBDcbestSettings.normalizePatch({ ...legacy });
+  const sync = { ...legacy };
   normalizeBackupFields(sync);
+  DCBDcbestSettings.normalizePatch(sync);
   const blockedUids = Object.prototype.hasOwnProperty.call(sync, "blockedUids") ? sync.blockedUids : null;
 
   if (blockedUids !== null && (!Array.isArray(blockedUids) || !blockedUids.every((value) => typeof value === "string"))) {
@@ -1067,15 +900,9 @@ function parseBackupPayload(raw) {
 }
 
 function normalizeBackupFields(sync) {
-  for (const input of optionalControls) {
-    if (Object.hasOwn(sync,input.id) && !validOptionalValue(input,sync[input.id])) throw Error('invalid-option');
-  }
+  Object.assign(sync,DCBSettingsSchema.normalizePatch(sync,true));
   for (const key of ['keywordBlockCategories','keywordHideCategories']) {
     if (Object.hasOwn(sync,key)) sync[key] = DCBKeywordCategoryUI.normalize(sync[key]);
-  }
-  if (Object.hasOwn(sync,'readPostsHighlightEnabled')) sync.readPostsHighlightEnabled = normalizeReadPostsHighlightValue(sync.readPostsHighlightEnabled);
-  for (const key of ['blockedIds','dcbestBlockedIds','blockedKeywords','hiddenKeywords','removeSelectors','removeSelectorsGall','removeSelectorsSearch']) {
-    if (Object.hasOwn(sync,key) && (!Array.isArray(sync[key]) || !sync[key].every(v => typeof v === 'string'))) throw Error('invalid-list');
   }
   for (const key of ['__proto__','prototype','constructor']) delete sync[key];
 }
@@ -2257,8 +2084,7 @@ const optionalControls = ['repeatCommentsEnabled', 'repeatCommentsCount', 'repea
   .map(id => document.getElementById(id)).filter(Boolean);
 
 function validOptionalValue(input, value) {
-  return input.type === 'checkbox' ? typeof value === 'boolean'
-    : Number.isInteger(value) && value >= Number(input.min) && value <= Number(input.max);
+  return DCBSettingsSchema.valid(input.id,value);
 }
 
 function displayOptionalControl(input, value) {
@@ -2583,7 +2409,7 @@ const instantSettings = UI_SETTINGS_CACHE?.read?.(BACKUP_DEFAULTS) || BACKUP_DEF
 applyOptionsSettings(instantSettings, { refreshAsync: false });
 
 function finishInitialSettingsLoad(conf = {}) {
-  const merged = { ...BACKUP_DEFAULTS, ...(conf || {}) };
+  const merged = { ...BACKUP_DEFAULTS, ...DCBSettingsSchema.normalizePatch(conf) };
   if (typeof merged.userBlockEnabled !== "boolean" && typeof merged.hideDCGray === "boolean") {
     merged.userBlockEnabled = merged.hideDCGray;
     chrome.storage.sync.set({ userBlockEnabled: merged.userBlockEnabled });
@@ -2605,6 +2431,7 @@ renderMemoList();
 
 /* 다른 탭/팝업 변경 반영 */
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'sync') changes = DCBSettingsSchema.normalizeChanges(changes);
   if (area === "local" && globalThis.DCBUserBlockStore?.isRelevantChange?.(changes)) {
     if (uidListMutationInFlight) uidListRefreshPending = true;
     else refreshUidList(80);
@@ -2778,26 +2605,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 (() => {
   const CONFIG_KEY = "dcbImageBlockConfig";
   const UI_CACHE = globalThis.DCBUiSettingsCache;
-  const DEFAULTS = Object.freeze({
-    enabled: false,
-    hideMemberImages: true,
-    hideGuestImages: true,
-    toolbar: false,
-    blurAnonymous: false,
-    blurSemi: false,
-    blurNew: false,
-    blurFixed: false,
-    blurManager: false,
-    normalPost: false,
-    recommendedPost: false,
-    skipSmall: false,
-    minWidth: 160,
-    minHeight: 160,
-    tallImage: false,
-    maxHeight: 1200,
-    shortcuts: false,
-    hideBlockedNotice: false
-  });
+  const DEFAULTS = DCBSettingsSchema.defaults.dcbImageBlockConfig;
 
   const ui = {
     enabled: document.getElementById("mediaShieldEnabled"),

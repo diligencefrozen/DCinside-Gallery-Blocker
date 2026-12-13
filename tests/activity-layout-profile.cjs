@@ -20,6 +20,8 @@ const [root,out]=process.argv.slice(2);
       window.start=performance.now();window.mutations=0;
       new MutationObserver(rs=>mutations+=rs.length).observe(document.body,{subtree:true,attributes:true,childList:true});
     },{n,mode});
+    const schema=path.resolve(root,'src/shared/settings-schema.js');
+    if(fs.existsSync(schema))await page.addScriptTag({path:schema});
     for(const f of ['shared/dom-mutation-bus','shared/keyword-matcher','content/list/list-filter','content/keyword/keyword-hider','content/image/image-account-filter','content/user/account-activity-blocker','content/image/image-blocker'])await page.addScriptTag({path:path.resolve(root,'src/'+f+'.js')});
     const row=await page.evaluate(async()=>{
       const frames=[];let response,previous=performance.now();

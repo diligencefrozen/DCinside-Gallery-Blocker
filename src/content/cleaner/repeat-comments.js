@@ -4,7 +4,9 @@
   if (!cache || globalThis.__DCB_REPEAT_COMMENTS__) return;
   globalThis.__DCB_REPEAT_COMMENTS__ = true;
 
-  const defaults = { repeatCommentsEnabled: false, repeatCommentsCount: 3, repeatCommentsLength: 5 };
+  const schema = globalThis.DCBSettingsSchema;
+  const {repeatCommentsEnabled=false,repeatCommentsCount=3,repeatCommentsLength=5} = schema?.defaults || {};
+  const defaults = {repeatCommentsEnabled,repeatCommentsCount,repeatCommentsLength};
   const lists = '.cmt_list, #dcb-preview-overlay .dcbpv-comment-list, #dcb-preview-lite .dcbpv-comment-list';
   const bodies = '.cmt_txtbox .usertxt, .reply_txtbox .usertxt, .dcbpv-comment-item > .dcbpv-comment-body';
   const folded = new Map();
@@ -91,7 +93,7 @@
 
   function apply(values) {
     const valid = (value, min, max, fallback) => Number.isInteger(value) && value >= min && value <= max ? value : fallback;
-    settings = {
+    settings = schema ? schema.normalizePatch(values) : {
       repeatCommentsCount: valid(values.repeatCommentsCount, 2, 10, 3),
       repeatCommentsLength: valid(values.repeatCommentsLength, 1, 50, 5)
     };

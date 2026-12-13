@@ -13,7 +13,7 @@
   if (globalThis.DCBContentScriptProfiles) return;
 
   globalThis.DCBContentScriptProfiles = Object.freeze({
-    version: 17,
+    version: 18,
     chrome: Object.freeze([
     {
         "id": "dcb-profile-chrome-00",
@@ -23,7 +23,7 @@
         ],
         "persistAcrossSessions": true,
         "js": [
-            "src/shared/runtime-settings-cache.js",
+            "src/shared/settings-schema.js", "src/shared/runtime-settings-cache.js",
             "src/shared/startup-scheduler.js",
             "src/shared/dom-mutation-bus.js",
             "src/content/appearance/font-config.js",
@@ -83,7 +83,7 @@
         ],
         "persistAcrossSessions": true,
         "js": [
-            "src/shared/runtime-settings-cache.js",
+            "src/shared/settings-schema.js", "src/shared/runtime-settings-cache.js",
             "src/shared/dom-mutation-bus.js",
             "src/content/image/image-account-filter.js",
             "src/content/user/account-activity-blocker.js"
@@ -356,7 +356,7 @@
         ],
         "persistAcrossSessions": true,
         "js": [
-            "src/shared/runtime-settings-cache.js",
+            "src/shared/settings-schema.js", "src/shared/runtime-settings-cache.js",
             "src/shared/dom-mutation-bus.js",
             "src/content/cleaner/cleaner-gamemeca.js"
         ],
@@ -377,7 +377,7 @@
         ],
         "persistAcrossSessions": true,
         "js": [
-            "src/shared/runtime-settings-cache.js",
+            "src/shared/settings-schema.js", "src/shared/runtime-settings-cache.js",
             "src/shared/dom-mutation-bus.js",
             "src/content/cleaner/cleaner-dory.js"
         ],
@@ -418,7 +418,7 @@
         ],
         "persistAcrossSessions": true,
         "js": [
-            "src/shared/runtime-settings-cache.js",
+            "src/shared/settings-schema.js", "src/shared/runtime-settings-cache.js",
             "src/shared/startup-scheduler.js",
             "src/shared/dom-mutation-bus.js",
             "src/content/user/writer-layout.js",
@@ -522,7 +522,7 @@
             "*://gall.dcinside.com/person/board/view*"
         ],
         "persistAcrossSessions": true,
-        "js": ["src/shared/runtime-settings-cache.js", "src/shared/dom-mutation-bus.js", "src/content/image/image-blocker.js", "src/content/list/read-posts.js"],
+        "js": ["src/shared/settings-schema.js", "src/shared/runtime-settings-cache.js", "src/shared/dom-mutation-bus.js", "src/content/image/image-blocker.js", "src/content/list/read-posts.js"],
         "runAt": "document_start",
         "allFrames": false
     }
@@ -536,7 +536,7 @@
         ],
         "persistAcrossSessions": true,
         "js": [
-            "src/shared/runtime-settings-cache.js",
+            "src/shared/settings-schema.js", "src/shared/runtime-settings-cache.js",
             "src/shared/startup-scheduler.js",
             "src/shared/dom-mutation-bus.js",
             "src/content/appearance/font-config.js",
@@ -560,7 +560,7 @@
         ],
         "persistAcrossSessions": true,
         "js": [
-            "src/shared/runtime-settings-cache.js",
+            "src/shared/settings-schema.js", "src/shared/runtime-settings-cache.js",
             "src/shared/dom-mutation-bus.js",
             "src/content/image/image-account-filter.js",
             "src/content/user/account-activity-blocker.js"

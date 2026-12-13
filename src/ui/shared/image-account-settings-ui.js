@@ -3,48 +3,12 @@
 
   const STORAGE_KEY = "dcbImageAccountRules";
   const CACHE_KEY = "dcbImageAccountSignalCache";
-  const DEFAULTS = Object.freeze({
-    enabled: false,
-    blockPosts: true,
-    blockComments: true,
-    ageRuleEnabled: false,
-    maxPublicAgeDays: 30,
-    postRuleEnabled: true,
-    minPostCount: 5,
-    commentRuleEnabled: true,
-    minCommentCount: 10,
-    activityMatchMode: "both",
-    holdWhileChecking: false,
-    cacheHours: 72
-  });
+  const DEFAULTS = DCBSettingsSchema.defaults.dcbImageAccountRules;
+  const normalize = DCBSettingsSchema.normalizeAccountRules;
 
   const roots = Array.from(document.querySelectorAll("[data-account-activity-settings],[data-image-account-settings]"));
   const uiCache = globalThis.DCBUiSettingsCache;
   if (!roots.length) return;
-
-  function integer(value, fallback, min, max) {
-    const parsed = Number.parseInt(value, 10);
-    if (!Number.isFinite(parsed)) return fallback;
-    return Math.min(max, Math.max(min, parsed));
-  }
-
-  function normalize(value = {}) {
-    const source = value && typeof value === "object" ? value : {};
-    return {
-      enabled: source.enabled === true,
-      blockPosts: source.blockPosts !== false,
-      blockComments: source.blockComments !== false,
-      ageRuleEnabled: false,
-      maxPublicAgeDays: integer(source.maxPublicAgeDays, DEFAULTS.maxPublicAgeDays, 0, 3650),
-      postRuleEnabled: source.postRuleEnabled !== false,
-      minPostCount: integer(source.minPostCount, DEFAULTS.minPostCount, 0, 1_000_000),
-      commentRuleEnabled: source.commentRuleEnabled !== false,
-      minCommentCount: integer(source.minCommentCount, DEFAULTS.minCommentCount, 0, 1_000_000),
-      activityMatchMode: source.activityMatchMode === "any" ? "any" : "both",
-      holdWhileChecking: false,
-      cacheHours: integer(source.cacheHours, DEFAULTS.cacheHours, 24, 168)
-    };
-  }
 
   function field(root, name) {
     return root.querySelector(`[data-account-field="${name}"]`);
@@ -57,25 +21,19 @@
     node.style.color = error ? "#ff9b9b" : "#9dd6a5";
   }
 
+  const rendered = new WeakMap();
   function read(root) {
-    return normalize({
-      enabled: field(root, "enabled")?.checked === true,
-      blockPosts: field(root, "blockPosts")?.checked === true,
-      blockComments: field(root, "blockComments")?.checked === true,
-      ageRuleEnabled: field(root, "ageRuleEnabled")?.checked === true,
-      maxPublicAgeDays: field(root, "maxPublicAgeDays")?.value,
-      postRuleEnabled: field(root, "postRuleEnabled")?.checked === true,
-      minPostCount: field(root, "minPostCount")?.value,
-      commentRuleEnabled: field(root, "commentRuleEnabled")?.checked === true,
-      minCommentCount: field(root, "minCommentCount")?.value,
-      activityMatchMode: field(root, "activityMatchMode")?.value,
-      holdWhileChecking: field(root, "holdWhileChecking")?.checked === true,
-      cacheHours: DEFAULTS.cacheHours
-    });
+    const next = {...(rendered.get(root) || DEFAULTS)};
+    for (const input of root.querySelectorAll('[data-account-field]')) {
+      const key = input.dataset.accountField;
+      if (Object.hasOwn(DEFAULTS,key)) next[key] = input.type === "checkbox" ? input.checked : input.value;
+    }
+    return normalize(next);
   }
 
   function render(root, settings) {
     const value = normalize(settings);
+    rendered.set(root,value);
     const assignments = {
       enabled: value.enabled,
       blockPosts: value.blockPosts,

@@ -98,7 +98,7 @@
         "*://gall.dcinside.com/person/board/lists*", "*://gall.dcinside.com/person/board/view*"
       ],
       "js": [
-        "src/shared/block-stats.js", "src/shared/runtime-settings-cache.js", "src/shared/dom-mutation-bus.js",
+        "src/shared/block-stats.js", "src/shared/settings-schema.js", "src/shared/runtime-settings-cache.js", "src/shared/dom-mutation-bus.js",
         "src/content/image/image-account-filter.js", "src/content/user/account-activity-blocker.js",
         "src/content/appearance/content-centering.js"
       ],

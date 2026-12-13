@@ -25,7 +25,7 @@ for(const [engine,type] of Object.entries({chromium,firefox})) test(engine+' act
     window.change=patch=>{Object.assign(sync,patch);for(const f of listeners)f(Object.fromEntries(Object.entries(patch).map(([k,v])=>[k,{newValue:v}])),'sync')};
   });
   await page.addStyleTag({path:'src/content/appearance/writer-layout.css'});
-  for(const f of ['shared/dom-mutation-bus','shared/keyword-matcher','content/user/writer-layout','content/image/image-account-filter','content/user/account-activity-blocker','content/image/image-blocker']) await page.addScriptTag({path:'src/'+f+'.js'});
+  for(const f of ['shared/settings-schema','shared/dom-mutation-bus','shared/keyword-matcher','content/user/writer-layout','content/image/image-account-filter','content/user/account-activity-blocker','content/image/image-blocker']) await page.addScriptTag({path:'src/'+f+'.js'});
   await page.waitForSelector('td.gall_tit > .dcb-activity-badge');
   await page.waitForSelector('.cmt_info > .fr > .dcb-activity-badge');
   assert.equal(await page.locator('.gall_writer .dcb-activity-badge').count(),0);

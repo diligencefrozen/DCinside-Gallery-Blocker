@@ -6876,7 +6876,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
 
   /* 미리보기 라이트: 제목/댓글 수 hover, 기존 우클릭 미리보기와 독립된 읽기 표면. */
-  const LITE_DELAY_MS = 600;
+  const LITE_DELAY_MS = globalThis.DCBSettingsSchema?.liteDelayMs ?? 600;
   const LITE_ID = "dcb-preview-lite";
   const LITE_READ_GAP_MS = 5000;
   let liteLastRequestAt = 0;

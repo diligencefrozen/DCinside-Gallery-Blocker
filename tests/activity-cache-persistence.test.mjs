@@ -50,6 +50,7 @@ function fixture(beforeSet=async()=>{}) {
     clearTimeout(id){timers.delete(id);},
     queueMicrotask,Date,console
   });
+  vm.runInContext(fs.readFileSync(new URL('../src/shared/settings-schema.js',import.meta.url),'utf8'),context);
   vm.runInContext(source,context);
   return {api:context.DCBAccountActivityFilter,data,writes,requests,timers};
 }

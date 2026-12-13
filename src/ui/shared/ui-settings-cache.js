@@ -6,6 +6,17 @@
   "use strict";
   if (globalThis.DCBUiSettingsCache) return;
 
+
+  const schema = globalThis.DCBSettingsSchema;
+  if (schema) {
+    for (const node of document.querySelectorAll('[data-dcb-lite-delay]')) node.textContent = schema.liteDelayMs / 1000 + '초';
+    for (const [key,{min,max,step}] of Object.entries(schema.ranges)) {
+      for (const suffix of ['', 'Num', 'Range']) {
+        const element = document.getElementById(key + suffix);
+        if (element?.matches('input[type=number],input[type=range]')) Object.assign(element,{min,max,step});
+      }
+    }
+  }
   const CACHE_KEY = "dcb:ui-sync-settings:v1";
   let snapshot = {};
   let initialSyncSettled = false;
@@ -31,7 +42,7 @@
   }
 
   function read(defaults = {}) {
-    return { ...safeObject(defaults), ...snapshot };
+    return { ...safeObject(defaults), ...(schema?.normalizePatch(snapshot) || snapshot) };
   }
 
   function replace(value) {
@@ -154,7 +165,7 @@
     initialSyncSettled = true;
     initialDirtyKeys.clear();
     persist();
-    return { ...snapshot };
+    return read();
   }
 
   load();

@@ -35,8 +35,7 @@
   let lastStatus = "대기 중";
   let consecutiveFailures = 0;
 
-  const MIN_INTERVAL = 10;
-  const MAX_INTERVAL = 600;
+  const {min:MIN_INTERVAL,max:MAX_INTERVAL} = globalThis.DCBSettingsSchema?.ranges.autoRefreshInterval || {min:10,max:600};
   const MAX_IMPORT_ROWS = 50;
   const REQUEST_TIMEOUT_MS = 12_000;
   const PERMIT_MESSAGE_TIMEOUT_MS = 3_000;
