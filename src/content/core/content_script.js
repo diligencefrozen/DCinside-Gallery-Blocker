@@ -5067,7 +5067,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const list = overlay?.querySelector?.(".dcbpv-comment-list");
     if (!list) return;
 
-    const rows = list.querySelectorAll(":scope > .dcbpv-comment-item");
+    const rows = commentRowsInSourceOrder(list);
     const inherited = new Set();
     if (list.dataset.userBlockReplyMode === "hide") {
       const byId = new Map();
@@ -5385,6 +5385,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     cascadePreviewBlockedReplies(overlay);
     summarizeHiddenComments(overlay);
     updatePreviewThreadDesign(overlay);
+    refreshCommentOrder(commentsSection);
     addPreviewPhase("processMs", processStartedAt, trace);
     if (lastPreviewTrace?.key === trace?.key) lastPreviewTrace = { ...trace };
     reveal();
@@ -5506,10 +5507,91 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return models;
   }
 
+  // Keep native rows (and their reveal controls) alive. An ambiguous thread
+  // stays in server order, even if a later page introduces the ambiguity.
+  const commentOrders = new WeakMap();
+  function commentRowsInSourceOrder(list){
+    const rows = [...list.querySelectorAll(':scope > .dcbpv-comment-item')];
+    const state = commentOrders.get(list.closest('.dcbpv-comments'));
+    if (!state?.sorted) return rows;
+    for (const row of rows) if (!state.order.has(row)) state.order.set(row,state.serial++);
+    return rows.sort((a,b)=>state.order.get(a)-state.order.get(b));
+  }
+  function refreshCommentOrder(section){
+    if (!section) return;
+    const list = section.querySelector('.dcbpv-comment-html > .dcbpv-comment-list');
+    let state = commentOrders.get(section);
+    if (!list || list.childElementCount < 2) {
+      if (state) state.select.hidden = true;
+      return;
+    }
+    if (!state) {
+      const header = section.querySelector('.dcbpv-comments-header,.dcb-lite-comments-heading');
+      if (!header) return;
+      const select = document.createElement('select');
+      select.className = 'dcbpv-order';
+      select.setAttribute('aria-label','불러온 댓글 정렬');
+      select.title = '불러온 댓글을 원댓글 번호순으로 정렬합니다. 답글은 원댓글과 함께 이동합니다.';
+      for (const [label,value] of [['기본순','source'],['최신순','newest'],['등록순','oldest']]) {
+        select.add(new Option(label,value));
+      }
+      select.style.cssText = 'font:12px system-ui;color:inherit;background:transparent;border:1px solid #94a3b8;border-radius:5px;padding:4px;max-width:100%;margin:0 4px';
+      if (header.matches('h4')) header.after(select);
+      else header.insertBefore(select,header.querySelector('.dcbpv-comments-actions'));
+      state = {select,order:new WeakMap(),serial:0};
+      commentOrders.set(section,state);
+      select.onchange = ()=>refreshCommentOrder(section);
+    }
+    const {select,order} = state;
+    const rows = [...list.querySelectorAll(':scope > .dcbpv-comment-item')];
+    for (const row of rows) if (!order.has(row)) order.set(row,state.serial++);
+    const original = state.sorted ? rows.slice().sort((a,b)=>order.get(a)-order.get(b)) : rows;
+    const threads = [];
+    const ids = new Set();
+    let group;
+    const clear = original.every(row=>{
+      const {dcbpvNativeId:id,dcbpvNativeParent:parent,dcbpvNativeRoot:root,dcbThreadDepth:depth} = row.dataset;
+      if (!/^[1-9]\d*$/.test(id || '') || ids.has(id)) return false;
+      ids.add(id);
+      if (parent || root || +depth>0 || +row.dataset.dcbpvNativeDepth>0 || previewCommentIsReplyRow(row)) {
+        if (!group || parent && !group.members.has(parent) || root && root!==group.id) return false;
+      } else {
+        group = {id,members:new Set(),rows:[]};
+        threads.push(group);
+      }
+      group.members.add(id);
+      group.rows.push(row);
+      return true;
+    });
+    if (!clear || threads.length<2) select.value = 'source';
+    select.hidden = !clear || threads.length<2;
+    if (!state.sorted && select.value === 'source') return;
+    state.sorted = select.value !== 'source';
+    const direction = select.value === 'newest' ? -1 : 1;
+    if (state.sorted) threads.sort((a,b)=>direction*(a.id.length-b.id.length || a.id.localeCompare(b.id)));
+    const target = state.sorted ? threads.flatMap(t=>t.rows) : original;
+    if (target.every((row,i)=>row===rows[i])) return;
+    const active = list.contains(document.activeElement) ? document.activeElement : null;
+    const scroller = section.closest('.dcbpv-scroll,.dcb-lite-body');
+    const top = scroller?.scrollTop;
+    let cursor = rows[0];
+    for (const row of target) {
+      const sibling = row.nextElementSibling;
+      const end = sibling?.matches('.dcbpv-filter-note') ? sibling : row;
+      if (cursor===row) cursor=end.nextElementSibling;
+      else {
+        list.insertBefore(row,cursor);
+        if (end!==row) list.insertBefore(end,cursor);
+      }
+    }
+    active?.focus({preventScroll:true});
+    if (scroller) scroller.scrollTop=top;
+  }
+
   function updatePreviewThreadDesign(overlay){
     const list = overlay.querySelector(".dcbpv-comment-list");
     if (!list) return;
-    const models = buildPreviewThreadModel([...list.querySelectorAll(":scope > .dcbpv-comment-item")]);
+    const models = buildPreviewThreadModel(commentRowsInSourceOrder(list));
     models.forEach(({ row, depth, source }) => {
       if (row.dataset.dcbThreadSource !== source) row.dataset.dcbThreadSource = source;
       if (row.dataset.dcbThreadDepth !== String(depth)) row.dataset.dcbThreadDepth = String(depth);
@@ -7237,6 +7319,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       summarizeHiddenComments(rows,raw.size-visible);
       focused?.button?.focus({preventScroll:true});
       preparePreviewPresentation(rows);
+      refreshCommentOrder(section);
       syncCommentClock(state.card,conf);
       if(conf.showUidBadge)addUidBadges(rows);
       if(conf.showMemberIpInfo!==false)refreshPreviewMemberIpBadges(rows);
@@ -7403,7 +7486,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if(state.card.contains(document.activeElement))state.anchor.closest('a')?.focus({preventScroll:true});
       cancelLitePreview();
     }else if(event.key==='Tab' && !event.shiftKey && (state.anchor.contains(event.target) || event.target===document.body)){
-      const button=state.card.querySelector('button.dcb-lite-reveal');
+      const button=state.card.querySelector('button.dcb-lite-reveal') || state.card.querySelector('select.dcbpv-order:not([hidden])');
       if(button){event.preventDefault();button.focus({preventScroll:true});}
     }
   },true);
@@ -7429,7 +7512,20 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   document.addEventListener("keydown", (event) => {
     const overlay = document.getElementById(OVERLAY_ID);
-    if (event.isComposing || event.keyCode === 229 || (event.key === "Escape" && event.repeat)) return;
+    if (!overlay || event.defaultPrevented || event.isComposing || event.keyCode === 229 || (event.key === "Escape" && event.repeat)) return;
+    if (event.key === 'Escape' && previewComposer?.pickerOpen) {
+      event.preventDefault();
+      event.stopPropagation();
+      previewComposer.frame.contentDocument?.querySelector('#dcbpv-picker-header button')?.click();
+      return;
+    }
+    const menu = overlay.querySelector('[data-dcbpv-user-menu]');
+    if (event.key === 'Escape' && menu && !document.getElementById(SHARE_ID)) {
+      event.preventDefault();
+      event.stopPropagation();
+      closePreviewUserMenu(overlay,true);
+      return;
+    }
     if (overlay && (event.key === 'Enter' || event.key === ' ') && !event.repeat && event.isTrusted &&
         event.target.matches?.('img,video.dcbpv-animated-media') && globalThis.DCBPhotoViewer?.open(event.target)) {
       event.preventDefault();
@@ -7448,9 +7544,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       }
     }
     if (event.key === "Tab" && overlay) {
-      const scope = document.getElementById(SHARE_ID) || overlay;
-      const focusable = [...scope.querySelectorAll("a[href],button,input,textarea,video[controls],iframe,[tabindex='0']")]
-        .filter((node) => !node.disabled && node.getClientRects().length && getComputedStyle(node).visibility !== "hidden");
+      const scope = document.getElementById(SHARE_ID) || menu || overlay;
+      const focusable = [...scope.querySelectorAll("a[href],button,input,textarea,select,video[controls],iframe,[tabindex='0']")]
+        .filter((node) => node.tabIndex>=0 && !node.disabled && !node.closest('[inert],[hidden],[aria-hidden=true]') &&
+          node.getClientRects().length && getComputedStyle(node).visibility !== "hidden");
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (!first) {
@@ -7458,25 +7555,27 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         overlay.querySelector(".dcbpv-panel")?.focus();
       } else if (event.shiftKey && (document.activeElement === first || !scope.contains(document.activeElement))) {
         event.preventDefault();
-        last.focus();
+        last.focus({preventScroll:true});
       } else if (!event.shiftKey && (document.activeElement === last || !scope.contains(document.activeElement))) {
         event.preventDefault();
-        first.focus();
+        first.focus({preventScroll:true});
       }
       return;
     }
     if ((event.key === "Enter" || event.key === " ") && event.target?.closest?.(".dcbpv-writer-ref .nickname")) {
       event.preventDefault();
+      if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
       const overlay = document.getElementById(OVERLAY_ID);
       if (overlay && currentPreviewData) openPreviewUserMenu(event.target.closest(".dcbpv-writer-ref .nickname"), currentPreviewData);
       return;
     }
     if (event.key === "Escape" && !event.isComposing && document.getElementById(OVERLAY_ID)) {
       event.preventDefault();
+      event.stopPropagation();
       const share = document.getElementById(SHARE_ID);
       if (share) {
         share.remove();
-        overlay.querySelector("[data-act='share']")?.focus();
+        overlay.querySelector("[data-act='share']")?.focus({preventScroll:true});
         return;
       }
       if (closePreviewUserMenu(overlay,true)) return;

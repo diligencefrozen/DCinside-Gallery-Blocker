@@ -682,7 +682,16 @@ const nativeDocument = require('./helpers/native-preview-document.cjs');
       await editor().locator('#dcbpv-selection button').click();
       assert.equal(await editor().locator('textarea[id^=memo_]').inputValue(),'첨부 전 초안');
       await editor().locator(kind==='dccon'?'.tx_dccon':'.tx_txtcon').click();await page.locator('.dcbpv-picker-open').waitFor();
-      await editor().locator('#dcbpv-picker-header button').press('Escape');await page.locator('.dcbpv-picker-open').waitFor({state:'hidden'});
+      const pickerBack=editor().locator('#dcbpv-picker-header button');
+      for (const init of [{repeat:true},{isComposing:true},{keyCode:229}]) {
+        await pickerBack.evaluate((button,init)=>button.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,...init})),init);
+        assert.ok(await pickerBack.isVisible());
+      }
+      if (kind==='txtcon') {
+        await page.locator('.dcbpv-header [data-act=close]').focus();
+        await page.keyboard.press('Escape');
+      } else await pickerBack.press('Escape');
+      await page.locator('.dcbpv-picker-open').waitFor({state:'hidden'});
       assert.equal(await page.locator('.dcbpv-composer').count(),1,'Escape closes only the picker');assert.equal(writes.length,0);
       await close();checks++;
     }

@@ -407,7 +407,10 @@ async function previewCommentInPage(request) {
     };
     doc.addEventListener('keydown',event=>{
       if(!session.pickerOpen)return;
-      if(event.key==='Escape'&&!event.isComposing){event.preventDefault();event.stopImmediatePropagation();closePicker();}
+      if(event.key==='Escape'&&!event.isComposing&&event.keyCode!==229){
+        event.preventDefault();event.stopImmediatePropagation();
+        if(!event.repeat)closePicker();
+      }
       if(event.key==='Tab'){const nodes=[...surface.querySelectorAll('button,input,textarea,select,a[href],[tabindex="0"]')].filter(node=>!node.disabled&&node.getClientRects().length);const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&doc.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&doc.activeElement===last){event.preventDefault();first?.focus();}}
     },true);
     // Capture native selection before its delegated handler can submit/retry.
@@ -449,7 +452,10 @@ async function previewCommentInPage(request) {
     input.addEventListener('input', sendDraft);
     box.addEventListener('keydown', event => {
       if (event.key === 'Enter') event.stopPropagation();
-      if (event.key === 'Escape' && !event.isComposing) { event.preventDefault(); notify('escape'); }
+      if (event.key === 'Escape' && !event.isComposing && event.keyCode!==229 && !event.repeat && !event.defaultPrevented) {
+        event.preventDefault();
+        notify('escape');
+      }
     });
     let lastHeight = 0, resizing = false, resizeFrame = 0, authWatch = 0, disposed = false, lastMetadata = '', metadataDirty = false, authDiscoveryDirty = true;
     const expose = node => {

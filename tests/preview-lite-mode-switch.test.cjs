@@ -64,12 +64,38 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
       assert.equal(await card.locator('.dcb-lite-votes').count(), mode === 'article' ? 1 : 0);
     }
     await hover('#comments .reply_num', 'comments');
+    const sortedIds = root => root.locator('.dcbpv-comment-item').evaluateAll(rows=>rows.map(r=>r.dataset.dcbpvNativeId));
+    const sort = (root,value) => root.getByRole('combobox',{name:'불러온 댓글 정렬'}).selectOption(value);
+    await sort(card,'newest');
+    assert.deepEqual(await sortedIds(card),['2','1']);
+    await sort(card,'oldest');
+    assert.deepEqual(await sortedIds(card),['1','2']);
     assert.deepEqual(await card.locator('.dcbpv-time').allTextContents(),['2분 전','2026.02.30 12:00:00']);
     const exact = await card.locator('.dcbpv-time').first().getAttribute('title');
     assert.match(exact,/T.*Z$/);
     await page.clock.fastForward(60000);
     assert.equal(await card.locator('.dcbpv-time').first().textContent(),'3분 전');
     assert.equal(await card.locator('.dcbpv-time').first().getAttribute('title'),exact);
+    // Simulate appending a reply and another root after a sort.
+    await sort(card,'newest');
+    await card.locator('.dcbpv-comment-list').evaluate(list=>{
+      const reply=list.lastElementChild.cloneNode(true);
+      reply.dataset.dcbpvNativeId='10';
+      reply.dataset.dcbpvNativeParent='2';
+      const root=list.lastElementChild.cloneNode(true);
+      root.dataset.dcbpvNativeId='11';
+      list.append(reply,root);
+      window.savedReply=reply;
+    });
+    await sort(card,'oldest');
+    assert.deepEqual(await sortedIds(card),['1','2','10','11']);
+    await sort(card,'newest');
+    assert.deepEqual(await sortedIds(card),['11','2','10','1']);
+    assert.ok(await page.evaluate(()=>window.savedReply.isConnected));
+    await card.locator('.dcbpv-comment-list').evaluate(list=>list.append(list.lastElementChild.cloneNode(true)));
+    await sort(card,'oldest');
+    assert.deepEqual(await sortedIds(card),['1','2','10','11','1']);
+    assert.ok(await card.locator('.dcbpv-order').isHidden());
     assert.equal((await reads()).length, 2);
     assert.equal(new URL((await reads())[0].url).hash, '');
     await hover('#title', 'article');
@@ -103,6 +129,9 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
       assert.equal(await overlay.locator('.dcbpv-vote').count(), mode === 'article' ? 1 : 0);
       assert.equal(await card.count(), 0);
       if (mode === 'comments') {
+        await sort(overlay,'newest');
+        assert.deepEqual(await sortedIds(overlay),['2','1']);
+        await sort(overlay,'source');
         assert.deepEqual(await overlay.locator('.dcbpv-time').allTextContents(),['2분 전','2026.02.30 12:00:00']);
         assert.deepEqual(await overlay.locator('.dcbpv-comment-badge').allTextContents(),['글쓴이']);
         await page.evaluate(()=>window.nextId='3');
@@ -139,6 +168,8 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     await writer.click();
     const menu=overlay.locator('[data-dcbpv-user-menu]');
     assert.equal(await menu.count(),1);
+    await page.keyboard.press('Tab');
+    assert.ok(await menu.evaluate(el=>el.contains(document.activeElement)));
     await page.keyboard.press('Escape');
     assert.equal(await menu.count(),0);
     assert.equal(await writer.evaluate(el=>el===document.activeElement),true);
