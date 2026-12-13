@@ -9,9 +9,9 @@ for (const engine of [chromium,firefox]) {
     const page=await browser.newPage();
     page.setDefaultTimeout(6000);
     const url='https://gall.dcinside.com/board/lists/?id=fixture&search_head=10&s_keyword=aa';
-    const row=(id,uid='stable')=>'<tr class="ub-content" data-no="'+id+'"><td class="gall_num">'+id+
+    const row=(id,uid='stable',views=1)=>'<tr class="ub-content" data-no="'+id+'"><td class="gall_num">'+id+
       '</td><td class="gall_tit"><a href="/board/view/?id=fixture&no='+id+'">Title</a></td>'+
-      '<td class="gall_writer" data-uid="'+uid+'"><span class="nickname">'+uid+'</span></td></tr>';
+      '<td class="gall_count">'+views+'</td><td class="gall_writer" data-uid="'+uid+'"><span class="nickname">'+uid+'</span></td></tr>';
     const list=(rows,n=1)=>'<table class="gall_list"><tbody>'+rows+'</tbody></table>'+
       '<div class="bottom_paging_box"><strong>'+n+'</strong><a href="'+url+'&page=2">2</a></div>';
     const initial=list(row(4)+row(3)+row(2)+row(1));
@@ -34,11 +34,13 @@ for (const engine of [chromium,firefox]) {
     await page.addScriptTag({path:'src/content/tools/auto-refresh.js'});
     await page.clock.runFor(10000);
     assert.deepEqual(await page.evaluate(()=>events),[]);
-    await page.evaluate(body=>window.response=body,list(row(4,'changed')+row(3)+
+    await page.evaluate(body=>window.response=body,list(row(4,'changed',9)+row(3)+
       '<tr class="ub-content deleted" data-no="2"><td class="gall_num">2</td><td class="gall_tit">삭제된 글입니다.</td></tr>'));
     await page.clock.runFor(10000);
     assert.deepEqual(await page.evaluate(()=>old.map(w=>w.isConnected)),[false,true,false,true]);
     assert.deepEqual(await page.evaluate(()=>events),[1]);
+    assert.equal(await page.locator('[data-no="4"] .gall_count').textContent(),'9');
+    assert.match(await page.locator('#dcb-auto-refresh-countdown').textContent(),/2개 글 변경 반영/);
     await page.evaluate(body=>{window.response=body;window.hold=true;},list(row(12),2));
     await page.locator('.bottom_paging_box a').click();
     await page.evaluate(()=>{

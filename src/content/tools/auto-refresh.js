@@ -414,8 +414,9 @@
       }
       if (live) {
         if (!matchesArticle(live,id)) continue;
-        if (updateWriter(live,row)) updated.push(live);
-        if (updateCounts(live,row)) changed++;
+        const writerChanged = updateWriter(live,row);
+        if (writerChanged) updated.push(live);
+        if (updateCounts(live,row) || writerChanged) changed++;
       } else if (freshRows.length < MAX_IMPORT_ROWS) {
         freshRows.push(row);
       }
@@ -423,7 +424,7 @@
     for (const row of removed) row.remove();
     if (updated.length || removed.length) {
       document.dispatchEvent(new CustomEvent('dcb-soft-refresh',{detail:{added:0,rows:updated,removed:removed.length}}));
-      changed+=updated.length+removed.length;
+      changed+=removed.length;
     }
     if (!freshRows.length) return { added: 0, message: changed ? changed + "개 글 변경 반영" : "새 글 없음" };
 
@@ -618,7 +619,7 @@
       } else {
         lastStatus = timedOut
           ? `갱신 시간 초과 (${consecutiveFailures}/${FAILURE_LIMIT})`
-          : `갱신 실패 (${consecutiveFailures}/${FAILURE_LIMIT}): ${error?.message || error}`;
+          : `갱신 실패 (${consecutiveFailures}/${FAILURE_LIMIT}) · 연결 상태를 확인해 주세요.`;
       }
     } finally {
       if (timeoutId) clearTimeout(timeoutId);
