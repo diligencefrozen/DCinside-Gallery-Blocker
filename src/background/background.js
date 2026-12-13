@@ -2888,8 +2888,10 @@ async function dcbFetchDcinsideHtml(rawUrl, options = {}) {
     } catch (_) {}
   }
 
+  let received = false;
   try {
     const response = await fetch(target.href, requestInit);
+    received = true;
     const text = await dcbReadBoundedText(response);
     return {
       ok: response.ok,
@@ -2905,6 +2907,7 @@ async function dcbFetchDcinsideHtml(rawUrl, options = {}) {
     return {
       ok: false,
       status: 0,
+      networkFailure: !received && !options.signal?.aborted && (error?.name === "AbortError" || error?.name === "TypeError"),
       error: message === "Failed to fetch"
         ? "DCinside HTML fetch가 차단되었습니다. manifest의 connect-src/host_permissions를 확인하세요."
         : message,

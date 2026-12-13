@@ -23,7 +23,7 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     await page.evaluate(() => {
       window.calls = [];
       const get = (defaults, cb) => {
-        const values = {...defaults,previewCommentBadges:true,previewRelativeTime:true};
+        const values = {...defaults,previewCommentBadges:true,previewRelativeTime:true,...window.rules};
         cb?.(values);
         return Promise.resolve(values);
       };
@@ -32,6 +32,8 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
         runtime: { sendMessage(message, cb) {
           calls.push(message);
           if (message.type !== 'dcb.fetchText') return cb?.({ ok: true });
+          if (window.adult) return cb({ok:true,status:200,finalUrl:message.url,text:'<body>성인 인증이 필요합니다.</body>'});
+          if (window.offline) return cb({ok:false,status:0,networkFailure:true,error:'private error details'});
           if (window.readStatus) return cb({ok:false,status:window.readStatus,error:'fixture read failure'});
           const body = message.method === 'POST'
             ? JSON.stringify({ total_cnt: 2, comments: [
@@ -225,6 +227,33 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     // A confirmed restriction on refresh invalidates both snapshot caches.
     await page.locator('#title').click({button:'right'});
     await page.clock.runFor(400);
+    const recover = overlay.getByRole('button',{name:/저장된 본문 보기/});
+    const reopen = async()=>{
+      await page.keyboard.press('Escape');
+      await page.locator('#title').click({button:'right'});
+      await page.clock.runFor(500);
+    };
+    await page.evaluate(()=>window.readStatus=502);
+    await overlay.locator('.dcbpv-header [data-act=reload]').click();
+    await page.clock.runFor(500);
+    assert.doesNotMatch(await overlay.innerText(),/Article text/);
+    const beforeRestore=(await reads()).length;
+    await recover.click();
+    assert.match(await overlay.innerText(),/읽기 전용/);
+    assert.match(await overlay.innerText(),/Article text/);
+    assert.equal(await overlay.locator('video,img,iframe,.dcbpv-vote,.dcbpv-comments,textarea').count(),0);
+    assert.equal((await reads()).length,beforeRestore);
+    await reopen();
+    await page.evaluate(()=>{window.readStatus=0;window.offline=true;});
+    await overlay.locator('.dcbpv-header [data-act=reload]').click();
+    await page.clock.runFor(500);
+    assert.match(await overlay.innerText(),/네트워크/);
+    assert.doesNotMatch(await overlay.innerText(),/private error details/);
+    await page.evaluate(()=>window.rules={keywordBlockEnabled:true,blockedKeywords:['Article'],keywordBlockTargets:{viewBody:true}});
+    await recover.click();
+    assert.doesNotMatch(await overlay.innerText(),/Article text/);
+    await page.evaluate(()=>{window.rules={};window.offline=false;});
+    await reopen();
     await page.evaluate(()=>{window.readStatus=429;});
     const beforeLimit=(await reads()).length;
     const commentReload=overlay.locator('.dcbpv-comments-actions [data-act=reload]');
@@ -240,6 +269,7 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     await page.clock.runFor(500);
     assert.match(await overlay.innerText(),/접근이 제한/);
     assert.equal(await overlay.locator('[data-act=retry]').count(),0);
+    assert.equal(await recover.count(),0);
     assert.equal((await reads()).length,beforeDenied+1,'no fallback to a second article endpoint after 403');
     await page.keyboard.press('Escape');
     await page.mouse.move(900,650);
@@ -257,9 +287,22 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
       await page.clock.runFor(500);
       assert.match(await overlay.innerText(),notice);
       assert.equal(await overlay.locator('[data-act=retry]').count(),0);
-      if([401,429,503].includes(status))assert.equal((await reads()).length,before+1);
+      assert.equal((await reads()).length,before+1);
       await page.keyboard.press('Escape');
     }
+    await page.evaluate(()=>{window.readStatus=0;window.adult=true;});
+    await page.locator('#title').click({button:'right'});
+    await page.clock.runFor(500);
+    assert.match(await overlay.innerText(),/성인 인증/);
+    assert.equal(await recover.count(),0);
+    await page.evaluate(()=>window.adult=false);
+    await reopen();
+    await page.evaluate(()=>window.readStatus=500);
+    await overlay.locator('.dcbpv-header [data-act=reload]').click();
+    await page.clock.runFor(500);
+    assert.equal(await recover.count(),1);
+    await page.clock.fastForward(120001);
+    assert.equal(await recover.count(),0);
     assert.deepEqual(errors, []);
     console.log('Both previews: separate/nested comment triggers, title, mode switch, cache reuse, and full preview reload passed.');
   } finally { await browser.close(); }

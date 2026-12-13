@@ -910,7 +910,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     document.dispatchEvent(new CustomEvent("dcb-preview-content", { detail: { root: root || null, addedRows } }));
   }
 
+  let recoveryTimer = 0;
   function resetPreviewSurface(){
+    clearTimeout(recoveryTimer);
+    recoveryTimer = 0;
     stopCommentClock(document.getElementById(OVERLAY_ID));
     globalThis.DCBPhotoViewer?.close();
     commentPageObserver?.disconnect();
@@ -1124,7 +1127,60 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     mountPreview(overlay);
   }
 
-  function renderError(message, url, status){
+  function offerCachedArticle(overlay,url){
+    if (fullPreviewMode !== 'article' || document.hidden) return;
+    const key = previewCacheKey(url);
+    const entry = cache.get(key);
+    if (!entry || entry.data.articleUnavailable || !entry.data.articleHTML || entry.data.commentsPending ||
+        Date.now() >= entry.time + CACHE_TTL) return;
+    const version = previewRequestVersion;
+    const action = document.createElement('button');
+    action.className = 'dcbpv-btn';
+    action.type = 'button';
+    const stamp = new Date(entry.time).toLocaleTimeString('ko-KR');
+    action.textContent = '저장된 본문 보기 · ' + stamp;
+    const controls = overlay.querySelector('[data-act=close]').parentElement;
+    controls.style.flexWrap = 'wrap';
+    controls.before(action);
+    const valid = () => action.isConnected && version === previewRequestVersion && !document.hidden &&
+      overlay.dataset.dcbpvErrorUrl === url && entry === cache.get(key) && Date.now() < entry.time + CACHE_TTL;
+    recoveryTimer = setTimeout(()=>{
+      recoveryTimer = 0;
+      if (version !== previewRequestVersion || !action.isConnected) return;
+      if (action.hidden) closePreview();
+      else action.remove();
+    },entry.time + CACHE_TTL - Date.now());
+    action.addEventListener('click',async event=>{
+      if (!event.isTrusted || action.disabled || !valid()) return;
+      action.disabled = true;
+      try {
+        const conf = await previewSettings({forLite:true});
+        if (!valid()) return;
+        const snapshot = liteSnapshotFromData(entry.data);
+        const result = liteFilter(snapshot,conf);
+        // The text-only reader cannot run the live account lookup or show embeds.
+        if (conf.dcbImageAccountRules?.enabled || result.message || result.keyword || !snapshot.body) {
+          action.textContent = '현재 설정에서 표시할 수 있는 본문이 없습니다.';
+          return;
+        }
+        const text = document.createElement('div');
+        text.className = 'dcbpv-cached-text';
+        text.tabIndex = 0;
+        text.setAttribute('role','region');
+        text.setAttribute('aria-label','저장된 본문 · 읽기 전용');
+        text.style.cssText = 'white-space:pre-wrap;text-align:left;overflow-wrap:anywhere;overflow:auto;max-height:45vh;max-width:min(72ch,75vw);padding:12px;line-height:1.7';
+        text.textContent = snapshot.body;
+        action.hidden = true;
+        overlay.querySelector('[role=alert]').textContent = stamp + '에 저장된 본문 · 읽기 전용';
+        action.after(text);
+        text.focus({preventScroll:true});
+      } catch {
+        if (valid()) action.textContent = '차단 설정을 확인하지 못했습니다.';
+      }
+    });
+  }
+
+  function renderError(message, url, status, transient){
     suspendPreviewComposer();
     installPreviewCss();
     const overlay = resetPreviewSurface() || previewOverlay();
@@ -1145,6 +1201,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           </div>
         </div>
       </section>`;
+    if (transient) offerCachedArticle(overlay,url);
     mountPreview(overlay);
   }
 
@@ -3130,6 +3187,17 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       : "";
   }
 
+  function checkArticleAccess(doc,url,content){
+    const path = new URL(url,location.href).pathname;
+    const notice = content ? '' : (doc.body?.textContent || '').trim().slice(0,1500);
+    let status = 0;
+    const adult = /\/(?:adult|age_verify)(?:\/|$)/i.test(path) || /성인\s*인증이?\s*필요|성인인증 후/.test(notice);
+    if (adult || /접근 권한이 없|열람 권한이 없|접근이 제한된/.test(notice)) status = 403;
+    else if (/\/login(?:\/|$)/i.test(path) || /로그인이 필요/.test(notice)) status = 401;
+    else if (/삭제된 (?:글|게시물|게시글)입니다|존재하지 않는 게시물입니다/.test(notice)) status = 410;
+    if (status) throw Object.assign(new Error(ARTICLE_READ_NOTICES.get(status)),{status,adult});
+  }
+
   function parsePreviewDocument(html, originalUrl, fetchedUrl, mode, deferComments = false){
     const parseStartedAt = previewNow();
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -3139,6 +3207,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     // eagerly processes sidebar images and deferred comments as well.
 
     const content = findBestContent(doc, mode);
+    checkArticleAccess(doc,baseUrl,content);
     const root = content ? findArticleRoot(content, doc) : doc;
     const title = pickTitle(doc, root, content);
     const writerHTML = buildWriterHTML(doc, root, baseUrl);
@@ -3370,6 +3439,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const errorMessage = response?.error || "백그라운드 fetch 브릿지에서 빈 응답을 받았습니다.";
     const error = new Error(errorMessage);
     error.status = Number(response?.status || 0);
+    error.networkFailure = response?.networkFailure === true;
     error.liteGateWaitMs = Number(response?.liteGateWaitMs || 0);
     throw error;
   }
@@ -4162,7 +4232,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         }
       } catch (error) {
         if (signal.aborted) throw new DOMException("Aborted", "AbortError");
-        if (error.status === 401 || PREVIEW_THROTTLE_STATUSES.has(error.status)) throw error;
+        if (ARTICLE_READ_NOTICES.has(error.status)) throw error;
         mobileError = error;
       }
     }
@@ -4700,10 +4770,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
 
   async function previewSettings({ forLite = false } = {}){
+    const defaults = forLite ? {...PREVIEW_FILTER_DEFAULTS,dcbImageAccountRules:null} : PREVIEW_FILTER_DEFAULTS;
     const [sync, local] = await Promise.all([
       globalThis.DCBRuntimeSettingsCache?.get
-        ? globalThis.DCBRuntimeSettingsCache.get(PREVIEW_FILTER_DEFAULTS)
-        : storageGet("sync", PREVIEW_FILTER_DEFAULTS),
+        ? globalThis.DCBRuntimeSettingsCache.get(defaults)
+        : storageGet("sync", defaults),
       storageGet("local", { blockedUids: [] })
     ]);
 
@@ -6661,8 +6732,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       } catch (error) {
         clearLoadingTimer();
         if (requestVersion !== previewRequestVersion || error?.name === "AbortError") return;
-        const message = handleArticleReadFailure(url,error,error?.message || "알 수 없는 오류");
-        renderError(message,url,error?.status);
+        const message = handleArticleReadFailure(url,error,"본문을 확인하지 못했습니다. 원문에서 확인해 주세요.");
+        const transient = [408,500,502,504].includes(error?.status) || error?.status === 0 && error.networkFailure;
+        renderError(message,url,error?.status,transient && !articleRendered);
         completePreviewTrace(trace);
       }
     })();
@@ -6698,6 +6770,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const overlay = document.getElementById(OVERLAY_ID);
     overlay?.toggleAttribute("data-motion-paused", document.hidden);
     if (document.hidden) {
+      if (recoveryTimer) return closePreview();
       cancelScheduledPreview();
       globalThis.DCBPhotoViewer?.close();
       stopPreviewPhotoObserver();
@@ -6734,7 +6807,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       settlePreviewMedia(overlay, data.fetchedUrl || data.url, data.url);
     }
   });
-  window.addEventListener("pagehide", () => { if (currentPreviewData || activeOpenPromise) closePreview(); });
+  window.addEventListener("pagehide", () => { if (currentPreviewData || activeOpenPromise || recoveryTimer) closePreview(); });
 
   function previewUrlFromTarget(target){
     if (!(target instanceof Element)) return "";
@@ -6783,6 +6856,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       cache.delete(key);
       liteCache.delete(key);
     }
+    if (error?.adult) return '성인 인증이 필요한 게시글입니다. 원문에서 확인해 주세요.';
+    if (error?.networkFailure && !error.status) return '연결하지 못했습니다. 네트워크 상태를 확인해 주세요.';
+    if ([408,500,502,504].includes(error?.status)) return '서버 응답이 지연되거나 일시적인 오류가 발생했습니다.';
     return ARTICLE_READ_NOTICES.get(error?.status) || fallback;
   }
   function emitLitePreviewState(open){
@@ -6930,6 +7006,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     doc.documentElement.innerHTML = html;
     const mode = new URL(fetchedUrl).hostname === 'm.dcinside.com' ? 'mobile' : 'desktop';
     const content = findBestContent(doc, mode);
+    checkArticleAccess(doc,fetchedUrl,content);
     if (!content) throw new Error('본문을 찾지 못했습니다. 우클릭 미리보기를 이용해 주세요.');
     const root = findArticleRoot(content, doc);
     const title = pickTitle(doc, root, content);
@@ -7494,7 +7571,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   (globalThis.DCBRuntimeSettingsCache?.onChanged || chrome.storage.onChanged).addListener((changes, area) => {
     if (area === 'sync' || area === 'local' && (changes?.blockedUids || changes?.dcbImageBlockRecords ||
         changes?.dcbImageBlockConfig || changes?.[globalThis.DCBDcconBlockStore?.STATE_KEY] ||
-        globalThis.DCBUserBlockStore?.isRelevantChange?.(changes))) cancelLitePreview();
+        globalThis.DCBUserBlockStore?.isRelevantChange?.(changes))) {
+      if (recoveryTimer) closePreview();
+      cancelLitePreview();
+    }
   });
 
   document.addEventListener("contextmenu", (event) => {
