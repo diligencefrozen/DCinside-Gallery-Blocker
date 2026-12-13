@@ -5,16 +5,64 @@ import fs from 'node:fs';
 import {randomUUID} from 'node:crypto';
 const source=fs.readFileSync('src/background/background.js','utf8');
 const bridge=source.slice(source.indexOf('const DCB_FETCH_ALLOWED_HOSTS'),source.indexOf('/* ───── 실베 원출처 확인'));
-function fixture(fetch,session){
+function fixture(fetch,session,sync){
   const listeners=[],removed=[],updated=[];
   const context=vm.createContext({URL,URLSearchParams,Headers,TextDecoder,AbortController,setTimeout,clearTimeout,DCB_FETCH_TIMEOUT_MS:500,
     accountSignalSenderAllowed:sender=>new URL(sender.url).origin==='https://gall.dcinside.com',fetch,
-    chrome:{storage:{session},runtime:{id:'extension',onMessage:{addListener:fn=>listeners.push(fn)}},tabs:{onRemoved:{addListener:fn=>removed.push(fn)},onUpdated:{addListener:fn=>updated.push(fn)}}}});
+    chrome:{storage:{session,sync},runtime:{id:'extension',onMessage:{addListener:fn=>listeners.push(fn)}},tabs:{onRemoved:{addListener:fn=>removed.push(fn)},onUpdated:{addListener:fn=>updated.push(fn)}}}});
   vm.runInContext(bridge+';globalThis.read={dcbReadAllowed,dcbReadBoundedText,dcbReadRequests};',context);
   const sender={id:'extension',tab:{id:7},frameId:0,documentId:'document',url:'https://gall.dcinside.com/board/lists/?id=test'};
   return {read:context.read,sender,removed,updated,request:(message,from=sender)=>new Promise(resolve=>listeners[0](message,from,resolve))};
 }
 const url='https://gall.dcinside.com/board/view/?id=test&no=123';
+const instantRead=no=>({type:'dcb.fetchText',url:url.replace('123',String(no)),requestId:randomUUID(),previewLite:true,previewLiteInstant:true});
+test('only a saved zero delay allows immediate cross-tab reads, including after worker restart',async()=>{
+  const store={},calls=[];
+  let delay=0;
+  const session={get:async()=>store,set:async patch=>Object.assign(store,patch)};
+  const sync={get:async key=>({[key]:delay})};
+  const launch=()=>fixture(async url=>{calls.push(url);return new Response('ok');},session,sync);
+  const app=launch();
+  assert.equal((await app.request(instantRead(1))).ok,true);
+  assert.equal((await app.request(instantRead(2),{...app.sender,tab:{id:8}})).ok,true);
+  const restarted=launch();
+  assert.equal((await restarted.request(instantRead(3))).ok,true);
+  assert.ok((await restarted.request({...instantRead(4),previewLiteInstant:false})).liteGateWaitMs>0);
+  for(delay of [0.1,0.6,500,'0',false,undefined]){
+    assert.ok((await restarted.request(instantRead(4))).liteGateWaitMs>0);
+  }
+  sync.get=async()=>{throw Error('storage unavailable');};
+  assert.ok((await restarted.request(instantRead(4))).liteGateWaitMs>0);
+  assert.equal(calls.length,3);
+});
+
+test('instant reads wait only for actual work, respect cancellation and recheck server cooldown',async()=>{
+  for(const status of [200,403,429,503]){
+    let calls=0,finish;
+    const app=fixture(async()=>{
+      if(++calls===1)return new Promise(resolve=>{finish=()=>resolve(new Response('first',{status}));});
+      return new Response('next');
+    },undefined,{get:async()=>({previewLiteDelay:0})});
+    const first=app.request(instantRead(1));
+    await new Promise(resolve=>setImmediate(resolve));
+    const cancelled=instantRead(2);
+    const pending=app.request(cancelled);
+    const next=app.request(instantRead(3),{...app.sender,tab:{id:8}});
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(calls,1);
+    await app.request({type:'dcb.cancelFetch',requestId:cancelled.requestId});
+    assert.equal((await pending).ok,false);
+    finish();
+    assert.equal((await first).status,status);
+    const result=await next;
+    assert.equal(result.liteGateWaitMs,undefined);
+    assert.equal(result.ok,status===200);
+    if(status!==200)assert.ok(result.liteCooldownMs>0 && result.liteCooldownMs<=120000);
+    assert.equal(calls,status===200?2:1);
+    assert.equal(app.read.dcbReadRequests.size,0);
+  }
+});
+
 test('read bridge allows only article GET and bounded comment reads',async()=>{
   let calls=0;const app=fixture(async()=>{calls++;return new Response('ok');});
   for(const prefix of ['','mgallery/','mini/','person/'])assert.equal(app.read.dcbReadAllowed(new URL(`https://gall.dcinside.com/${prefix}board/view/?id=test&no=1`),'GET'),true);

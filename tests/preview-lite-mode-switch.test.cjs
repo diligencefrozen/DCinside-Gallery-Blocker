@@ -280,6 +280,14 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     assert.doesNotMatch(await card.innerText(),/Article text/);
     assert.equal((await reads()).length,beforeDenied+2,'Lite drops its old snapshot after access is denied');
     await page.keyboard.press('Escape');
+    await page.mouse.move(900,650);
+    await page.clock.runFor(5000);
+    await page.evaluate(()=>{window.readStatus=429;});
+    await page.locator('#title').hover();
+    await page.clock.runFor(600);
+    assert.match(await card.innerText(),/디시인사이드 서버에서 요청을 일시적으로 제한했습니다.*양해 부탁드립니다/);
+    assert.equal((await reads()).length,beforeDenied+3);
+    await page.keyboard.press('Escape');
     for(const [status,notice] of [[401,/로그인/],[429,/요청이 많아/],[503,/일시적으로/],[404,/찾을 수 없/],[410,/더 이상/]]){
       await page.evaluate(status=>{window.readStatus=status;},status);
       const before=(await reads()).length;

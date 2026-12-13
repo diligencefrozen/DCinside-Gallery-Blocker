@@ -209,7 +209,7 @@ for (const engine of [chromium, firefox]) {
     };
     await newPost(8);
     assert.equal(await card.getAttribute('aria-busy'),'true');
-    assert.match(await card.textContent(),/요청 간격/);
+    assert.match(await card.textContent(),/디시인사이드 서버에서 연속 요청을 제한할 수 있어.*양해 부탁드립니다/);
     assert.equal((await reads()).length,4);
     await tick(799);
     assert.equal((await reads()).length,4);
@@ -294,21 +294,30 @@ for (const engine of [chromium, firefox]) {
     await destination(13);
     await hover('#title');
     await tick(100);
-    await delay(0);
+    await delay(0.1);
     assert.equal(await card.count(),0);
-    await destination(14);
+    await destination(16);
     await hover('#comments');
-    assert.equal(await card.getAttribute('data-phase'),'fetch','no hover timer for zero');
-    assert.match(await card.textContent(),/요청 대기 · 약 5초/);
+    await tick(100);
+    assert.equal(await card.getAttribute('data-phase'),'fetch');
+    assert.match(await card.textContent(),/약 5초 남음/);
     await tick(1);
     assert.equal(await card.getAttribute('data-phase'),'fetch');
-    assert.equal((await reads()).length,before+1,'zero delay still respects the article read gap');
+    assert.equal((await reads()).length,before+1,'nonzero delay still respects the article read gap');
     await tick(1000);
-    assert.match(await card.textContent(),/요청 대기 · 약 4초/);
-    await tick(3598);
+    assert.match(await card.textContent(),/약 4초 남음/);
+    await tick(3498);
     assert.equal((await reads()).length,before+1);
     await tick(1);
     assert.equal((await reads()).length,before+2);
+    assert.equal(await reveal.count(),1);
+    assert.equal(await page.evaluate(()=>messages.at(-1).previewLiteInstant),undefined);
+    await delay(0);
+    await destination(14);
+    await hover('#comments');
+    assert.equal((await reads()).length,before+3,'zero starts the next article without advancing the clock');
+    assert.equal(await page.evaluate(()=>messages.at(-1).previewLiteInstant),true);
+    assert.doesNotMatch(await card.textContent(),/초 남음/);
     assert.equal(await reveal.count(),1);
     await page.keyboard.press('Escape');
     await hover('#title');
@@ -316,7 +325,7 @@ for (const engine of [chromium, firefox]) {
     assert.equal(await reveal.count(),1,'zero also applies to cached titles');
     await page.keyboard.press('Escape');
     await page.clock.fastForward(500000);
-    assert.equal((await reads()).length,before+2,'cancelled long timer never reads');
+    assert.equal((await reads()).length,before+3,'cancelled long timer never reads');
     // Hold the article and filter responses independently. No clock advance
     // is needed for either read, and no unfiltered content may be painted.
     await destination(15);
@@ -332,7 +341,7 @@ for (const engine of [chromium, firefox]) {
         getAllTokensReadOnly:()=>new Promise(resolve=>{window.releaseRules=()=>resolve([]);})};
     });
     await hover('#title');
-    assert.equal((await reads()).length,before+3);
+    assert.equal((await reads()).length,before+4);
     assert.equal(await page.evaluate(()=>typeof releaseRules),'function','checking rules during GET');
     await hover('#comments');
     assert.equal(await card.getAttribute('data-mode'),'comments');
@@ -352,8 +361,15 @@ for (const engine of [chromium, firefox]) {
     const parts=card.locator('.dcb-lite-title,.dcb-lite-article,.dcb-lite-comments,.dcb-lite-votes');
     assert.deepEqual(await parts.evaluateAll(nodes=>[nodes[0].closest('#dcb-preview-lite'),...nodes].map(n=>getComputedStyle(n).animationName)),
       Array(5).fill('none'),'zero has no card or content fades, even with normal motion');
-    assert.equal((await reads()).length,before+3,'direct mode switch and reopen reuse one GET');
+    assert.equal((await reads()).length,before+4,'direct mode switch and reopen reuse one GET');
     await page.keyboard.press('Escape');
+    await destination(17);
+    await page.evaluate(()=>{
+      chrome.runtime.sendMessage=(m,cb)=>cb({ok:false,status:0,liteCooldownMs:118001});
+    });
+    await hover('#title');
+    assert.match(await card.textContent(),/디시인사이드 서버.*119초.*양해 부탁드립니다/);
+    assert.doesNotMatch(await card.textContent(),/Private body|Fixture title/);
     await delay(undefined);
     await away();
     await hover('#title');

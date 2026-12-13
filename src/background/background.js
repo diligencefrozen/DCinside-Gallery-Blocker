@@ -2701,7 +2701,7 @@ const DCB_FETCH_ALLOWED_HOSTS = new Set([
 ]);
 const DCB_FETCH_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const dcbReadRequests = new Map();
-// Automatic hover reads are deliberately more conservative than manual preview.
+// Nonzero hover delays also pace new articles across tabs.
 const DCB_LITE_MIN_GAP_MS = 5000;
 const DCB_LITE_BACKOFF_MS = 120000;
 let dcbPreviewLastReadAt = 0;
@@ -2719,6 +2719,34 @@ function dcbPersistLiteGuard(){
   void Promise.resolve(chrome.storage.session.set({[DCB_LITE_SESSION_KEY]:{
     lastReadAt:dcbPreviewLastReadAt,cooldownUntil:dcbLiteCooldownUntil
   }})).catch(() => {});
+}
+async function dcbInstantLiteEnabled(){
+  try {
+    const settings = await chrome.storage.sync.get('previewLiteDelay');
+    return settings.previewLiteDelay === 0;
+  } catch (_) {
+    return false;
+  }
+}
+
+// Wake instant reads when an actual fetch finishes, without a polling delay.
+// Pending checks don't occupy a network slot or block one another.
+const dcbReadWaiters = new Set();
+function dcbReadBusy(){
+  return [...dcbReadRequests.values()].some(entry => entry.active && !entry.controller.signal.aborted);
+}
+function dcbWaitForReadSlot(signal,ms){
+  return new Promise(resolve => {
+    function finish(){
+      clearTimeout(timer);
+      signal.removeEventListener('abort',finish);
+      dcbReadWaiters.delete(finish);
+      resolve();
+    }
+    const timer = setTimeout(finish,ms);
+    signal.addEventListener('abort',finish,{once:true});
+    dcbReadWaiters.add(finish);
+  });
 }
 function dcbReadAllowed(target, method, body = '') {
   if (!/^https?:$/.test(target.protocol) || target.username || target.password || target.port) return false;
@@ -2893,26 +2921,39 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     liteArticle = Boolean(article);
   }
   const controller = new AbortController();
-  dcbReadRequests.set(key, {owner, tabId:sender.tab.id, controller});
+  const entry = {owner, tabId:sender.tab.id, controller, active:false};
+  dcbReadRequests.set(key, entry);
   const run = async () => {
     try {
       if (lite) {
         if (dcbLiteGuardReady) await dcbLiteGuardReady;
+        const instant = liteArticle && msg.previewLiteInstant === true && await dcbInstantLiteEnabled();
+        if (instant) {
+          const deadline = Date.now() + 15000;
+          while (!controller.signal.aborted && Date.now() >= dcbLiteCooldownUntil && dcbReadBusy()) {
+            const remaining = deadline - Date.now();
+            if (remaining <= 0) {
+              sendResponse({ok:false,status:0,liteBusy:true,text:''}); return;
+            }
+            await dcbWaitForReadSlot(controller.signal,remaining);
+          }
+        }
         if (controller.signal.aborted) { sendResponse({ok:false,status:0,error:'요청 취소',text:''}); return; }
         const now = Date.now();
         if (now < dcbLiteCooldownUntil) {
-          sendResponse({ok:false,status:0,error:'미리보기 사용 불가',text:''}); return;
+          sendResponse({ok:false,status:0,liteCooldownMs:dcbLiteCooldownUntil-now,error:'미리보기 사용 불가',text:''}); return;
         }
         // Validated read-only comments are a continuation of an open article,
         // not a new hover read. Fetch them without artificial pacing.
-        if (liteArticle) {
+        if (liteArticle && !instant) {
           const gap = DCB_LITE_MIN_GAP_MS - (now - dcbPreviewLastReadAt);
-          const busy = [...dcbReadRequests.keys()].some(id=>id!==key);
+          const busy = dcbReadBusy();
           if (gap > 0 || busy) {
-            sendResponse({ok:false,status:0,error:'미리보기 대기',liteGateWaitMs:Math.max(gap,busy?500:0,50),text:''}); return;
+            sendResponse({ok:false,status:0,error:'미리보기 대기',liteBusy:busy && gap<=0,liteGateWaitMs:Math.max(gap,busy?500:0,50),text:''}); return;
           }
         }
       }
+      entry.active = true;
       dcbPreviewLastReadAt = Date.now();
       if (lite) dcbPersistLiteGuard();
       const result = await dcbFetchDcinsideHtml(msg.url, {
@@ -2926,7 +2967,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse(result);
     } catch(error) {
       sendResponse({ok:false,status:0,error:error?.message || String(error),text:''});
-    } finally { dcbReadRequests.delete(key); }
+    } finally {
+      dcbReadRequests.delete(key);
+      if (entry.active) for (const wake of dcbReadWaiters) wake();
+    }
   };
   void run();
 

@@ -3426,7 +3426,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       headers: options.headers || undefined,
       accept: options.accept || undefined,
       referrer: options.referrer || undefined,
-      ...(options.previewLite === true ? { previewLite: true } : {})
+      ...(options.previewLite === true ? { previewLite: true } : {}),
+      ...(options.previewLiteInstant === true ? { previewLiteInstant:true } : {})
     }), aborted]); }
     finally { signal?.removeEventListener('abort', onAbort); }
 
@@ -3445,6 +3446,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     error.status = Number(response?.status || 0);
     error.networkFailure = response?.networkFailure === true;
     error.liteGateWaitMs = Number(response?.liteGateWaitMs || 0);
+    error.liteBusy = response?.liteBusy === true;
+    error.liteCooldownMs = Number(response?.liteCooldownMs || 0);
     throw error;
   }
 
@@ -7358,13 +7361,15 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
 
   // Wait only for the local/global read gate, never retry a server response.
-  async function waitLiteRead(ms,state){
+  async function waitLiteRead(ms,state,busy=false){
     const {signal}=state.abort;
     const until=Date.now()+ms;
     const status=state.card.querySelector('.dcb-lite-status');
-    const update=()=>{status.textContent='요청 대기 · 약 '+Math.max(1,Math.ceil((until-Date.now())/1000))+'초';};
+    const update=()=>{status.textContent='약 '+Math.max(1,Math.ceil((until-Date.now())/1000))+'초 남음';};
     state.waiting=true;
-    state.card.querySelector('.dcb-lite-wait-text').textContent='서버 요청 간격을 지키기 위해 잠시 기다립니다.';
+    state.card.querySelector('.dcb-lite-wait-text').textContent=busy
+      ? '다른 미리보기를 불러오는 중입니다. 잠시만 기다려 주세요.'
+      : '디시인사이드 서버에서 연속 요청을 제한할 수 있어 잠시 대기합니다. 양해 부탁드립니다.';
     update();
     const countdown=setInterval(update,1000);
     try {
@@ -7387,15 +7392,17 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   async function fetchLiteRead(state){
     const {url,abort:{signal}}=state;
+    // Only a trusted pointerover with a zero delay gets an instant read.
+    const instant=!!state.point;
     const deadline=Date.now()+15000;
     let settings;
     for(;;){
       const wait = LITE_READ_GAP_MS-(Date.now()-liteLastRequestAt);
-      if(wait>0)await waitLiteRead(wait,state);
+      if(!instant && wait>0)await waitLiteRead(wait,state);
       if(signal.aborted)throw new DOMException('Aborted','AbortError');
       try{
         liteLastRequestAt=Date.now();
-        const response=fetchText(url,signal,{previewLite:true});
+        const response=fetchText(url,signal,{previewLite:true,previewLiteInstant:instant});
         // Overlap local reads with the GET. A settings change aborts this card.
         // Handle rejection immediately, including when the GET fails first.
         settings ??= previewSettings({forLite:true}).catch(()=>null);
@@ -7404,9 +7411,16 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         // Only a background gate rejection, before any network request, can wait again.
         if(!error.liteGateWaitMs || Date.now()+error.liteGateWaitMs>deadline || signal.aborted)throw error;
         liteLastRequestAt=Date.now()-LITE_READ_GAP_MS;
-        await waitLiteRead(error.liteGateWaitMs,state);
+        await waitLiteRead(error.liteGateWaitMs,state,error.liteBusy);
       }
     }
+  }
+
+  function liteReadNotice(error){
+    if(error.status===429)return '디시인사이드 서버에서 요청을 일시적으로 제한했습니다. 잠시 후 다시 확인해 주세요. 양해 부탁드립니다.';
+    if(error.liteCooldownMs>0)return '디시인사이드 서버의 제한 또는 일시적인 오류로 미리보기를 잠시 중단했습니다. 약 '+Math.ceil(error.liteCooldownMs/1000)+'초 후 다시 확인해 주세요. 양해 부탁드립니다.';
+    if(error.liteBusy)return '다른 미리보기를 불러오는 중입니다. 잠시 후 다시 확인해 주세요.';
+    return '';
   }
 
   function renderLiteComments(state,data,conf){
@@ -7537,7 +7551,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           if(!added){note.textContent='일부 댓글을 불러오지 못했습니다.';return;}
         }
         if(current())note.textContent='일부 댓글을 불러오지 못했습니다.';
-      }catch(error){if(current())note.textContent=raw.size?'일부 댓글을 불러오지 못했습니다.':'댓글을 불러오지 못했습니다.';}
+      }catch(error){if(current())note.textContent=liteReadNotice(error) || (raw.size?'일부 댓글을 불러오지 못했습니다.':'댓글을 불러오지 못했습니다.');}
       finally{if(current())section.setAttribute('aria-busy','false');}
     };
     void run();
@@ -7607,7 +7621,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       }
     } catch(error) {
       if(liteState!==state || state.abort.signal.aborted) return;
-      body.textContent = handleArticleReadFailure(state.url,error,state.mode==='comments' ? '댓글을 불러오지 못했습니다.' : '본문을 불러오지 못했습니다.');
+      body.textContent = liteReadNotice(error) || handleArticleReadFailure(state.url,error,state.mode==='comments' ? '댓글을 불러오지 못했습니다.' : '본문을 불러오지 못했습니다.');
     }
     if(liteState===state){
       state.card.querySelector('.dcb-lite-progress')?.remove();
