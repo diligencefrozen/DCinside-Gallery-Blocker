@@ -912,6 +912,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   let recoveryTimer = 0;
   function resetPreviewSurface(){
+    disposeCommentOrder(document.getElementById(OVERLAY_ID));
     clearTimeout(recoveryTimer);
     recoveryTimer = 0;
     stopCommentClock(document.getElementById(OVERLAY_ID));
@@ -3715,28 +3716,48 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return /<[^>]+(?:dory|issue[_-]?feed|cmtboy)/i.test(rawBody);
   }
 
-  function commentRecordsToHtml(records, baseUrl){
-    const rows = records.map((record) => {
-      const body = commentRecordBody(record, baseUrl);
-      const plain = htmlToPlain(body);
-      if (!plain && !/<(?:img|video)\b/i.test(body)) return "";
-      const meta = commentMetaFromRecord(record);
-      const nick = meta.nick || "익명";
-      const date = recordText(record, ["reg_date", "date_time", "date", "time"]);
-      const replyClass = String(record.depth || record.c_depth || record.reply || "") !== "0" && String(record.depth || record.c_depth || record.reply || "") !== "" ? " reply" : "";
-      const deletedClass = /삭제|차단|운영자/.test(plain) || /Y/i.test(String(record.del_yn || record.is_delete || "")) ? " deleted" : "";
-      const doryClass = commentRecordLooksAutomated(record, { ...meta, nick }) ? " dory" : "";
-      const packageAttr = previewDcconPackageAttr(previewDcconPackageIdxFromRecord(record));
-      const threadAttr = previewNativeThreadAttributes(record);
-      return `<div class="dcbpv-comment-item${replyClass}${deletedClass}${doryClass}" data-dcbpv-comment="1" data-nick="${escapeText(nick)}" data-uid="${escapeText(meta.uid)}" data-ip="${escapeText(meta.ip)}"${packageAttr}${threadAttr}>${previewCommentMetaHTML({nick, uid:meta.uid, ip:meta.ip}, date)}<div class="dcbpv-comment-body">${body}</div></div>`;
-    }).filter(Boolean);
+  function serializeCommentRecord(record,baseUrl){
+    const body = commentRecordBody(record, baseUrl);
+    const plain = htmlToPlain(body);
+    if (!plain && !/<(?:img|video)\b/i.test(body)) return "";
+    const meta = commentMetaFromRecord(record);
+    const nick = meta.nick || "익명";
+    const date = recordText(record, ["reg_date", "date_time", "date", "time"]);
+    const replyClass = String(record.depth || record.c_depth || record.reply || "") !== "0" && String(record.depth || record.c_depth || record.reply || "") !== "" ? " reply" : "";
+    const deletedClass = /삭제|차단|운영자/.test(plain) || /Y/i.test(String(record.del_yn || record.is_delete || "")) ? " deleted" : "";
+    const doryClass = commentRecordLooksAutomated(record, { ...meta, nick }) ? " dory" : "";
+    const packageAttr = previewDcconPackageAttr(previewDcconPackageIdxFromRecord(record));
+    const threadAttr = previewNativeThreadAttributes(record);
+    return `<div class="dcbpv-comment-item${replyClass}${deletedClass}${doryClass}" data-dcbpv-comment="1" data-nick="${escapeText(nick)}" data-uid="${escapeText(meta.uid)}" data-ip="${escapeText(meta.ip)}"${packageAttr}${threadAttr}>${previewCommentMetaHTML({nick, uid:meta.uid, ip:meta.ip}, date)}<div class="dcbpv-comment-body">${body}</div></div>`;
+  }
+
+  function commentRecordsToHtml(records,baseUrl){
+    const rows = records.map(record=>serializeCommentRecord(record,baseUrl)).filter(Boolean);
     return rows.length ? serializeCommentRows(rows) : "";
   }
 
-  function commentDataToHtml(payload, baseUrl){
+  async function yieldComments(signal){
+    signal?.throwIfAborted();
+    if (globalThis.scheduler?.yield) await globalThis.scheduler.yield();
+    else await waitMs(0,signal);
+    signal?.throwIfAborted();
+  }
+
+  async function serializeLargeThread(items,serialize,baseUrl,signal){
+    const rows = [];
+    for (let i=0;i<items.length;i++){
+      if (i && i%50===0) await yieldComments(signal);
+      const row=serialize(items[i],baseUrl);
+      if (row) rows.push(row);
+    }
+    return rows.length ? serializeCommentRows(rows) : "";
+  }
+
+  async function commentDataToHtml(payload, baseUrl, signal){
     if (!payload) return "";
 
     const records = collectCommentRecords(payload);
+    if (records.length>200) return serializeLargeThread(records,serializeCommentRecord,baseUrl,signal);
     if (records.length) return commentRecordsToHtml(records, baseUrl);
 
     const fragments = commentHtmlFragments(payload);
@@ -3746,8 +3767,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return buildCommentsHTML(doc, doc, baseUrl);
   }
 
-  function commentResponseToHtml(text, baseUrl, payload){
-    const fromJson = commentDataToHtml(payload, baseUrl);
+  async function commentResponseToHtml(text, baseUrl, payload, signal){
+    const fromJson = await commentDataToHtml(payload, baseUrl,signal);
+    signal?.throwIfAborted();
     if (fromJson) return fromJson;
 
     const raw = String(text || "").trim();
@@ -4100,7 +4122,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       }
 
       const payload = parseLooseJson(response.text);
-      const html = commentResponseToHtml(response.text, response.finalUrl || endpoint, payload);
+      const html = await commentResponseToHtml(response.text, response.finalUrl || endpoint, payload,signal);
       const total = parsePreviewCommentTotal(payload?.total_cnt);
       if (total !== null) reportedTotal = total;
       const item = {
@@ -5581,6 +5603,13 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   // Keep native rows (and their reveal controls) alive. An ambiguous thread
   // stays in server order, even if a later page introduces the ambiguity.
   const commentOrders = new WeakMap();
+  function disposeCommentOrder(root){
+    const section = root?.querySelector('.dcbpv-comments');
+    const state = commentOrders.get(section);
+    if (!state) return;
+    state.select.onchange = null;
+    commentOrders.delete(section);
+  }
   function commentRowsInSourceOrder(list){
     const rows = [...list.querySelectorAll(':scope > .dcbpv-comment-item')];
     const state = commentOrders.get(list.closest('.dcbpv-comments'));
@@ -5677,8 +5706,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
   }
 
-  function preparePreviewPresentation(overlay){
-    ensurePreviewFilterStyle();
+  function preparePreviewRow(overlay){
     overlay.querySelectorAll('.dcbpv-time').forEach((time) => {
       const fullTime=time.dataset.dcbpvFullTime||time.textContent.trim();
       const formatted=formatPreviewCommentTime(fullTime);
@@ -5687,6 +5715,12 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if(time.textContent!==formatted)time.textContent=formatted;
     });
     overlay.querySelectorAll(".gall_writer,.ub-writer").forEach((writer) => globalThis.DCBWriterLayout?.normalize(writer));
+  }
+
+  function preparePreviewPresentation(overlay,addedRows){
+    ensurePreviewFilterStyle();
+    if (addedRows) addedRows.forEach(preparePreviewRow);
+    else preparePreviewRow(overlay);
     updatePreviewThreadDesign(overlay);
   }
 
@@ -6869,6 +6903,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const state = liteState;
     liteState = null;
     if (!state) return;
+    disposeCommentOrder(state.card);
     stopCommentClock(state.card);
     clearTimeout(state.timer);
     clearTimeout(state.leaveTimer);
@@ -7001,7 +7036,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   // Reuse the existing article, media, author, vote and comment parsers
   // without activating the full preview lifecycle.
-  function liteSnapshot(html, url, fetchedUrl){
+  async function liteSnapshot(html, url, fetchedUrl,signal){
     const doc = document.implementation.createHTMLDocument('');
     doc.documentElement.innerHTML = html;
     const mode = new URL(fetchedUrl).hostname === 'm.dcinside.com' ? 'mobile' : 'desktop';
@@ -7012,8 +7047,12 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const title = pickTitle(doc, root, content);
     const total = mode === 'mobile' ? previewMobileCommentTotal(doc,url,fetchedUrl) : previewNativeCommentTotal(doc,articleNumberFrom(url,doc),galleryIdFrom(url));
     const info = previewRequestInfo(url,doc);
+    const items = collectCommentItems(doc,root);
+    const commentsHTML = items.length>200
+      ? await serializeLargeThread(items,previewCommentRowHTML,fetchedUrl,signal)
+      : buildCommentsHTML(doc,root,fetchedUrl,items);
     return liteSnapshotFromData({ title, writerHTML: buildWriterHTML(doc, root, fetchedUrl), articleHTML: articleHTMLFromElement(content, fetchedUrl), counts: extractCounts(doc, root, title), fetchedUrl,
-      commentsHTML: buildCommentsHTML(doc,root,fetchedUrl), commentTotal: total,
+      commentsHTML, commentTotal: total,
       expectedComments: total ?? commentCountFromText(doc,root), commentRequest: info.id && info.no ? commentRequestBodies(info)[0] : '' });
   }
 
@@ -7226,7 +7265,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   // Apply the existing comment identity, keyword and reply filters before
   // mounting any remote media. Unidentified raw fallback markup is not shown.
-  function liteCommentFragment(records,conf,state,matcher){
+  async function liteCommentFragment(records,conf,state,matcher){
     const template=document.createElement('template');
     const root=template.content;
     const list=root.ownerDocument.createElement('div');
@@ -7234,7 +7273,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     root.append(list);
     // Move freshly parsed rows between inert fragments. Only a cross-page
     // cascade needs to reconstruct earlier rows from their clean snapshot.
-    for(const record of records){
+    for(const [index,record] of records.entries()){
+      if(records.length>200 && index && index%50===0)await yieldComments(state.abort.signal);
       if(record.row){
         list.append(record.row);
         record.row=null;
@@ -7260,6 +7300,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if(conf.hideDccon || conf.hideTextCon)applyTextConFilter(root);
     const keywordRows = new Map();
     for(const [index,row] of [...list.children].entries()){
+      if(records.length>200 && index && index%50===0)await yieldComments(state.abort.signal);
       const meta=previewWriterFromNode(row);
       if (conf.previewCommentBadges === true) markCommentIdentity(row,state.authorUid);
       if(conf.doryBlockEnabled!==false && commentLooksAutomated(row,{...meta,nick:meta.nick || row.dataset.nick}))markPreviewCommentBlocked(row,'dory');
@@ -7345,16 +7386,16 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const matcher=previewBlockMatcher(conf.blockedUids || []);
     let pending=[];
     let loaded=0;
-    function collect(html,source){
-      const template=document.createElement('template');template.innerHTML=html || '';
-      const list=template.content.querySelector('.dcbpv-comment-list');
-      if(!list)return 0;
+    async function collect(html,source){
+      const template=document.createElement('template');
+      const offsets=commentRowIndexes.get(html)?.offsets;
+      const batched=offsets?.length>201;
       // API page one supersedes the inline sample. Carry a reveal only for
       // the same native ID and identical sanitized row in both samples.
       const inline = source==='page:1' ? new Map(raw) : null;
       if(inline)raw.clear();
       let added=0;
-      [...list.querySelectorAll(':scope > .dcbpv-comment-item')].forEach((row,index)=>{
+      function add(row,index){
         const id=row.dataset.dcbpvNativeId;
         const html=row.outerHTML;
         let key=id?'id:'+id:null;
@@ -7370,10 +7411,20 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         raw.set(key,record);
         pending.push(record);
         added++;
-      });
+      }
+      if(batched){
+        for(let i=0;i<offsets.length-1;i+=50){
+          if(i)await yieldComments(signal);
+          template.innerHTML=html.slice(offsets[i],offsets[Math.min(i+50,offsets.length-1)]);
+          [...template.content.children].forEach((row,j)=>add(row,i+j));
+        }
+      }else{
+        template.innerHTML=html;
+        template.content.querySelector('.dcbpv-comment-list')?.querySelectorAll(':scope > .dcbpv-comment-item').forEach(add);
+      }
       return added;
     }
-    function show(page=0){
+    async function show(page=0){
       if(!current())return;
       heading.textContent=previewCommentTitle(data.commentTotal);
       if(!pending.length)return;
@@ -7384,7 +7435,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const records=existing ? pending : [...raw.values()];
       pending=[];
       const focused=records.find(record=>record.button && record.button===document.activeElement);
-      const list=liteCommentFragment(records,conf,state,matcher);
+      const list=await liteCommentFragment(records,conf,state,matcher);
+      if(!current())return;
       const addedRows=[...list.children];
       if(existing){
         existing.append(...addedRows);
@@ -7395,23 +7447,32 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const visible=(existing || list).querySelectorAll(':scope > .dcbpv-comment-item').length;
       summarizeHiddenComments(rows,raw.size-visible);
       focused?.button?.focus({preventScroll:true});
-      preparePreviewPresentation(rows);
+      preparePreviewPresentation(rows,existing ? addedRows : null);
       refreshCommentOrder(section);
       syncCommentClock(state.card,conf);
-      if(conf.showUidBadge)addUidBadges(rows);
-      if(conf.showMemberIpInfo!==false)refreshPreviewMemberIpBadges(rows);
-      refreshPreviewUserMemos(rows);
+      const batchMemos=existing && typeof globalThis.DCBUserMemo?.refreshMany==='function';
+      for(const scope of existing ? addedRows : [rows]){
+        if(conf.showUidBadge)addUidBadges(scope);
+        if(conf.showMemberIpInfo!==false)refreshPreviewMemberIpBadges(scope);
+        if(!batchMemos)refreshPreviewUserMemos(scope);
+      }
+      if(batchMemos)globalThis.DCBUserMemo.refreshMany(addedRows);
       emitPreviewContent(rows,addedRows);
     }
-    if(data.commentsHTML)collect(data.commentsHTML,'inline');
-    show();
-    if(data.commentTotal===0){note.textContent='등록된 댓글이 없습니다.';return;}
-    if(data.commentTotal!==null && raw.size>=data.commentTotal)return;
-    if(!data.commentRequest){if(data.commentTotal!==null && raw.size<data.commentTotal)note.textContent='일부 댓글을 불러오지 못했습니다.';return;}
     const run=async()=>{
-      note.textContent='댓글을 불러오는 중…';
       const signatures=new Set();
+      section.setAttribute('aria-busy','true');
+      note.textContent='댓글을 불러오는 중…';
       try{
+        if(data.commentsHTML)await collect(data.commentsHTML,'inline');
+        await show();
+        if(!current())return;
+        if(data.commentTotal===0){note.textContent='등록된 댓글이 없습니다.';return;}
+        if(data.commentTotal!==null && raw.size>=data.commentTotal){note.textContent='';return;}
+        if(!data.commentRequest){
+          note.textContent=data.commentTotal!==null && raw.size<data.commentTotal?'일부 댓글을 불러오지 못했습니다.':'';
+          return;
+        }
         for(let page=1;page<=100 && current();page++){
           let result=data.commentPages.get(page);
           if(!result){
@@ -7420,7 +7481,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
             const response=await fetchText('https://gall.dcinside.com/board/comment/',signal,{previewLite:true,method:'POST',body:params.toString(),referrer:state.url,accept:'application/json,text/javascript,text/html,*/*;q=0.8',headers:{'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8','X-Requested-With':'XMLHttpRequest'}});
             if(!current())return;
             const payload=parseLooseJson(response.text);
-            const html=commentResponseToHtml(response.text,response.finalUrl || state.url,payload);
+            const html=await commentResponseToHtml(response.text,response.finalUrl || state.url,payload,signal);
+            if(!current())return;
             const total=parsePreviewCommentTotal(payload?.total_cnt);
             if(!actualCommentItemCountFromHtml(html) && total!==0 && !(Array.isArray(payload?.comments) && payload.comments.length===0))throw new Error('댓글 응답 오류');
             result={html,total};
@@ -7430,16 +7492,18 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           if(!current())return;
           if(result.total!==null)data.commentTotal=result.total;
           const count=actualCommentItemCountFromHtml(result.html);
-          if(!count){show();note.textContent=data.commentTotal===0?'등록된 댓글이 없습니다.':data.commentTotal!==null && loaded<data.commentTotal?'일부 댓글을 불러오지 못했습니다.':'';return;}
+          if(!count){await show();if(!current())return;note.textContent=data.commentTotal===0?'등록된 댓글이 없습니다.':data.commentTotal!==null && loaded<data.commentTotal?'일부 댓글을 불러오지 못했습니다.':'';return;}
           if(signatures.has(result.html)){note.textContent='일부 댓글을 불러오지 못했습니다.';return;}
           signatures.add(result.html);
-          const added=collect(result.html,'page:'+page);loaded+=count;
-          show(page);
+          const added=await collect(result.html,'page:'+page);loaded+=count;
+          await show(page);
+          if(!current())return;
           if(data.commentTotal!==null && raw.size>=data.commentTotal){note.textContent='';return;}
           if(!added){note.textContent='일부 댓글을 불러오지 못했습니다.';return;}
         }
         if(current())note.textContent='일부 댓글을 불러오지 못했습니다.';
       }catch(error){if(current())note.textContent=raw.size?'일부 댓글을 불러오지 못했습니다.':'댓글을 불러오지 못했습니다.';}
+      finally{if(current())section.setAttribute('aria-busy','false');}
     };
     void run();
   }
@@ -7463,7 +7527,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         // Exactly one automatic article GET; comments are sequential, immediate reads.
         const response = await fetchLiteRead(state.url,state.abort.signal);
         if (liteState !== state || state.abort.signal.aborted) return;
-        data = liteSnapshot(response.text,state.url,response.finalUrl || state.url);
+        data = await liteSnapshot(response.text,state.url,response.finalUrl || state.url,state.abort.signal);
+        if (liteState !== state || state.abort.signal.aborted) return;
         // The full cache is never polluted by this partial snapshot.
         liteCache.delete(key);
         if (data.articleHTML.length + data.writerHTML.length + data.commentsHTML.length < 512*1024) liteCache.set(key,{time:Date.now(),data});

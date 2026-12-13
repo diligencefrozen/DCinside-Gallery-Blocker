@@ -219,6 +219,43 @@ for (const engine of [chromium, firefox]) {
     await tick(800);
     assert.equal((await reads()).length,6);
     assert.equal(await reveal.count(),1);
+    await page.keyboard.press('Escape');
+    await page.evaluate(()=>{
+      update('keywordBlockEnabled',false);
+      update('keywordHideCategories',{});
+      const send=chrome.runtime.sendMessage;
+      const text=JSON.stringify({total_cnt:1001,comments:Array.from({length:1001},(_,i)=>({
+        no:String(i+1),user_id:'actor',name:'Tester',memo:i===990?'secret tail':'comment '+i
+      }))});
+      chrome.runtime.sendMessage=(m,cb)=>{
+        if(m.method!=='POST')return send(m,cb);
+        messages.push(m);
+        cb({ok:true,status:200,text,finalUrl:m.url});
+      };
+      window.slices=0;
+      Object.defineProperty(window,'scheduler',{configurable:true,value:{yield(){
+        slices++;
+        return new Promise(resolve=>window.resumeSlice=resolve);
+      }}});
+    });
+    await newPost(10);
+    await tick(800);
+    assert.equal(await page.evaluate(()=>slices),1);
+    assert.equal(await card.locator('.dcbpv-comment-item').count(),0);
+    await page.keyboard.press('Escape');
+    await page.evaluate(()=>resumeSlice());
+    await tick(100);
+    assert.equal(await page.evaluate(()=>slices),1,'aborted batch must not continue');
+    assert.equal(await card.count(),0);
+    await page.evaluate(()=>Object.defineProperty(window,'scheduler',{value:undefined}));
+    await newPost(11);
+    await tick(800);
+    await tick(1000);
+    assert.equal(await card.locator('.dcbpv-comment-item').count(),1001);
+    assert.equal(await card.locator('.dcb-lite-comments').getAttribute('aria-busy'),'false');
+    assert.equal(await reveal.count(),1);
+    assert.doesNotMatch(await card.textContent(),/secret tail/);
+    assert.deepEqual((await reads()).slice(6),['GET','GET','POST','GET','GET','POST']);
     assert.deepEqual(errors,[]);
   });
 }
