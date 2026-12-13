@@ -78,7 +78,7 @@ test('Firefox installed import reads different real normal/private site stores',
   const command=(method,params)=>new Promise((resolve,reject)=>{const id=++seq,timer=setTimeout(()=>{pending.delete(id);reject(Error(method+' timeout'))},40000);pending.set(id,message=>{clearTimeout(timer);message.error?reject(Error(message.message)):resolve(message.result)});ws.send(JSON.stringify({id,method,params}))});
   await command('session.new',{capabilities:{alwaysMatch:{}}});
   await command('webExtension.install',{extensionData:{type:'path',path:fixture},'moz:allowPrivateBrowsing':true});
-  let tab;
+  let tab,reopened=false;
   for(let i=0;i<100 && !tab;i++){
     const contexts=(await command('browsingContext.getTree',{})).contexts;
     const options=contexts.find(c=>c.url.startsWith('moz-extension://') && c.url.endsWith('/src/ui/options/options.html'));
@@ -86,6 +86,17 @@ test('Firefox installed import reads different real normal/private site stores',
       const ready=await command('script.evaluate',{target:{context:options.context},awaitPromise:false,
         expression:'Boolean(globalThis.browser?.runtime?.id && globalThis.DCBNativeRecordContext && globalThis.DCBNativeAuto)'});
       if(ready.type==='success' && ready.result.value)tab=options;
+      // Granting the temporary add-on private access can restart it while
+      // onInstalled is opening options. Reload only a detached extension
+      // context, never retry a missing importer or the actual import.
+      if(!tab && !reopened && ready.type==='success'){
+        const detached=await command('script.evaluate',{target:{context:options.context},awaitPromise:false,
+          expression:"document.readyState==='complete' && !globalThis.browser?.runtime?.id"});
+        if(detached.type==='success' && detached.result.value){
+          reopened=true;
+          await command('browsingContext.reload',{context:options.context,wait:'complete'});
+        }
+      }
     }
     if(!tab)await delay(100);
   }
