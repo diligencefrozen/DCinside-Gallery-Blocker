@@ -54,6 +54,15 @@ test('schema validates defaults, limits and partial backups without changing sou
 
 test('UI controls, delay text and registered content scripts agree with the schema',()=>{
   assert.equal(schema.liteDelayMs,600);
+  assert.equal(schema.defaults.previewLiteDelay,0.6);
+  for (const seconds of [0,0.1,0.3,0.6,1,123.4,500]) {
+    assert.equal(schema.numberInput('previewLiteDelay',seconds),seconds);
+    assert.equal(schema.normalizePatch({previewLiteDelay:seconds},true).previewLiteDelay,seconds);
+  }
+  for (const value of [0.01,0.15,-0.1,500.1,null,false,'oops']) {
+    assert.throws(()=>schema.normalizePatch({previewLiteDelay:value},true),/invalid-option/);
+    assert.equal(schema.normalize('previewLiteDelay',value),0.6);
+  }
   for (const name of ['popup','options']) {
     const html=read('src/ui/'+name+'/'+name+'.html');
     assert.match(html,/settings-schema\.js[\s\S]*ui-settings-cache\.js/);

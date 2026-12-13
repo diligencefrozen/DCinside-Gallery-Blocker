@@ -47,6 +47,7 @@
     hideDCGray: undefined,
     previewEnabled: true,
     previewLiteEnabled: true,
+    previewLiteDelay: liteDelayMs / 1000,
     readPostsHighlightEnabled: true,
     hideAnonymousEnabled: false,
     hideForeignIpEnabled: false,
@@ -129,6 +130,7 @@
     // Keep previously stored intervals, including non-multiples of the UI step.
     autoRefreshInterval: {min:10,max:600,step:10},
     delay: {min:0,max:10,step:0.5},
+    previewLiteDelay: {min:0,max:500,step:0.1},
     recentPostsLimit: {min:1,max:5,step:1},
     repeatCommentsCount: {min:2,max:10,step:1},
     repeatCommentsLength: {min:1,max:50,step:1},
@@ -175,7 +177,9 @@
     if (Object.hasOwn(choices,key)) return choices[key].includes(value);
     if (Object.hasOwn(ranges,key)) {
       const {min,max} = ranges[key];
-      return Number.isFinite(value) && value >= min && value <= max && (key === 'delay' || Number.isInteger(value));
+      if (!Number.isFinite(value) || value < min || value > max) return false;
+      if (key === 'previewLiteDelay') return Number.isInteger(value * 10);
+      return key === 'delay' || Number.isInteger(value);
     }
     const sample = defaults[key];
     if (Array.isArray(sample)) return Array.isArray(value) && value.every(entry => typeof entry === 'string');
@@ -254,7 +258,9 @@
     const {min,max,step} = ranges[key];
     const value = String(raw).trim() ? Number(raw) : NaN;
     if (!Number.isFinite(value)) return defaults[key];
-    return Math.round(Math.max(min,Math.min(max,value))/step)*step;
+    const bounded = Math.max(min,Math.min(max,value));
+    if (key === 'previewLiteDelay') return Math.round(bounded * 10) / 10;
+    return Math.round(bounded / step) * step;
   }
 
   globalThis.DCBSettingsSchema = freeze({

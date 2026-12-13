@@ -1,16 +1,19 @@
 // Gallery entry blocking is owned by access-guard.js on all gallery pages.
 let previewEnabled = true;
 let previewLiteEnabled = true;
+let previewLiteDelay;
 const PREVIEW_COMMENT_DEBUG = false;
 window.isPreviewOpen ||= false;
 window.isPreviewLiteOpen ||= false;
 
-globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnabled: true }, (settings) => {
+globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnabled: true, previewLiteDelay: globalThis.DCBSettingsSchema?.defaults.previewLiteDelay }, (settings) => {
   previewEnabled = settings.previewEnabled !== false;
   previewLiteEnabled = settings.previewLiteEnabled !== false;
+  previewLiteDelay = settings.previewLiteDelay;
 });
 (globalThis.DCBRuntimeSettingsCache?.onChanged || chrome.storage.onChanged).addListener((changes, area) => {
   if (area === "sync" && changes.previewEnabled) previewEnabled = changes.previewEnabled.newValue !== false;
+  if (area === "sync" && changes.previewLiteDelay) previewLiteDelay = changes.previewLiteDelay.newValue;
   if (area === "sync" && changes.previewLiteEnabled) previewLiteEnabled = changes.previewLiteEnabled.newValue !== false;
 });
 
@@ -7005,7 +7008,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${LITE_ID} .dcbpv-filter-hidden,#${LITE_ID} .dcbpv-dccon-hidden,#${LITE_ID} .dcbpv-textcon-hidden,#${LITE_ID} .dcb-dccon-content-hidden,#${LITE_ID} .dcb-textcon-content-hidden{display:none!important}
       #${LITE_ID} .dcbpv-filter-summary{font-size:12px;color:var(--lite-muted);padding:6px 0}
       #${LITE_ID} .dcb-lite-progress{height:4px;flex:none;background:var(--lite-track);border-radius:4px;overflow:hidden;margin-top:12px}
-      #${LITE_ID} .dcb-lite-progress::after{content:"";display:block;width:100%;height:100%;background:linear-gradient(90deg,var(--lite-accent),#818cf8,var(--lite-glow));border-radius:4px;transform-origin:left;animation:dcb-lite-progress ${LITE_DELAY_MS}ms linear both}
+      #${LITE_ID} .dcb-lite-progress::after{content:"";display:block;width:100%;height:100%;background:linear-gradient(90deg,var(--lite-accent),#818cf8,var(--lite-glow));border-radius:4px;transform-origin:left;animation:dcb-lite-progress var(--dcb-lite-delay) linear both}
       #${LITE_ID}[data-phase=fetch] .dcb-lite-progress::after{width:40%;animation:dcb-lite-scan 800ms ease-in-out infinite alternate;transform-origin:center}
       @keyframes dcb-lite-enter{from{opacity:0;transform:translateY(var(--lite-enter-y,-5px)) scale(.975)}to{opacity:1;transform:none}}
       @keyframes dcb-lite-reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
@@ -7581,6 +7584,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const card=document.createElement('div');
     card.id=LITE_ID;card.dataset.dcbpvUrl=url;card.dataset.dcbOwned='preview-lite';card.dataset.mode=mode;card.dataset.phase='wait';card.setAttribute('role','status');card.setAttribute('aria-busy','true');
     card.tabIndex=-1;
+    const seconds = typeof previewLiteDelay === 'number' ? previewLiteDelay : null;
+    const delayMs = seconds !== null && globalThis.DCBSettingsSchema?.valid('previewLiteDelay',seconds)
+      ? Math.round(seconds * 1000) : LITE_DELAY_MS;
+    card.style.setProperty('--dcb-lite-delay',delayMs+'ms');
     card.innerHTML='<div class="dcb-lite-header"><strong class="dcb-lite-label">미리보기 라이트</strong><span class="dcb-lite-status">대기 중</span></div><div class="dcb-lite-body"><div class="dcb-lite-wait"><span class="dcb-lite-orbit" aria-hidden="true"></span><span class="dcb-lite-wait-text"></span></div><div class="dcb-lite-skeleton" aria-hidden="true"><i></i><i></i></div></div><div class="dcb-lite-progress" aria-hidden="true"></div>';
     document.documentElement.appendChild(card);
     card.querySelector('.dcb-lite-wait-text').textContent=mode==='comments'?'댓글 미리보기 준비 중':'미리보기 준비 중';
@@ -7589,7 +7596,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if(liteState===state && !card.contains(event.relatedTarget) && !card.matches(':hover') && !anchor.matches(':hover'))scheduleLiteLeave(state);
     });
     liteState=state;emitLitePreviewState(true);positionLite(state);
-    state.timer=setTimeout(()=>void finishLitePreview(state),LITE_DELAY_MS);
+    state.timer=setTimeout(()=>void finishLitePreview(state),delayMs);
   }
 
   function liteContains(state,target){

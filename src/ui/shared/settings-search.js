@@ -5,6 +5,7 @@
   // Index labels only. Never scan editable text, saved rules or memo lists.
   const entries = [
     ['previewLiteEnabled','미리보기 라이트','호버 마우스 600ms 0.6초 이번만 보기'],
+    ['previewLiteDelayNum','라이트 대기 시간','미리보기 마우스오버 마우스 호버 지연 시간 초 즉시 500초'],
     ['previewEnabled','페이지 미리보기','우클릭 댓글'],
     ['previewRelativeTime','댓글 상대 시간','몇 분 전 작성 시각'],
     ['autoRefreshNewPosts','새 글 수와 읽은 글 구분선','탭 제목 새로고침'],

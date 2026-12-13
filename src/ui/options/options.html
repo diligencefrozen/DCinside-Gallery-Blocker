@@ -1064,6 +1064,7 @@
   #backupReview [hidden],#undoBackup[hidden]{display:none}
 </style>
 <link rel="stylesheet" href="../shared/reading-settings.css">
+<link rel="stylesheet" href="../shared/preview-lite-delay.css">
 </head>
 <body>
 <main class="options-shell">
@@ -1515,13 +1516,31 @@
     <div class="setting-row">
       <div class="setting-copy">
         <strong id="previewLiteEnabledLabel">미리보기 라이트</strong>
-        <span id="previewLiteEnabledDescription">제목에 마우스를 <span data-dcb-lite-delay>0.6초</span> 이상 올리면 제목·본문·사진·움짤·동영상·개추/비추 수와 댓글을 확인합니다. 댓글 수에 올리면 제목과 댓글만 표시합니다. 키워드로 가린 글이나 댓글은 ‘이번만 보기’로 열 수 있습니다. 댓글은 자동으로 불러오며, 미리보기 중 자동 새로고침을 일시중지합니다. 기본으로 켜져 있습니다.</span>
+        <span id="previewLiteEnabledDescription">제목에 마우스를 올리면 설정한 시간 뒤에 제목·본문·사진·움짤·동영상·개추/비추 수와 댓글을 확인합니다. 댓글 수에 올리면 제목과 댓글만 표시합니다. 키워드로 가린 글이나 댓글은 ‘이번만 보기’로 열 수 있습니다. 댓글은 자동으로 불러오며, 미리보기 중 자동 새로고침을 일시중지합니다. 기본으로 켜져 있습니다.</span>
       </div>
       <label class="switch" title="미리보기 라이트">
         <input type="checkbox" id="previewLiteEnabled" aria-labelledby="previewLiteEnabledLabel" aria-describedby="previewLiteEnabledDescription">
         <span class="slider"></span>
       </label>
     </div>
+    <fieldset class="lite-delay" id="previewLiteDelayControls">
+      <legend>라이트 대기 시간</legend>
+      <div class="lite-delay-line">
+        <label for="previewLiteDelayNum">마우스를 올린 뒤</label>
+        <input id="previewLiteDelayNum" type="number" min="0" max="500" step="0.1" value="0.6" required aria-label="라이트 대기 시간(초)" aria-describedby="previewLiteDelayHelp">
+        <span>초</span>
+      </div>
+      <input type="range" id="previewLiteDelayRange" min="0" max="500" step="0.1" value="0.6" aria-label="라이트 대기 시간 조절(초)">
+      <div class="lite-delay-presets">
+        <button type="button" data-seconds="0">즉시</button>
+        <button type="button" data-seconds="0.3">0.3초</button>
+        <button type="button" data-default>기본 <span data-dcb-lite-delay>0.6초</span></button>
+        <button type="button" data-seconds="1">1초</button>
+        <button type="button" data-seconds="2">2초</button>
+      </div>
+      <p id="previewLiteDelayHelp">0~500초 사이에서 0.1초 단위로 설정합니다. 0초여도 서버 요청 제한에 따라 기다릴 수 있습니다.</p>
+      <p role="status" id="previewLiteDelayStatus"></p>
+    </fieldset>
     <div class="setting-row">
       <div class="setting-copy">
         <label for="previewCommentBadges">글쓴이와 새 댓글 표시</label>
@@ -2114,6 +2133,7 @@
 
 <script src="../../shared/settings-schema.js"></script>
 <script src="../shared/ui-settings-cache.js"></script>
+<script src="../shared/preview-lite-delay.js"></script>
 <script src="../../shared/dcbest-settings.js"></script>
 <script src="../shared/dcbest-settings-ui.js"></script>
 <script src="../../content/appearance/font-config.js"></script>

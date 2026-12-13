@@ -1178,6 +1178,7 @@
   .media-row > span{overflow:visible;text-overflow:clip;white-space:normal}
   :is(code,.quick-gallery-id){letter-spacing:0}
 </style>
+<link rel="stylesheet" href="../shared/preview-lite-delay.css">
 </head>
 <body>
 <main class="popup-main">
@@ -1548,7 +1549,25 @@
     <span style="min-width:110px;">미리보기 라이트</span>
     <label class="switch"><input type="checkbox" id="previewLiteEnabled"><span class="slider"></span></label>
   </label>
-  <p class="hint">제목에 마우스를 <span data-dcb-lite-delay>0.6초</span> 이상 올리면 제목·본문·사진·동영상·개추/비추 수와 댓글을 확인합니다. 댓글 수에 올리면 제목과 댓글만 표시합니다. 키워드로 가린 글이나 댓글은 ‘이번만 보기’로 열 수 있습니다. 미리보기 중 자동 새로고침 일시중지. 기본 ON · 페이지 미리보기와 연동.</p>
+  <p class="hint">제목에 마우스를 올리면 설정한 시간 뒤에 제목·본문·사진·동영상·개추/비추 수와 댓글을 확인합니다. 댓글 수에 올리면 제목과 댓글만 표시합니다. 키워드로 가린 글이나 댓글은 ‘이번만 보기’로 열 수 있습니다. 미리보기 중 자동 새로고침 일시중지. 기본 ON · 페이지 미리보기와 연동.</p>
+  <fieldset class="lite-delay" id="previewLiteDelayControls">
+    <legend>라이트 대기 시간</legend>
+    <div class="lite-delay-line">
+      <label for="previewLiteDelayNum">마우스를 올린 뒤</label>
+      <input id="previewLiteDelayNum" type="number" min="0" max="500" step="0.1" value="0.6" required aria-label="라이트 대기 시간(초)" aria-describedby="previewLiteDelayHelp">
+      <span>초</span>
+    </div>
+    <input type="range" id="previewLiteDelayRange" min="0" max="500" step="0.1" value="0.6" aria-label="라이트 대기 시간 조절(초)">
+    <div class="lite-delay-presets">
+      <button type="button" data-seconds="0">즉시</button>
+      <button type="button" data-seconds="0.3">0.3초</button>
+      <button type="button" data-default>기본 <span data-dcb-lite-delay>0.6초</span></button>
+      <button type="button" data-seconds="1">1초</button>
+      <button type="button" data-seconds="2">2초</button>
+    </div>
+    <p id="previewLiteDelayHelp">0~500초 사이에서 0.1초 단위로 설정합니다. 0초여도 서버 요청 제한에 따라 기다릴 수 있습니다.</p>
+    <p role="status" id="previewLiteDelayStatus"></p>
+  </fieldset>
 
 
   <hr class="divider">
@@ -1913,6 +1932,7 @@
 
   <script src="../../shared/settings-schema.js"></script>
 <script src="../shared/ui-settings-cache.js"></script>
+<script src="../shared/preview-lite-delay.js"></script>
   <script src="../shared/settings-search.js"></script>
 <script src="../../shared/dcbest-settings.js"></script>
 <script src="../shared/dcbest-settings-ui.js"></script>

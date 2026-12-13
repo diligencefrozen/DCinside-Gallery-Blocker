@@ -1,0 +1,107 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { chromium } = require('playwright');
+
+test('installed popup and options share the Lite delay, including zero, backup and reset', async t => {
+  const root = process.cwd();
+  const context = await chromium.launchPersistentContext('',{
+    executablePath:chromium.executablePath(),
+    args:['--load-extension='+root,'--disable-extensions-except='+root]
+  });
+  t.after(()=>context.close());
+  context.setDefaultTimeout(8000);
+  const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  const base = 'chrome-extension://'+new URL(worker.url()).host+'/src/ui/';
+  const errors = [];
+  const fixture = 'https://gall.dcinside.com/board/lists/?id=codex_fixture';
+  await context.route(/^https?:/, route => route.request().url() === fixture
+    ? route.fulfill({contentType:'text/html',body:'<!doctype html><table class="gall_list"><tbody><tr class="ub-content" data-no="1"><td class="gall_tit"><a id="post" href="/board/view/?id=codex_fixture&no=1">Test post</a></td></tr></tbody></table>'})
+    : route.fulfill({contentType:'text/plain',body:''}));
+  async function open(kind,width,height) {
+    const page = await context.newPage();
+    page.on('pageerror',error=>errors.push(error.message));
+    await page.setViewportSize({width,height});
+    await page.goto(base+kind+'/'+kind+'.html');
+    await page.evaluate(()=>DCBUiSettingsCache.ready);
+    return page;
+  }
+  const popup = await open('popup',400,600);
+  const options = await open('options',1080,840);
+  const num = page=>page.locator('#previewLiteDelayNum');
+  const slider = page=>page.locator('#previewLiteDelayRange');
+  const panel = page=>page.locator('#previewLiteDelayControls');
+  const synced = async value=>{
+    for (const page of [popup,options]) {
+      await page.waitForFunction(v=>document.querySelector('#previewLiteDelayNum').valueAsNumber===v &&
+        document.querySelector('#previewLiteDelayRange').valueAsNumber===v,value);
+    }
+  };
+  const stored = ()=>options.evaluate(async()=>(await chrome.storage.sync.get('previewLiteDelay')).previewLiteDelay);
+  await synced(0.6);
+  for(const page of [popup,options]) {
+    assert.ok(await panel(page).isVisible());
+    assert.ok(await panel(page).evaluate(el=>el.scrollWidth<=el.clientWidth));
+    assert.equal(await panel(page).locator('[aria-pressed=true]').textContent(),'기본 0.6초');
+  }
+  await num(popup).fill('500');
+  await num(popup).press('Enter');
+  await synced(500);
+  assert.equal(await stored(),500);
+  // A newly opened list reads the persisted setting through the production loader.
+  const list = await context.newPage();
+  await list.goto(fixture);
+  const card = list.locator('#dcb-preview-lite');
+  await list.locator('#post').hover();
+  assert.equal(await card.evaluate(el=>el.style.getPropertyValue('--dcb-lite-delay')),'500000ms');
+  await slider(options).press('Home');
+  await synced(0);
+  assert.equal(await stored(),0);
+  await card.waitFor({state:'detached'});
+  await list.close();
+  await popup.reload();
+  await popup.evaluate(()=>DCBUiSettingsCache.ready);
+  await synced(0);
+  await panel(popup).getByRole('button',{name:'0.3초',exact:true}).click();
+  await synced(0.3);
+  await num(options).fill('123.4');
+  await num(options).press('Tab');
+  await synced(123.4);
+  for (const invalid of ['-1','500.1','0.05','']) {
+    await num(popup).fill(invalid);
+    await num(popup).press('Enter');
+    assert.equal(await stored(),123.4);
+    assert.match(await panel(popup).getByRole('status').textContent(),/0~500초/);
+    await synced(123.4);
+  }
+  for (const key of ['previewEnabled','previewLiteEnabled']) {
+    await options.evaluate(key=>chrome.storage.sync.set({[key]:false}),key);
+    await popup.waitForFunction(()=>document.querySelector('#previewLiteDelayControls').disabled);
+    assert.ok(await num(options).isDisabled());
+    assert.equal(await stored(),123.4);
+    await options.evaluate(key=>chrome.storage.sync.set({[key]:true}),key);
+    await popup.waitForFunction(()=>!document.querySelector('#previewLiteDelayControls').disabled);
+  }
+  await panel(options).getByRole('button',{name:'기본 0.6초'}).click();
+  await synced(0.6);
+  const parsed = await options.evaluate(()=>[0,500,0.01,-1,501].map(previewLiteDelay=>{
+    try { return parseBackupPayload({version:8,storage:{sync:{previewLiteDelay}}}).sync.previewLiteDelay; }
+    catch { return 'invalid'; }
+  }));
+  assert.deepEqual(parsed,[0,500,'invalid','invalid','invalid']);
+  await options.evaluate(()=>chrome.storage.sync.set({previewLiteDelay:2}));
+  await synced(2);
+  await options.evaluate(()=>chrome.storage.sync.remove('previewLiteDelay'));
+  await synced(0.6);
+  await popup.evaluate(()=>{
+    chrome.storage.sync.set = async () => { throw new Error('fixture quota failure'); };
+  });
+  await panel(popup).getByRole('button',{name:'즉시'}).click();
+  await popup.getByText('저장하지 못했습니다.',{exact:false}).waitFor();
+  await synced(0.6);
+  assert.equal(await stored(),undefined);
+  const search = options.getByRole('searchbox',{name:'설정 검색'});
+  await search.fill('라이트 대기');
+  await search.press('Enter');
+  await options.waitForFunction(()=>document.activeElement.id==='previewLiteDelayNum');
+  assert.deepEqual(errors,[]);
+});

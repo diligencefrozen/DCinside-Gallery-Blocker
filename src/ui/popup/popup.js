@@ -106,7 +106,7 @@ const refreshUserMemoListBtn = document.getElementById("refreshUserMemoListBtn")
 const DEFAULTS = Object.fromEntries([
   "enabled", "galleryBlockEnabled", "builtinDcbestBlockEnabled", "blockMode", "quickBlockButtonPosition",
   "quickBlockButtonPositionSavedAt", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
-  "previewEnabled", "previewLiteEnabled", "keywordBlockEnabled", "blockedKeywords", "keywordBlockTargets",
+  "previewEnabled", "previewLiteEnabled", "previewLiteDelay", "keywordBlockEnabled", "blockedKeywords", "keywordBlockTargets",
   "autoRefreshEnabled", "autoRefreshInterval", "readPostsHighlightEnabled", "delay", "userBlockEnabled",
   "userBlockTriggerMode", "userBlockHoverHintEnabled", "blockedUids", "hideDCGray", "hideMainEnabled",
   "hideGallEnabled", "hideSearchEnabled", "showUidBadge", "showMemberIpInfo", "hideAnonymousEnabled",
