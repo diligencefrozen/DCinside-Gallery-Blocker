@@ -40,7 +40,7 @@ test('installed popup and options share the Lite delay, including zero, backup a
   await synced(0.6);
   for(const page of [popup,options]) {
     assert.ok(await panel(page).isVisible());
-    assert.match(await page.locator('#previewLiteDelayHelp').textContent(),/0초.*디시인사이드 서버.*양해 부탁드립니다/);
+    assert.match(await page.locator('#previewLiteDelayHelp').textContent(),/0~5초.*설정한 시간만 기다린 뒤 바로 원문을 요청합니다.*디시인사이드 서버.*양해 부탁드립니다/);
     assert.ok(await panel(page).evaluate(el=>el.scrollWidth<=el.clientWidth));
     assert.equal(await panel(page).locator('[aria-pressed=true]').textContent(),'기본 0.6초');
   }
@@ -59,7 +59,7 @@ test('installed popup and options share the Lite delay, including zero, backup a
   assert.equal(await stored(),0);
   await card.waitFor({state:'detached'});
   // Exercise the content script and the installed worker together. Stub only
-  // the HTTP response so neither of the two new article reads leaves the test.
+  // the HTTP response so none of the new article reads leave the test.
   await worker.evaluate(()=>{
     const original=globalThis.fetch;
     globalThis.articleReads=[];
@@ -72,17 +72,26 @@ test('installed popup and options share the Lite delay, including zero, backup a
         '<div class="write_div">Article '+no+'</div><span id="comment_total_'+no+'">0</span>');
     };
   });
-  for(const no of [1,2]){
+  for(const no of [1,2,3]){
     await list.mouse.move(800,500);
+    if(no===3){
+      await panel(options).getByRole('button',{name:'기본 0.6초'}).click();
+      await synced(0.6);
+    }
     await list.locator('#post').evaluate((link,no)=>{link.href='/board/view/?id=codex_fixture&no='+no;},no);
     await list.locator('#post').hover();
     await card.locator('.dcb-lite-article').filter({hasText:'Article '+no}).waitFor();
   }
   const reads=await worker.evaluate(()=>articleReads);
-  assert.deepEqual(reads.map(entry=>entry.no),['1','2']);
+  assert.deepEqual(reads.map(entry=>entry.no),['1','2','3']);
   t.diagnostic('Instant article requests were '+Math.round(reads[1].at-reads[0].at)+' ms apart');
   assert.ok(reads[1].at-reads[0].at<5000,'the worker did not add a five-second wait');
+  const interval=reads[2].at-reads[1].at;
+  t.diagnostic('With 0.6 s selected the next request followed after '+Math.round(interval)+' ms');
+  assert.ok(interval>=600 && interval<5000,'the worker kept the hover delay without the five-second gap');
   await list.close();
+  await panel(options).getByRole('button',{name:'즉시'}).click();
+  await synced(0);
   await popup.reload();
   await popup.evaluate(()=>DCBUiSettingsCache.ready);
   await synced(0);

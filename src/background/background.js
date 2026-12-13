@@ -2701,7 +2701,7 @@ const DCB_FETCH_ALLOWED_HOSTS = new Set([
 ]);
 const DCB_FETCH_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
 const dcbReadRequests = new Map();
-// Nonzero hover delays also pace new articles across tabs.
+// Hover delays above five seconds also pace new articles across tabs.
 const DCB_LITE_MIN_GAP_MS = 5000;
 const DCB_LITE_BACKOFF_MS = 120000;
 let dcbPreviewLastReadAt = 0;
@@ -2720,16 +2720,16 @@ function dcbPersistLiteGuard(){
     lastReadAt:dcbPreviewLastReadAt,cooldownUntil:dcbLiteCooldownUntil
   }})).catch(() => {});
 }
-async function dcbInstantLiteEnabled(){
+async function dcbLiteHoverDelayOnly(){
   try {
     const settings = await chrome.storage.sync.get('previewLiteDelay');
-    return settings.previewLiteDelay === 0;
+    return DCBSettingsSchema.usesLiteHoverDelayOnly(settings.previewLiteDelay);
   } catch (_) {
     return false;
   }
 }
 
-// Wake instant reads when an actual fetch finishes, without a polling delay.
+// Wake waiting reads when an actual fetch finishes, without a polling delay.
 // Pending checks don't occupy a network slot or block one another.
 const dcbReadWaiters = new Set();
 function dcbReadBusy(){
@@ -2927,8 +2927,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     try {
       if (lite) {
         if (dcbLiteGuardReady) await dcbLiteGuardReady;
-        const instant = liteArticle && msg.previewLiteInstant === true && await dcbInstantLiteEnabled();
-        if (instant) {
+        const hoverOnly = liteArticle && msg.previewLiteInstant === true && await dcbLiteHoverDelayOnly();
+        if (hoverOnly) {
           const deadline = Date.now() + 15000;
           while (!controller.signal.aborted && Date.now() >= dcbLiteCooldownUntil && dcbReadBusy()) {
             const remaining = deadline - Date.now();
@@ -2945,7 +2945,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         }
         // Validated read-only comments are a continuation of an open article,
         // not a new hover read. Fetch them without artificial pacing.
-        if (liteArticle && !instant) {
+        if (liteArticle && !hoverOnly) {
           const gap = DCB_LITE_MIN_GAP_MS - (now - dcbPreviewLastReadAt);
           const busy = dcbReadBusy();
           if (gap > 0 || busy) {

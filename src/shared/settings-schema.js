@@ -263,7 +263,13 @@
     return Math.round(bounded / step) * step;
   }
 
+  // The page and the worker must agree even before the first preference is saved.
+  function usesLiteHoverDelayOnly(seconds = defaults.previewLiteDelay) {
+    return valid('previewLiteDelay', seconds) && seconds <= 5;
+  }
+
   globalThis.DCBSettingsSchema = freeze({
+    usesLiteHoverDelayOnly,
     defaults, liteDelayMs, choices, ranges, installPatch, normalizeAccountRules, valid, normalize, normalizePatch, normalizeChanges, numberInput
   });
 })();

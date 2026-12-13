@@ -197,6 +197,7 @@ for (const engine of [chromium, firefox]) {
     assert.deepEqual(await reads(),['GET','POST','POST']);
     // The background may decline a permit without contacting the server.
     // Its wait begins after the hover deadline and can be cancelled.
+    await page.evaluate(()=>update('previewLiteDelay',5.1));
     const newPost=async no=>{
       await page.evaluate(no=>{
         document.querySelector('#title').href='https://gall.dcinside.com/board/view/?id=fixture&no='+no;
@@ -205,7 +206,7 @@ for (const engine of [chromium, firefox]) {
       await away();
       await tick(5000);
       await hover('#title');
-      await tick(600);
+      await tick(5100);
     };
     await newPost(8);
     assert.equal(await card.getAttribute('aria-busy'),'true');
@@ -294,28 +295,45 @@ for (const engine of [chromium, firefox]) {
     await destination(13);
     await hover('#title');
     await tick(100);
-    await delay(0.1);
-    assert.equal(await card.count(),0);
-    await destination(16);
-    await hover('#comments');
-    await tick(100);
+    // Each new target must wait its own hover duration, but no second timer.
+    for(const [no,seconds,selector] of [[16,0.1,'#comments'],[18,undefined,'#title'],
+        [19,0.6,'#comments'],[20,4.9,'#title'],[21,5,'#comments']]){
+      await delay(seconds);
+      assert.equal(await card.count(),0);
+      await destination(no);
+      const count=(await reads()).length;
+      await hover(selector);
+      await tick((seconds ?? 0.6)*1000-1);
+      assert.equal((await reads()).length,count);
+      await tick(1);
+      assert.equal((await reads()).length,count+1,String(seconds));
+      assert.equal(await page.evaluate(()=>messages.at(-1).previewLiteInstant),true);
+      assert.doesNotMatch(await card.textContent(),/초 남음/);
+      assert.equal(await reveal.count(),1);
+    }
+    // A different tab can still impose a wait when the delay exceeds 5 s.
+    await delay(5.1);
+    await destination(22);
+    await page.evaluate(()=>{window.gateWait=4500;});
+    const paced=(await reads()).length;
+    await hover('#title');
+    await tick(5099);
+    assert.equal((await reads()).length,paced);
+    await tick(1);
+    assert.equal(await page.evaluate(()=>messages.at(-1).previewLiteInstant),undefined);
     assert.equal(await card.getAttribute('data-phase'),'fetch');
     assert.match(await card.textContent(),/약 5초 남음/);
-    await tick(1);
-    assert.equal(await card.getAttribute('data-phase'),'fetch');
-    assert.equal((await reads()).length,before+1,'nonzero delay still respects the article read gap');
     await tick(1000);
     assert.match(await card.textContent(),/약 4초 남음/);
-    await tick(3498);
-    assert.equal((await reads()).length,before+1);
+    await tick(3499);
+    assert.equal((await reads()).length,paced+1);
     await tick(1);
-    assert.equal((await reads()).length,before+2);
+    assert.equal((await reads()).length,paced+2);
     assert.equal(await reveal.count(),1);
-    assert.equal(await page.evaluate(()=>messages.at(-1).previewLiteInstant),undefined);
     await delay(0);
     await destination(14);
     await hover('#comments');
-    assert.equal((await reads()).length,before+3,'zero starts the next article without advancing the clock');
+    assert.equal((await reads()).length,paced+3,'zero starts the next article without advancing the clock');
     assert.equal(await page.evaluate(()=>messages.at(-1).previewLiteInstant),true);
     assert.doesNotMatch(await card.textContent(),/초 남음/);
     assert.equal(await reveal.count(),1);
@@ -325,7 +343,7 @@ for (const engine of [chromium, firefox]) {
     assert.equal(await reveal.count(),1,'zero also applies to cached titles');
     await page.keyboard.press('Escape');
     await page.clock.fastForward(500000);
-    assert.equal((await reads()).length,before+3,'cancelled long timer never reads');
+    assert.equal((await reads()).length,paced+3,'cancelled long timer never reads');
     // Hold the article and filter responses independently. No clock advance
     // is needed for either read, and no unfiltered content may be painted.
     await destination(15);
@@ -341,7 +359,7 @@ for (const engine of [chromium, firefox]) {
         getAllTokensReadOnly:()=>new Promise(resolve=>{window.releaseRules=()=>resolve([]);})};
     });
     await hover('#title');
-    assert.equal((await reads()).length,before+4);
+    assert.equal((await reads()).length,paced+4);
     assert.equal(await page.evaluate(()=>typeof releaseRules),'function','checking rules during GET');
     await hover('#comments');
     assert.equal(await card.getAttribute('data-mode'),'comments');
@@ -361,7 +379,7 @@ for (const engine of [chromium, firefox]) {
     const parts=card.locator('.dcb-lite-title,.dcb-lite-article,.dcb-lite-comments,.dcb-lite-votes');
     assert.deepEqual(await parts.evaluateAll(nodes=>[nodes[0].closest('#dcb-preview-lite'),...nodes].map(n=>getComputedStyle(n).animationName)),
       Array(5).fill('none'),'zero has no card or content fades, even with normal motion');
-    assert.equal((await reads()).length,before+4,'direct mode switch and reopen reuse one GET');
+    assert.equal((await reads()).length,paced+4,'direct mode switch and reopen reuse one GET');
     await page.keyboard.press('Escape');
     await destination(17);
     await page.evaluate(()=>{

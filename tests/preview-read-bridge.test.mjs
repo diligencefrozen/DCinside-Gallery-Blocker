@@ -4,19 +4,21 @@ import vm from 'node:vm';
 import fs from 'node:fs';
 import {randomUUID} from 'node:crypto';
 const source=fs.readFileSync('src/background/background.js','utf8');
+const schema=fs.readFileSync('src/shared/settings-schema.js','utf8');
 const bridge=source.slice(source.indexOf('const DCB_FETCH_ALLOWED_HOSTS'),source.indexOf('/* ───── 실베 원출처 확인'));
 function fixture(fetch,session,sync){
   const listeners=[],removed=[],updated=[];
   const context=vm.createContext({URL,URLSearchParams,Headers,TextDecoder,AbortController,setTimeout,clearTimeout,DCB_FETCH_TIMEOUT_MS:500,
     accountSignalSenderAllowed:sender=>new URL(sender.url).origin==='https://gall.dcinside.com',fetch,
     chrome:{storage:{session,sync},runtime:{id:'extension',onMessage:{addListener:fn=>listeners.push(fn)}},tabs:{onRemoved:{addListener:fn=>removed.push(fn)},onUpdated:{addListener:fn=>updated.push(fn)}}}});
+  vm.runInContext(schema,context);
   vm.runInContext(bridge+';globalThis.read={dcbReadAllowed,dcbReadBoundedText,dcbReadRequests};',context);
   const sender={id:'extension',tab:{id:7},frameId:0,documentId:'document',url:'https://gall.dcinside.com/board/lists/?id=test'};
   return {read:context.read,sender,removed,updated,request:(message,from=sender)=>new Promise(resolve=>listeners[0](message,from,resolve))};
 }
 const url='https://gall.dcinside.com/board/view/?id=test&no=123';
 const instantRead=no=>({type:'dcb.fetchText',url:url.replace('123',String(no)),requestId:randomUUID(),previewLite:true,previewLiteInstant:true});
-test('only a saved zero delay allows immediate cross-tab reads, including after worker restart',async()=>{
+test('0 through 5 seconds omit the cross-tab gap, including defaults and worker restart',async()=>{
   const store={},calls=[];
   let delay=0;
   const session={get:async()=>store,set:async patch=>Object.assign(store,patch)};
@@ -28,12 +30,16 @@ test('only a saved zero delay allows immediate cross-tab reads, including after 
   const restarted=launch();
   assert.equal((await restarted.request(instantRead(3))).ok,true);
   assert.ok((await restarted.request({...instantRead(4),previewLiteInstant:false})).liteGateWaitMs>0);
-  for(delay of [0.1,0.6,500,'0',false,undefined]){
+  const shortDelays=[0.1,0.6,4.9,5,undefined];
+  for(delay of shortDelays){
+    assert.equal((await restarted.request(instantRead(4))).ok,true,String(delay));
+  }
+  for(delay of [5.1,500,'0',false,null,-1,0.01,NaN]){
     assert.ok((await restarted.request(instantRead(4))).liteGateWaitMs>0);
   }
   sync.get=async()=>{throw Error('storage unavailable');};
   assert.ok((await restarted.request(instantRead(4))).liteGateWaitMs>0);
-  assert.equal(calls.length,3);
+  assert.equal(calls.length,3+shortDelays.length);
 });
 
 test('instant reads wait only for actual work, respect cancellation and recheck server cooldown',async()=>{
@@ -42,7 +48,7 @@ test('instant reads wait only for actual work, respect cancellation and recheck 
     const app=fixture(async()=>{
       if(++calls===1)return new Promise(resolve=>{finish=()=>resolve(new Response('first',{status}));});
       return new Response('next');
-    },undefined,{get:async()=>({previewLiteDelay:0})});
+    },undefined,{get:async()=>({previewLiteDelay:status===200?0:5})});
     const first=app.request(instantRead(1));
     await new Promise(resolve=>setImmediate(resolve));
     const cancelled=instantRead(2);

@@ -7392,17 +7392,15 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   async function fetchLiteRead(state){
     const {url,abort:{signal}}=state;
-    // Only a trusted pointerover with a zero delay gets an instant read.
-    const instant=!!state.point;
     const deadline=Date.now()+15000;
     let settings;
     for(;;){
       const wait = LITE_READ_GAP_MS-(Date.now()-liteLastRequestAt);
-      if(!instant && wait>0)await waitLiteRead(wait,state);
+      if(!state.hoverOnly && wait>0)await waitLiteRead(wait,state);
       if(signal.aborted)throw new DOMException('Aborted','AbortError');
       try{
         liteLastRequestAt=Date.now();
-        const response=fetchText(url,signal,{previewLite:true,previewLiteInstant:instant});
+        const response=fetchText(url,signal,{previewLite:true,previewLiteInstant:state.hoverOnly});
         // Overlap local reads with the GET. A settings change aborts this card.
         // Handle rejection immediately, including when the GET fails first.
         settings ??= previewSettings({forLite:true}).catch(()=>null);
@@ -7650,6 +7648,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     document.documentElement.appendChild(card);
     card.querySelector('.dcb-lite-wait-text').textContent=mode==='comments'?'댓글 미리보기 준비 중':'미리보기 준비 중';
     const state={anchor,trigger,url,mode,card,abort:new AbortController(),timer:0,leaveTimer:0};
+    // Skipping the extra article gap does not skip the user's hover timer.
+    state.hoverOnly=event.isTrusted && globalThis.DCBSettingsSchema?.usesLiteHoverDelayOnly(previewLiteDelay);
     if(delayMs===0 && event.isTrusted)state.point={x:event.clientX,y:event.clientY};
     card.addEventListener('focusout',event=>{
       if(liteState===state && !card.contains(event.relatedTarget) && !card.matches(':hover') && !state.anchor.matches(':hover'))scheduleLiteLeave(state);
