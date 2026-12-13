@@ -40,7 +40,10 @@ test('installed popup and options share the Lite delay, including zero, backup a
   await synced(0.6);
   for(const page of [popup,options]) {
     assert.ok(await panel(page).isVisible());
-    assert.match(await page.locator('#previewLiteDelayHelp').textContent(),/0~5초.*설정한 시간만 기다린 뒤 바로 원문을 요청합니다.*디시인사이드 서버.*양해 부탁드립니다/);
+    const help=page.locator('#previewLiteDelayHelp');
+    assert.ok(await help.isVisible());
+    assert.match(await help.textContent(),/디시인사이드 서버의 요청 제한.*6초 이상.*권장.*0~5초.*연속.*일시적으로 접속이 차단될 수 있습니다/);
+    assert.equal(await help.textContent(),await popup.locator('#previewLiteDelayHelp').textContent());
     assert.ok(await panel(page).evaluate(el=>el.scrollWidth<=el.clientWidth));
     assert.equal(await panel(page).locator('[aria-pressed=true]').textContent(),'기본 0.6초');
   }
