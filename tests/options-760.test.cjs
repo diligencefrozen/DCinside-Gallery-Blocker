@@ -50,7 +50,12 @@ test('installed rule editor, old backups, snapshots and v8 settings round trip',
   assert.equal(sync.conditionalRules[0].name,'sample');
   await page.evaluate(()=>chrome.storage.sync.set({settingsMotion:true,boardKeyMap:'jkrpm',conditionalRules:[],writeCount:false}));
   async function restore(){
-    await page.locator('#backupReview [value=replace]').check();
+    // reviewBackup resets the radio choices after reading storage. Do not
+    // reuse the previous (hidden) dialog's checked state during that read.
+    const review=page.locator('#backupReview[open]');
+    await review.waitFor({state:'visible'});
+    await review.locator('[value=replace]').check();
+    assert.equal(await review.locator('[value=replace]').isChecked(),true);
     await page.locator('#applyBackup').click();
     await page.waitForFunction(()=>!document.querySelector('#backupReview').open && !document.querySelector('#importBtn').disabled);
   }
