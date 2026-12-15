@@ -19,7 +19,7 @@
     return b;
   }
   // Only static JPEG and PNG are re-encoded. Never flatten an animated image.
-  async function convert(file,conf){
+  async function convert(file,conf,keepType){
     if (!['image/jpeg','image/png'].includes(file.type) || file.size>25*1024*1024) return file;
     const bytes=new DataView(await file.arrayBuffer());
     if (file.type==='image/png'){
@@ -35,10 +35,11 @@
       canvas.width=Math.max(1,Math.round(bitmap.width*ratio));
       canvas.height=Math.max(1,Math.round(bitmap.height*ratio));
       canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
-      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',conf.imageQuality/100));
-      if (blob?.type!=='image/webp') return file;
+      const type=keepType?file.type:'image/webp';
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,type,conf.imageQuality/100));
+      if (blob?.type!==type) return file;
       const name=conf.imageRandom?crypto.getRandomValues(new Uint32Array(3)).join(''):file.name.replace(/\.[^.]+$/,'');
-      return new File([blob],name+'.webp',{type:blob.type});
+      return new File([blob],name+'.'+(type==='image/jpeg'?'jpg':type.slice(6)),{type:blob.type});
     } finally {bitmap.close();}
   }
 
@@ -85,7 +86,7 @@
           draw();
         };
         line.append(img,' '+file.name+' · '+original.size+' → '+file.size+' B · '+
-          (file===original?'변환 불가 또는 미지원 · 원본 유지':'WebP · 메타데이터 제거'),
+          (file===original?'변환 불가 또는 미지원 · 원본 유지':mode.value==='rename'?'이름만 변경 · 메타데이터 유지':file.type.slice(6).toUpperCase()+' · 메타데이터 제거'),
           button('↑',()=>swap(-1)),button('↓',()=>swap(1)),button('빼기',()=>{
             URL.revokeObjectURL(url);
             entries.splice(index,1);
@@ -95,7 +96,12 @@
         list.append(line);
       });
     }
-    input.onchange=async()=>{
+    const mode=document.createElement('select');
+    mode.setAttribute('aria-label','이미지 처리 방식');
+    mode.add(new Option('WebP 변환 및 메타데이터 제거','webp'));
+    mode.add(new Option('JPEG·PNG 형식 유지 및 메타데이터 제거','strip'));
+    mode.add(new Option('파일명만 무작위 변경 · 메타데이터 유지','rename'));
+    mode.onchange=input.onchange=async()=>{
       reset();
       submit.disabled=true;
       const current=revision;
@@ -106,7 +112,9 @@
       }
       list.textContent='변환 중…';
       for(const original of files){
-        const file=await convert(original,conf).catch(()=>original);
+        const file=mode.value==='rename'
+          ?new File([original],crypto.randomUUID()+'.'+original.type.slice(6),{type:original.type})
+          :await convert(original,conf,mode.value==='strip').catch(()=>original);
         if (current!==revision || signal.aborted) return;
         entries.push({file,original,url:URL.createObjectURL(file)});
       }
@@ -115,7 +123,7 @@
     };
     const section=document.createElement('details'), summary=document.createElement('summary');
     summary.textContent='이미지 변환 및 순서 확인';
-    section.append(summary,input,list,submit);
+    section.append(summary,mode,input,list,submit);
     root.append(section);
   }
   // Persist a small tree of formatting tags. Never serialize attributes,

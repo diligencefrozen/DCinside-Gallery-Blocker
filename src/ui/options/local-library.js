@@ -42,13 +42,21 @@
     const list=(await local.get('dcbFavorites')).dcbFavorites || [];
     await local.set({dcbFavorites:[...new Set([...list,el('favoriteChoice').value])]});
   };
-  el('saveSnapshot').onclick=async()=>{
-    const sync=await chrome.storage.sync.get(flags);
-    const snapshot=Object.fromEntries(flags.map(key=>[key,sync[key]??defaults[key]]));
+  const preferences=Object.keys(defaults).filter(key=>key!=='quickBlockButtonPositionSavedAt' &&
+    (['string','number','boolean'].includes(typeof defaults[key]) ||
+     ['conditionalRules','galleryOverrides','dcbImageBlockConfig','dcbImageAccountRules','keywordBlockTargets',
+      'keywordHideTargets','keywordBlockCategories','keywordHideCategories'].includes(key)));
+  el('saveSnapshot').onclick=()=>saveSnapshot(flags);
+  el('savePreferences').onclick=()=>{
+    if(confirm('단축키, 수치, 색상, 규칙, 관심 키워드, 사유 양식과 프로필도 이 기기에 저장할까요? 개인 차단 목록과 메모는 제외됩니다.')) return saveSnapshot(preferences);
+  };
+  async function saveSnapshot(fields){
+    const sync=await chrome.storage.sync.get(fields);
+    const snapshot=Object.fromEntries(fields.map(key=>[key,sync[key]??defaults[key]]));
     if ((await local.get('dcbToggleSnapshot')).dcbToggleSnapshot && !confirm('이전 스냅샷을 교체할까요?')) return;
     await local.set({dcbToggleSnapshot:snapshot});
-    show('켜기·끄기 설정 '+flags.length+'개를 저장했습니다.');
-  };
+    show((fields===flags?'켜기·끄기':'상세')+' 설정 '+fields.length+'개를 저장했습니다.');
+  }
   el('loadSnapshot').onclick=async()=>{
     const sync=(await local.get('dcbToggleSnapshot')).dcbToggleSnapshot;
     if (!sync) return show('저장된 스냅샷이 없습니다.');

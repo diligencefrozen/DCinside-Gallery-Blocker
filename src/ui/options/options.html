@@ -1283,7 +1283,7 @@
         </details>
         <div class="row"><select id="favoriteChoice" aria-label="즐겨찾을 설정"></select><button id="favoriteAdd">즐겨찾기 추가</button></div>
         <ul id="favoriteList"></ul>
-        <div class="row"><button id="saveSnapshot">켜기·끄기 스냅샷 저장</button><button id="loadSnapshot">스냅샷 복원</button><button id="deleteSnapshot">삭제</button></div>
+        <div class="row"><button id="saveSnapshot">켜기·끄기 스냅샷 저장</button><button id="savePreferences" title="단축키, 수치, 색상, 조건부 규칙, 관심 키워드, 사유 양식과 프로필도 이 기기에 저장합니다.">상세 설정까지 저장</button><button id="loadSnapshot">스냅샷 복원</button><button id="deleteSnapshot">삭제</button></div>
         <p class="note">이 기기에 한 개만 저장합니다. 복원 창에서 교체를 선택하면 기존 값도 바뀝니다.</p>
         <div class="row"><input id="libraryQuery" type="text" placeholder="갤러리 ID, 글 번호, 북마크 제목·분류"><button id="findLibrary">기록 검색</button></div>
         <ul id="libraryResults"></ul>
@@ -1642,6 +1642,18 @@
         <div class="setting-copy"><label for="badgeFirst">도구 맨 앞에 아이디 배지 표시</label></div>
         <label class="switch"><input type="checkbox" id="badgeFirst"><span class="slider"></span></label>
       </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="badgeOrder">사용자 배지 순서</label><p class="note">아이디,통신사,메모를 원하는 순서로 입력하세요. 비우면 기본 순서를 사용합니다.</p></div>
+        <input type="text" id="badgeOrder" maxlength="400" autocomplete="off">
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="providerColor">통신사 배지 색상</label><p class="note">예시 #6085ed</p></div>
+        <input type="text" id="providerColor" maxlength="400" autocomplete="off">
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="memoColor">메모 배지 색상</label><p class="note">예시 #6085ed</p></div>
+        <input type="text" id="memoColor" maxlength="400" autocomplete="off">
+      </div>
     </details>
     <details class="extra-settings"><summary>갤러리별 설정 프로필</summary>
       <p class="note">갤러리별 화면 설정을 켜면 공통 설정에 아래 값을 덧씁니다. 현재 설정 복사에는 게시판 스위치·표시 값이 포함됩니다. 목록과 기록은 공통으로 유지합니다.</p>
@@ -1687,7 +1699,7 @@
         <label class="switch"><input type="checkbox" id="writeTemplate"><span class="slider"></span></label>
       </div>
       <div class="setting-row">
-        <div class="setting-copy"><label for="writeImages">이미지 WebP 변환 도구</label><p class="note">정지 JPEG·PNG를 변환합니다. 변환 실패와 GIF·WebP·움직이는 PNG는 원본을 유지합니다.</p></div>
+        <div class="setting-copy"><label for="writeImages">이미지 WebP 변환 도구</label><p class="note">정지 JPEG·PNG를 WebP 또는 기존 형식으로 다시 인코딩해 메타데이터를 제거합니다. 움직이는 이미지는 변환하지 않습니다. 파일명만 바꿀 수도 있습니다.</p></div>
         <label class="switch"><input type="checkbox" id="writeImages"><span class="slider"></span></label>
       </div>
       <div class="setting-row">

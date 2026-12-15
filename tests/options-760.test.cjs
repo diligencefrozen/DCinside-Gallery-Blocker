@@ -41,6 +41,11 @@ test('installed rule editor, old backups, snapshots and v8 settings round trip',
   await page.waitForFunction(()=>document.querySelectorAll('#activityCharts progress').length===41);
   await page.locator('#saveSnapshot').click();
   await page.waitForFunction(async()=>!!(await chrome.storage.local.get('dcbToggleSnapshot')).dcbToggleSnapshot);
+  await page.locator('#savePreferences').click();
+  await page.waitForFunction(async()=>(await chrome.storage.local.get('dcbToggleSnapshot')).dcbToggleSnapshot?.boardKeyMap==='zxvnm');
+  const snapshot=await page.evaluate(async()=>(await chrome.storage.local.get('dcbToggleSnapshot')).dcbToggleSnapshot);
+  assert.equal(snapshot.conditionalRules[0].name,'sample');
+  assert.ok(!('userMemos' in snapshot || 'blockedUids' in snapshot));
   const download=page.waitForEvent('download');
   await page.locator('#exportBtn').click();
   const path=await (await download).path();
@@ -62,6 +67,8 @@ test('installed rule editor, old backups, snapshots and v8 settings round trip',
   await page.locator('#loadSnapshot').click();
   await restore();
   await page.waitForFunction(()=>document.getElementById('writeCount').checked);
+  await page.waitForFunction(()=>document.querySelector('#ruleList li') && document.getElementById('boardKeyMap').value==='zxvnm');
+  await page.evaluate(()=>chrome.storage.sync.set({boardKeyMap:'jkrpm',conditionalRules:[]}));
   await page.locator('#importFile').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:require('node:fs').readFileSync(path)});
   await restore();
   await page.waitForFunction(()=>document.querySelector('#ruleList li') && document.getElementById('boardKeyMap').value==='zxvnm');

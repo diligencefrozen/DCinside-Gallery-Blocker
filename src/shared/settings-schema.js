@@ -8,6 +8,9 @@
   const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
   const defaults = {
     settingsMotion: true,
+    memoColor: "",
+    providerColor: "",
+    badgeOrder: "",
     draftFormat: false,
     similarImages: false,
     dcconInfo: false,
@@ -176,7 +179,7 @@
   };
   const profileKeys=Object.keys(defaults).filter(key=>
     !['settingsMotion','settingsHistory','galleryProfiles','backgroundMonitor','quickBlockButtonPositionSavedAt'].includes(key) &&
-    (['boolean','number'].includes(typeof defaults[key]) || ['fontSizes','badgeColor','boardKeyMap','managerKey'].includes(key)));
+    (['boolean','number'].includes(typeof defaults[key]) || ['fontSizes','badgeOrder','providerColor','memoColor','badgeColor','boardKeyMap','managerKey'].includes(key)));
   const validScope=name=>/^\/(?:(?:mgallery|mini|person)\/)?[a-z0-9_-]{1,64}$/i.test(name);
   const choices = {
     blockMode: ["smart","redirect","block"],
@@ -253,7 +256,8 @@
     if (key === 'managerKey') return typeof value==='string' && (!value || /^[a-z]$/.test(value) && !'tbrlc'.includes(value));
     if (key === 'boardKeyMap') return typeof value === 'string' && /^[a-z]{5}$/.test(value) && new Set(value).size === 5;
     if (key === 'fontSizes') return typeof value==='string' && (!value || /^(1[0-9]|2[0-9]|3[0-2])(,(1[0-9]|2[0-9]|3[0-2])){2}$/.test(value));
-    if (key === 'badgeColor') return typeof value==='string' && (!value || /^#[a-f0-9]{6}$/i.test(value));
+    if (key === 'badgeOrder') return typeof value==='string' && (!value || value.split(',').map(s=>s.trim()).sort().join(',')==='메모,아이디,통신사');
+    if (['badgeColor','providerColor','memoColor'].includes(key)) return typeof value==='string' && (!value || /^#[a-f0-9]{6}$/i.test(value));
     if (key === 'refreshKeywords') return typeof value === 'string' && value.length <= 200;
     const sample = defaults[key];
     if (Array.isArray(sample)) return Array.isArray(value) && value.every(entry => typeof entry === 'string');

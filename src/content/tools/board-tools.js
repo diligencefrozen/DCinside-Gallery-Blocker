@@ -10,7 +10,7 @@
   const scope=location.pathname.split('board/')[0]+gallery;
   const prefix='dcbProfile:'+scope;
   const keys=['screenImages','screenVideos','screenText','screenFocus','screenStealth','boardKeys','boardKeyMap',
-    'galleryProfiles','fontSizes','badgeColor','badgeFirst','boardSearch','commentTools','boardBookmarks','mediaTools','gifControl','dcconInfo','similarImages','managerTools','managerLog','managerReasons','managerKey'];
+    'galleryProfiles','fontSizes','badgeColor','badgeFirst','badgeOrder','providerColor','memoColor','boardSearch','commentTools','boardBookmarks','mediaTools','gifControl','dcconInfo','similarImages','managerTools','managerLog','managerReasons','managerKey'];
   const defaults=Object.fromEntries(keys.map(k=>[k,schema.defaults[k]]));
   let lifetime;
   let generation=0;
@@ -583,7 +583,13 @@
       if(Number.isInteger(sizes[i]) && sizes[i]>=10 && sizes[i]<=32) css.push(selector+'{font-size:'+sizes[i]+'px!important}');
     });
     if(/^#[a-f0-9]{6}$/i.test(conf.badgeColor)) css.push('.dcb-uid-badge,.dcb-uid-value{color:'+conf.badgeColor+'!important}');
-    if(conf.badgeFirst) css.push('.dcb-writer-tools>.dcb-uid-badge{order:-10!important}');
+    const badges={'아이디':'.dcb-uid-badge','메모':'.dcb-user-memo-trigger','통신사':'.dc-member-ip-chip'};
+    for(const [name,color] of [['메모',conf.memoColor],['통신사',conf.providerColor]]){
+      if(/^#[a-f0-9]{6}$/i.test(color)) css.push('.dcb-writer-tools>'+badges[name]+'{color:'+color+'!important}');
+    }
+    if(conf.badgeOrder && schema.valid('badgeOrder',conf.badgeOrder)){
+      conf.badgeOrder.split(',').forEach((name,i)=>css.push('.dcb-writer-tools>'+badges[name.trim()]+'{order:'+(i-3)+'!important}'));
+    }else if(conf.badgeFirst) css.push('.dcb-writer-tools>.dcb-uid-badge{order:-10!important}');
     css.push('[data-dcb-similar],[data-dcb-paused]{display:none!important}',
       '#dcb-media-info{margin:auto;padding:16px;border:1px solid #939db2;border-radius:6px;font:14px/1.8 system-ui;max-width:min(420px,85vw);overflow-wrap:anywhere}',
       '#dcb-media-info button{padding:4px 8px;margin:8px 6px 0 0;border:1px solid #939db2;border-radius:4px;cursor:pointer}',

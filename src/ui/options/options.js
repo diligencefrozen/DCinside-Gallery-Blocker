@@ -2100,6 +2100,9 @@ if (hideCommentEl) {
 }
 
 const optionalControls = [
+  'memoColor',
+  'providerColor',
+  'badgeOrder',
   'draftFormat',
   'similarImages',
   'dcconInfo',

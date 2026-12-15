@@ -26,6 +26,15 @@ for(const engine of [chromium,firefox]) test(engine.name()+' loaded rows, bookma
   await page.keyboard.down('m');
   assert.equal(await page.locator('img').isVisible(),true);
   await page.keyboard.up('m');
+  await page.evaluate(()=>{
+    document.body.insertAdjacentHTML('beforeend','<div class="dcb-writer-tools"><span class="dcb-uid-badge"></span><span class="dcb-user-memo-trigger"></span></div>');
+    update({badgeOrder:'메모,통신사,아이디',memoColor:'#336699'});
+  });
+  const memo=page.locator('.dcb-user-memo-trigger');
+  assert.equal(await memo.evaluate(el=>getComputedStyle(el).color),'rgb(51, 102, 153)');
+  assert.equal(await memo.evaluate(el=>getComputedStyle(el).order),'-3');
+  assert.equal(await page.evaluate(()=>DCBSettingsSchema.valid('badgeOrder','메모,메모,아이디')),false);
+  await page.evaluate(()=>update({badgeOrder:'',memoColor:''}));
   await tools.locator('summary').click();
   await tools.locator('input[type=search]').fill('user0');
   assert.equal(await tools.locator('a').count(),2);

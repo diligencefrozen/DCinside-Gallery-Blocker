@@ -50,5 +50,15 @@ for(const engine of [chromium,firefox]) test(engine.name()+' writing saves only 
   await page.getByText('기존 업로더로 보내기').click();
   const files=await page.locator('#fileupload input').evaluate(el=>[...el.files].map(f=>f.name));
   assert.equal(files[0],'animated.gif');
+  const mode=page.getByLabel('이미지 처리 방식');
+  await mode.selectOption('strip');
+  await page.getByText(/PNG · 메타데이터 제거/).last().waitFor();
+  await page.getByText('기존 업로더로 보내기').click();
+  const upload=page.locator('#fileupload input');
+  assert.equal(await upload.evaluate(el=>el.files[0].type),'image/png');
+  await mode.selectOption('rename');
+  await page.getByText('기존 업로더로 보내기').click();
+  assert.match(await upload.evaluate(el=>el.files[1].name),/^[a-f0-9-]+\.gif$/);
+  assert.equal(await upload.evaluate(el=>el.files[1].text()),'GIF89a');
   assert.match(files[1],/^\d+\.webp$/);
 });
