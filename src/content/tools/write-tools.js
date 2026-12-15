@@ -8,7 +8,7 @@
   if (!gallery || !/^[a-z0-9_-]+$/i.test(gallery)) return;
   const prefix='dcbDraft:'+location.pathname.split('board/')[0]+gallery+':';
   const key=prefix+crypto.getRandomValues(new Uint32Array(3)).join('-');
-  const defaults={writeGuard:false,writeDrafts:false,writeCount:false,writeImages:false,writeTemplate:false,
+  const defaults={writeGuard:false,draftFormat:false,writeDrafts:false,writeCount:false,writeImages:false,writeTemplate:false,
     imageQuality:85,imageEdge:2048,imageRandom:false};
   let cleanup;
   function button(label,run){
@@ -118,6 +118,49 @@
     section.append(summary,input,list,submit);
     root.append(section);
   }
+  // Persist a small tree of formatting tags. Never serialize attributes,
+  // embedded media, hidden fields, scripts or arbitrary editor HTML.
+  const formats=new Set(['p','div','br','strong','b','em','i','u','s','strike','ul','ol','li','blockquote','pre','code','h1','h2','h3']);
+  function formattedDraft(editor){
+    if(editor.matches('textarea') || !editor.querySelector('p,div,br,strong,b,em,i,u,s,strike,ul,ol,blockquote,pre,code,h1,h2,h3')) return;
+    let budget=5000;
+    function encode(parent,depth){
+      if(depth>30) throw Error();
+      const parts=[];
+      for(const node of parent.childNodes){
+        if(--budget<0) throw Error();
+        if(node.nodeType===3) parts.push(node.data);
+        else if(node.nodeType===1 && !node.matches('input,button,select,textarea,video,audio,iframe,object,script,style,svg,template,[hidden],[contenteditable=false]') && getComputedStyle(node).display!=='none'){
+          const children=encode(node,depth+1);
+          if(formats.has(node.localName)) parts.push([node.localName,children]);
+          else parts.push(...children);
+        }
+      }
+      return parts;
+    }
+    try{
+      const tree=encode(editor,0);
+      if(JSON.stringify(tree).length<=250000) return tree;
+    }catch{ /* Keep the plain-text fallback for complex posts. */ }
+  }
+  function restoreFormat(tree){
+    let budget=5000;
+    function decode(parts,depth){
+      if(depth>30 || !Array.isArray(parts)) throw Error();
+      const fragment=document.createDocumentFragment();
+      for(const part of parts){
+        if(--budget<0) throw Error();
+        if(typeof part==='string') fragment.append(part);
+        else if(Array.isArray(part) && formats.has(part[0])){
+          const node=document.createElement(part[0]);
+          node.append(decode(part[1],depth+1));
+          fragment.append(node);
+        }else throw Error();
+      }
+      return fragment;
+    }
+    try{return decode(tree,0);}catch{return null;}
+  }
   function mount(conf,subject,editor){
     const root=document.createElement('div');
     root.id='dcb-write-tools';
@@ -129,11 +172,13 @@
     status.role='status';
     root.append(count,status);
     const content=()=>editor.matches('textarea')?editor.value:editor.innerText;
-    const replace=(title,text)=>{
+    const replace=(title,text,tree)=>{
+      const formatted=conf.draftFormat && tree && !editor.matches("textarea") && restoreFormat(tree);
       if ((subject.value.trim() || content().trim() || editor.querySelector('img,video,iframe')) &&
-          !confirm('현재 제목과 본문을 일반 텍스트로 교체할까요? 첨부물은 복원되지 않습니다.')) return;
+          !confirm('현재 제목과 본문을 '+(formatted?'기본 서식으로':'일반 텍스트로')+' 교체할까요? 첨부물은 복원되지 않습니다.')) return;
       subject.value=title;
       if(editor.matches('textarea')) editor.value=text;
+      else if(formatted) editor.replaceChildren(formatted);
       else editor.innerText=text;
       editor.dispatchEvent(new Event('input',{bubbles:true}));
     };
@@ -145,8 +190,11 @@
       if(!title.trim() && !text.trim()) return;
       if(text.length>200000) {status.textContent='임시 저장 한도 20만 자 초과';return;}
       try {
-        await local.set({[key]:{title,text,at:Date.now()}});
-        status.textContent=' · 일반 텍스트 임시 저장됨';
+        const draft={title,text,at:Date.now()};
+        const tree=conf.draftFormat && formattedDraft(editor);
+        if(tree) draft.format=tree;
+        await local.set({[key]:draft});
+        status.textContent=tree?' · 기본 서식 임시 저장됨':' · 일반 텍스트 임시 저장됨';
       } catch { status.textContent=' · 임시 저장 실패'; }
     }
     function update(){
@@ -176,7 +224,7 @@
         for(const [id,draft] of Object.entries(data).sort((a,b)=>b[1].at-a[1].at)){
           const line=document.createElement('div');
           line.append(new Date(draft.at).toLocaleString()+' · '+draft.title.slice(0,60),
-            button('복원',()=>replace(draft.title,draft.text)),button('삭제',async()=>{
+            button('복원',()=>replace(draft.title,draft.text,draft.format)),button('삭제',async()=>{
               if(!confirm('이 임시 글을 삭제할까요?')) return;
               if(id===key){clearTimeout(timer);dirty=false;}
               await local.remove(id);

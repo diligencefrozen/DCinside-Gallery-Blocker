@@ -8,6 +8,7 @@
   const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
   const defaults = {
     settingsMotion: true,
+    draftFormat: false,
     similarImages: false,
     dcconInfo: false,
     gifControl: false,

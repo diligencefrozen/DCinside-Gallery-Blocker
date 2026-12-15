@@ -2100,6 +2100,7 @@ if (hideCommentEl) {
 }
 
 const optionalControls = [
+  'draftFormat',
   'similarImages',
   'dcconInfo',
   'gifControl',

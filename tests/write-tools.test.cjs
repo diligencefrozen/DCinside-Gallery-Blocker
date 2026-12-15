@@ -12,7 +12,7 @@ for(const engine of [chromium,firefox]) test(engine.name()+' writing saves only 
   await page.evaluate(()=>{
     window.data={};
     window.chrome={storage:{local:{set:async values=>Object.assign(data,values),get:async()=>data}}};
-    window.DCBRuntimeSettingsCache={get:(d,cb)=>cb({...d,writeImages:true,writeCount:true,writeDrafts:true,imageRandom:true}),onChanged:{addListener(){}}};
+    window.DCBRuntimeSettingsCache={get:(d,cb)=>cb({...d,draftFormat:true,writeImages:true,writeCount:true,writeDrafts:true,imageRandom:true}),onChanged:{addListener(){}}};
   });
   await page.addScriptTag({path:'src/content/tools/write-tools.js'});
   await page.locator('#subject').fill('sample');
@@ -27,6 +27,16 @@ for(const engine of [chromium,firefox]) test(engine.name()+' writing saves only 
   page.on('dialog',d=>d.accept());
   await page.getByText('복원',{exact:true}).click();
   assert.equal(await page.locator('.note-editable').innerText(),'content');
+  await page.locator('.note-editable').evaluate(el=>{
+    el.innerHTML='<p><strong title="excluded">Example</strong><input type="password" value="excluded"></p>';
+    el.dispatchEvent(new Event('input'));
+  });
+  await page.waitForFunction(()=>Object.values(data)[0].format);
+  assert.equal(await page.evaluate(()=>JSON.stringify(data).includes('excluded')),false);
+  await page.locator('.note-editable').evaluate(el=>el.replaceChildren());
+  await page.getByText('임시 글 관리').click();
+  await page.getByText('복원',{exact:true}).click();
+  assert.equal(await page.locator('.note-editable').innerHTML(),'<p><strong>Example</strong></p>');
   await page.locator('#dcb-write-tools summary').click();
   const png=await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
   await page.locator('#dcb-write-tools input[type=file]').setInputFiles([
