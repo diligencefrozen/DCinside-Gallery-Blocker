@@ -21,7 +21,7 @@
   // These switches decide which scripts to load. Changes to the contents
   // of block lists, memos and other data are handled by the loaded scripts.
   const configKeys = new Set(["dcbImageBlockConfig", "dcbImageAccountRules"]);
-  const boardTools = ["screenImages","screenVideos","screenFocus","screenText","screenStealth","galleryProfiles","fontSizes","badgeColor","badgeFirst","boardSearch","boardBookmarks","mediaTools","gifControl","dcconInfo","similarImages","managerTools"];
+  const boardTools = ["screenImages","screenVideos","screenFocus","screenText","screenStealth","galleryProfiles","fontSizes","badgeColor","badgeFirst","boardSearch","commentTools","boardBookmarks","mediaTools","gifControl","dcconInfo","similarImages","managerTools"];
   const writeTools = ['writeGuard','writeDrafts','writeCount','writeTemplate','writeImages'];
   const planKeys = [
     ...writeTools,

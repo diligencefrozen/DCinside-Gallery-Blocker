@@ -981,6 +981,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (menuAction && menu) {
       event.preventDefault();
       event.stopPropagation();
+      if(menuAction==='search-loaded'){
+        if(event.isTrusted && globalThis.DCBSearchLoadedAuthor && !previewComposer?.submitting){
+          const {uid,ip}=menu.dataset;
+          closePreview();
+          globalThis.DCBSearchLoadedAuthor?.({uid,ip});
+        }
+        return;
+      }
       handlePreviewUserMenuAction(menu, menuAction);
       return;
     }
@@ -2624,6 +2632,16 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       ${(!uid && ip) ? `<li class="dcbpv-menu-row dcbpv-menu-danger"><a href="javascript:;" data-dcbpv-menu-act="block-ip">차단(IP)<span class="dcbpv-menu-arrow">›</span></a></li>` : ""}
     `;
 
+    if(globalThis.DCBSearchLoadedAuthor && (uid || ip)){
+      const row=document.createElement('li');
+      row.className='dcbpv-menu-row';
+      const search=document.createElement('a');
+      search.href='#';
+      search.dataset.dcbpvMenuAct='search-loaded';
+      search.textContent=uid?'현재 목록에서 UID 검색':'현재 목록에서 공개 IP 검색';
+      row.append(search);
+      menu.append(row);
+    }
     overlay.appendChild(menu);
     positionPreviewUserMenu(menu, anchor);
     void refreshPreviewUserMenuBlockStates(menu);
@@ -6682,13 +6700,13 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       for (const row of rows){
         const body=row.querySelector('.dcbpv-comment-body');
         const id=row.dataset.dcbpvNativeId;
-        if(/^\d+$/.test(id) && data.url && !row.querySelector('.dcbpv-native-edit')){
+        if(!row.matches('.deleted,.dory') && /^\d+$/.test(id) && data.url && !row.querySelector('.dcbpv-native-edit')){
           const edit=document.createElement('a');
           edit.textContent='원문에서 확인';
           edit.title='본인 댓글 수정은 원문에서 제공되는 수정 버튼을 이용하세요.';
           const url=new URL(data.url,location.href);
           if(url.origin===location.origin){
-            url.hash='comment_li_'+id;
+            url.hash=(previewCommentIsReplyRow(row)?'reply_li_':'comment_li_')+id;
             edit.href=url.href;
             edit.target='_blank';
             edit.rel='noopener noreferrer';

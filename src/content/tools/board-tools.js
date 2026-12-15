@@ -10,7 +10,7 @@
   const scope=location.pathname.split('board/')[0]+gallery;
   const prefix='dcbProfile:'+scope;
   const keys=['screenImages','screenVideos','screenText','screenFocus','screenStealth','boardKeys','boardKeyMap',
-    'galleryProfiles','fontSizes','badgeColor','badgeFirst','boardSearch','boardBookmarks','mediaTools','gifControl','dcconInfo','similarImages','managerTools','managerLog','managerReasons','managerKey'];
+    'galleryProfiles','fontSizes','badgeColor','badgeFirst','boardSearch','commentTools','boardBookmarks','mediaTools','gifControl','dcconInfo','similarImages','managerTools','managerLog','managerReasons','managerKey'];
   const defaults=Object.fromEntries(keys.map(k=>[k,schema.defaults[k]]));
   let lifetime;
   let generation=0;
@@ -103,7 +103,8 @@
         if(!item || images.checked&&!item.image || start.value&&item.date<start.value || end.value&&(!item.date || item.date>end.value)) return false;
         const fields=[item.title,item.writer.uid,item.writer.ip,item.writer.nick];
         const text=String(field.selectedIndex?fields[field.selectedIndex-1]||'':fields.join(' ')).toLowerCase();
-        return !terms.length || terms[mode.selectedIndex?'some':'every'](term=>text.includes(term));
+        const exact=field.selectedIndex===2 || field.selectedIndex===3;
+        return !terms.length || terms[mode.selectedIndex?'some':'every'](term=>exact?text===term:text.includes(term));
       });
       if(sort.selectedIndex) {
         const key=sort.selectedIndex===1?'votes':'replies';
@@ -127,6 +128,17 @@
     details.ontoggle=render;
     filters.forEach(node=>node.oninput=render);
     document.addEventListener('dcb-soft-refresh',render,{signal});
+    if(conf.boardSearch && !conf.screenStealth){
+      globalThis.DCBSearchLoadedAuthor=({uid,ip,nick})=>{
+        if(signal.aborted || (!uid && !ip && !nick)) return;
+        field.selectedIndex=uid?2:ip?3:4;
+        phrase.value=uid||ip||nick;
+        details.open=true;
+        render();
+        phrase.focus();
+      };
+      signal.addEventListener('abort',()=>{delete globalThis.DCBSearchLoadedAuthor;});
+    }
     if(conf.boardSearch) document.addEventListener('click',event=>{
       if(!event.isTrusted || !event.altKey) return;
       const writer=event.target.closest('.gall_list .gall_writer,.gall_list .ub-writer');
@@ -135,16 +147,38 @@
       if(!uid && !ip && !nick) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      field.selectedIndex=uid?2:ip?3:4;
-      phrase.value=uid||ip||nick;
-      details.open=true;
-      render();
-      phrase.focus();
+      globalThis.DCBSearchLoadedAuthor?.({uid,ip,nick});
     },{capture:true,signal});
     const unsubscribe=globalThis.DCBDomMutationBus?.subscribe('search-visibility',records=>{
       if(details.open && records.some(r=>r.target.closest?.('.gall_list'))) render();
     },{types:['attributes'],attributes:['data-dcb-policy','data-dcb-list-hidden','data-dcb-keyword-hidden','class','hidden']});
     signal.addEventListener('abort',()=>unsubscribe?.());
+  }
+  // Only focus controls rendered by DCInside. Never manufacture an edit form
+  // or infer ownership from a writer name or IP.
+  function focusNativeComment(signal){
+    if(!location.pathname.includes('/board/view')) return;
+    const id=location.hash.match(/^#(?:comment|reply)_li_(\d+)$/)?.[1];
+    if(!id) return;
+    let unsubscribe;
+    function locate(){
+      const row=document.getElementById('comment_li_'+id) || document.getElementById('reply_li_'+id);
+      if(!visible(row) || !row.closest('#focus_cmt,.cmt_list,.reply_list')) return false;
+      const edit=[...row.querySelectorAll('button.btn_cmt_modify:enabled,a.btn_cmt_modify')].find(node=>
+        visible(node) && !node.closest('.usertxt,[aria-disabled=true]') && node.closest('li')===row);
+      if(!edit) return false;
+      if(document.activeElement===document.body){
+        edit.scrollIntoView({block:'center'});
+        edit.focus({preventScroll:true});
+      }
+      return true;
+    }
+    if(locate()) return;
+    const timeout=setTimeout(()=>unsubscribe?.(),10000);
+    unsubscribe=globalThis.DCBDomMutationBus?.subscribe('native-comment-focus',()=>{
+      if(locate()){clearTimeout(timeout);unsubscribe?.();}
+    },{types:['childList']});
+    signal.addEventListener('abort',()=>{clearTimeout(timeout);unsubscribe?.();});
   }
   function managerPanel(panel,signal,conf){
     if(!/^\/(mgallery|mini|person)\/board\//.test(location.pathname)) return;
@@ -186,6 +220,21 @@
         preview.append(line);
       }
     }
+    function sameTitle(){
+      if(!allowed()) return;
+      const selected=checked()[0],text=selected && title(selected);
+      if(!text){count.textContent='먼저 게시글 하나를 선택하세요.';return;}
+      preview.replaceChildren();
+      for(const box of boxes()){
+        const match=item(box);
+        if(!match || match.title!==text) continue;
+        const line=element('div'),link=element('a',match.no+' · '+text);
+        link.href=match.url;
+        line.append(link);
+        preview.append(line);
+      }
+      count.textContent=' 현재 목록에 같은 제목 '+preview.childElementCount+'개';
+    }
     function choose(fn){
       const selected=checked()[0];
       if(!allowed() || !selected || !fn(selected)) return;
@@ -208,7 +257,7 @@
       }
       history.replaceChildren(...entries.map(e=>element('div',new Date(e.time).toLocaleString()+' · '+e.action+' 요청 확인 · '+e.n+'개')));
     }
-    bar.append(element('summary','주딱·파딱 도구'),action('같은 회원 ID',()=>choose(author)),action('같은 제목',()=>choose(title)),
+    bar.append(element('summary','주딱·파딱 도구'),action('같은 회원 ID',()=>choose(author)),action('같은 제목',()=>choose(title)),action('같은 제목 검색',sameTitle),
       action('대댓글 함께 선택',()=>{
         if(!allowed()) return;
         const children=new Set(checked().map(box=>box.closest('li')?.id.match(/^comment_li_(\d+)$/)?.[1]).filter(Boolean));
@@ -238,7 +287,7 @@
     function mount(){
       if(allowed()){
         if(!bar.isConnected) panel.append(bar);
-      }else bar.remove();
+      }else {bar.remove();preview.replaceChildren();history.replaceChildren();last=null;}
     }
     mount();
     const unsubscribe=globalThis.DCBDomMutationBus?.subscribe('board-role',records=>{
@@ -481,7 +530,7 @@
   async function apply(conf){
     const revision=++generation;
     lifetime?.abort();
-    if(!keys.some(k=>k!=='boardKeys' && k!=='boardKeyMap' && conf[k])) return;
+    if(!keys.some(k=>!['boardKeys','boardKeyMap','managerKey','managerLog','managerReasons'].includes(k) && conf[k])) return;
     const saved=conf.galleryProfiles?(await local.get(prefix))[prefix]:null;
     if(revision!==generation) return;
     lifetime=new AbortController();
@@ -536,7 +585,8 @@
     }
     const list=document.querySelector('.gall_list');
     const body=document.querySelector('.write_div');
-    if (list && (conf.boardSearch || conf.boardBookmarks)) searchPanel(panel,conf,signal);
+    if (list && (conf.boardSearch || conf.boardBookmarks)) searchPanel(panel,{...conf,screenStealth:stealth},signal);
+    if (conf.commentTools) focusNativeComment(signal);
     if (conf.managerTools) managerPanel(panel,signal,conf);
     if(conf.gifControl || conf.dcconInfo || conf.similarImages) inspectMedia(panel,conf,signal);
     if (body && conf.mediaTools && !hideAll && !conf.screenImages) mediaPanel(panel);

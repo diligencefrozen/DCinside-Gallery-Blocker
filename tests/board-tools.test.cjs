@@ -18,6 +18,7 @@ for(const engine of [chromium,firefox]) test(engine.name()+' loaded rows, bookma
       Object.assign(conf,patch);f(patch,'sync');
     }}};
   });
+  await page.addScriptTag({path:'src/shared/dom-mutation-bus.js'});
   await page.addScriptTag({path:'src/content/tools/board-tools.js'});
   const tools=page.locator('#dcb-board-tools');
   assert.equal(await tools.locator('details').count(),1);
@@ -39,6 +40,14 @@ for(const engine of [chromium,firefox]) test(engine.name()+' loaded rows, bookma
   await page.locator('.article_chkbox').first().check();
   await tools.getByText('같은 회원 ID').click();
   assert.equal(await page.locator('.article_chkbox:checked').count(),2);
+  await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div class="useradmin_layer"><textarea name="reason"></textarea><select name="ban_time"><option>1시간</option><option>6시간</option></select></div>'));
+  await tools.locator('details').last().locator('select').first().selectOption({label:'도배'});
+  await tools.locator('details').last().locator('select').last().selectOption({label:'6시간'});
+  await tools.getByText('사이트 양식에 채우기').click();
+  assert.equal(await page.locator('[name=reason]').inputValue(),'도배');
+  assert.equal(await page.locator('[name=ban_time]').inputValue(),'6시간');
+  await tools.getByText('같은 제목 검색').click();
+  assert.match(await tools.innerText(),/같은 제목 1개/);
   await page.locator('#comment_li_7 input').check();
   await tools.getByText('대댓글 함께 선택').click();
   assert.equal(await page.locator('#reply_list_7 input').isChecked(),true);
@@ -52,7 +61,33 @@ for(const engine of [chromium,firefox]) test(engine.name()+' loaded rows, bookma
   await page.getByText('manage',{exact:true}).click();
   assert.deepEqual(await page.evaluate(()=>Object.keys(data['dcbReview:/mini/test'][0]).sort()),['action','n','time']);
   assert.equal(await page.evaluate(()=>DCBSettingsSchema.valid('managerKey','b')),false);
+  await page.locator('.useradmin_btnbox').evaluate(el=>el.remove());
+  await tools.getByText('주딱·파딱 도구').waitFor({state:'detached'});
   await page.evaluate(()=>update({managerTools:false,boardBookmarks:false,boardSearch:false,screenImages:false}));
   assert.equal(await tools.count(),0);
   assert.equal(await page.locator('img').isVisible(),true);
+});
+for(const engine of [chromium,firefox]) test(engine.name()+' native edit focus requires an existing site button and role tools exclude ordinary galleries',async t=>{
+  const browser=await engine.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  page.setDefaultTimeout(5000);
+  await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<div class="write_div"></div><div class="useradmin_btnbox"><button>manage</button></div><ul class="cmt_list"><li id="comment_li_7"><div class="cmt_nickbox"><input type="checkbox" class="article_chkbox"></div><div class="usertxt"><button class="btn_cmt_modify">fake</button></div></li></ul>'}));
+  await page.goto('https://gall.dcinside.com/board/view/?id=test&no=123#comment_li_7');
+  await page.evaluate(()=>{
+    window.chrome={storage:{local:{}}};
+    window.DCBRuntimeSettingsCache={get:(d,cb)=>cb({...d,commentTools:true,managerTools:true}),onChanged:{addListener(){}}};
+  });
+  for(const file of ['shared/settings-schema','shared/dom-mutation-bus','content/tools/board-tools']) await page.addScriptTag({path:'src/'+file+'.js'});
+  assert.equal(await page.locator('#dcb-board-tools details').count(),0);
+  assert.equal(await page.locator(':focus.btn_cmt_modify').count(),0);
+  await page.evaluate(()=>{
+    const button=document.createElement('button');
+    button.className='btn_cmt_modify';
+    button.textContent='edit';
+    button.onclick=()=>window.submitted=true;
+    document.querySelector('#comment_li_7').append(button);
+  });
+  await page.waitForFunction(()=>document.activeElement.textContent==='edit');
+  assert.equal(await page.evaluate(()=>window.submitted),undefined);
 });
