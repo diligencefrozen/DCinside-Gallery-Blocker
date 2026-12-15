@@ -96,6 +96,9 @@ for (const [engine,type] of Object.entries({chromium,firefox})) test(engine+" ar
   await page.waitForFunction(()=>tokens.length===0);
   await page.locator(".nickname").click({button:"right"});
   await page.getByRole("button",{name:"닉네임 일부 포함 · 테스트닉"}).click();
+  // The selection promise resolves from the native dialog's asynchronous
+  // close event. A completed click alone does not mean the handler ran.
+  await page.waitForFunction(()=>tokens.length>0);
   assert.deepEqual(await page.evaluate(()=>tokens),["nick:테스트닉"]);
   await page.evaluate(()=>{
     const old = document.getElementById("comment_li_1");
