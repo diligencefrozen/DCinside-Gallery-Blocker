@@ -10,7 +10,7 @@
   const scope=location.pathname.split('board/')[0]+gallery;
   const prefix='dcbProfile:'+scope;
   const keys=['screenImages','screenVideos','screenText','screenFocus','screenStealth','boardKeys','boardKeyMap',
-    'galleryProfiles','fontSizes','badgeColor','badgeFirst','boardSearch','boardBookmarks','mediaTools','managerTools','managerLog','managerReasons','managerKey'];
+    'galleryProfiles','fontSizes','badgeColor','badgeFirst','boardSearch','boardBookmarks','mediaTools','gifControl','dcconInfo','similarImages','managerTools','managerLog','managerReasons','managerKey'];
   const defaults=Object.fromEntries(keys.map(k=>[k,schema.defaults[k]]));
   let lifetime;
   let generation=0;
@@ -313,6 +313,171 @@
     };
     panel.append(details);
   }
+  // Compare downsampled edges and mean RGB. Only signatures are stored.
+  function fingerprint(source){
+    const canvas=element('canvas');
+    canvas.width=9;
+    canvas.height=8;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(source,0,0,9,8);
+    const pixels=ctx.getImageData(0,0,9,8).data;
+    const sum=[0,0,0];
+    let bits='';
+    for(let i=0;i<72;i++){
+      const offset=i*4;
+      let delta=0;
+      for(let c=0;c<3;c++){
+        sum[c]+=pixels[offset+c];
+        if(i%9!==8) delta+=pixels[offset+c]-pixels[offset+c+4];
+      }
+      if(i%9!==8) bits+=delta>12?'1':'0';
+    }
+    return {bits,rgb:sum.map(n=>Math.round(n/72))};
+  }
+  function similar(a,b){
+    if(!a || !b || b.bits?.length!==64 || !Array.isArray(b.rgb) || a.rgb.some((v,i)=>Math.abs(v-b.rgb[i])>20)) return false;
+    let distance=0;
+    for(let i=0;i<64;i++) if(a.bits[i]!==b.bits[i] && ++distance>5) return false;
+    return true;
+  }
+  function inspectMedia(panel,conf,signal){
+    const key='dcbSimilar:'+scope;
+    const selector=':is(.write_div,.usertxt,.dcbpv-article,.dcbpv-comment-body) :is(img,video)';
+    const signatures=new WeakMap(),frozen=new WeakMap();
+    const dialog=element('dialog');
+    dialog.dataset.dcbOwned='media';
+    dialog.id='dcb-media-info';
+    const status=element('span');
+    let samples=[];
+    function check(img){
+      if(!img.matches(selector) || img.tagName!=='IMG') return;
+      const src=img.currentSrc;
+      let signature=signatures.get(img);
+      if(signature?.src!==src) signature=null;
+      if(samples.length && !signature && img.complete && img.naturalWidth){
+        try{signature={src,hash:fingerprint(img)};}
+        catch{signature={src,hash:null};}
+        signatures.set(img,signature);
+      }
+      const match=!!signature?.hash && samples.some(hash=>similar(signature.hash,hash));
+      img.toggleAttribute('data-dcb-similar',match);
+      if(match) globalThis.DCBBlockStats?.report?.(img,'images');
+    }
+    async function read(){
+      const data=(await local.get(key))[key];
+      if(signal.aborted) return;
+      samples=Array.isArray(data)?data.slice(-64):[];
+      status.textContent=' 이 갤러리 기준 이미지 '+samples.length+'개';
+      document.querySelectorAll(selector).forEach(check);
+    }
+    async function save(list){
+      if(signal.aborted) return;
+      if(list.length) await local.set({[key]:list.slice(-64)});
+      else await local.remove(key);
+      await read();
+    }
+    async function register(img,compareOnly=false){
+      const src=img.currentSrc;
+      if(!src || !img.naturalWidth) return;
+      let hash;
+      try{hash=fingerprint(img);}
+      catch{
+        // Cross-origin pixels are unavailable to canvas. Only fetch the one
+        // explicitly selected DCInside image through the existing byte queue.
+        if(!/^https:\/\/(?:[\w-]+\.)*dcinside\.(?:com|co\.kr)\//i.test(src) ||
+          !confirm('이 이미지의 비교값을 만들기 위해 디시인사이드에서 파일을 다시 읽을까요?')) return;
+        const result=await chrome.runtime.sendMessage({type:'dcb.imageBytes',url:src});
+        if(signal.aborted || !result?.success || !/^image\/(png|jpeg|webp|gif)/i.test(result.contentType)) throw Error();
+        const copy=new Image();
+        copy.src='data:'+result.contentType.split(';')[0]+';base64,'+result.data;
+        await copy.decode();
+        hash=fingerprint(copy);
+      }
+      if(signal.aborted || !img.isConnected || img.currentSrc!==src) return;
+      signatures.set(img,{src,hash});
+      if(!samples.some(other=>similar(hash,other))){
+        if(compareOnly){
+          dialog.querySelector('p').textContent='등록한 기준과 유사하지 않습니다.';
+          return;
+        }
+        await save([...samples,hash]);
+      }
+      else check(img);
+      dialog.close();
+    }
+    function freeze(img){
+      const canvas=element('canvas');
+      canvas.width=Math.min(1600,Math.max(1,img.clientWidth));
+      canvas.height=Math.min(1600,Math.max(1,img.clientHeight));
+      canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+      canvas.title='클릭해서 다시 재생';
+      canvas.dataset.dcbFrozen='';
+      frozen.set(canvas,img);
+      img.before(canvas);
+      img.setAttribute('data-dcb-paused','');
+    }
+    function resume(canvas){
+      frozen.get(canvas)?.removeAttribute('data-dcb-paused');
+      canvas.remove();
+    }
+    function open(event){
+      if(!event.isTrusted || signal.aborted) return;
+      const img=event.target;
+      if(frozen.has(img)){
+        event.preventDefault();event.stopImmediatePropagation();
+        resume(img);return;
+      }
+      if(!event.altKey || !img.matches?.(selector) || !visible(img) || img.closest('.dcibx-blur,[data-dcb-dccon-hidden=true]')) return;
+      const icon=img.closest('.dccon,.dcbpv-dccon,.coment_dccon_img,.coment_dccon_txt,[data-package-idx]') || /dccon/i.test(img.currentSrc);
+      const video=img.tagName==='VIDEO';
+      if(!conf.gifControl && !(icon && conf.dcconInfo) && (!conf.similarImages || video)) return;
+      event.preventDefault();event.stopImmediatePropagation();
+      const url=new URL(img.currentSrc||img.src||'about:blank',location.href);
+      const message=element('p',url.hostname?'출처 · '+url.hostname:'로컬 이미지');
+      dialog.replaceChildren(element('strong',icon?'디시콘 정보':'미디어 정보'),message);
+      if(icon && conf.dcconInfo){
+        const pack=img.closest('[data-package-idx],[package_idx],[data-package-no]');
+        const id=pack?.dataset.packageIdx || pack?.getAttribute('package_idx') || pack?.dataset.packageNo;
+        dialog.append(element('p',[img.alt||img.title,/^\d+$/.test(id)?'패키지 '+id:'',url.searchParams.get('no')].filter(Boolean).join(' · ').slice(0,150)||'공개 정보 없음'));
+      }
+      if(conf.gifControl) dialog.append(action(video&&img.paused?'재생':'정지 화면',()=>{
+        if(video){if(img.paused) img.play().catch(()=>{});else img.pause();}
+        else if(img.naturalWidth) freeze(img);
+        dialog.close();
+      }));
+      if(conf.similarImages && !video && samples.length) dialog.append(action('등록 기준과 비교',()=>register(img,true).catch(()=>{
+        message.textContent='이미지 비교값을 만들지 못했습니다.';
+      })));
+      if(conf.similarImages && !video) dialog.append(action('유사 이미지 차단',()=>register(img).catch(()=>{
+        message.textContent='이미지 비교값을 만들지 못했습니다.';
+      })));
+      dialog.append(action('닫기',()=>dialog.close()));
+      document.body.append(dialog);
+      dialog.showModal();
+    }
+    window.addEventListener('click',open,{signal,capture:true});
+    if(conf.similarImages){
+      const details=element('details');
+      details.append(element('summary','유사 이미지 차단'),status,action('마지막 등록 취소',()=>save(samples.slice(0,-1))),
+        action('비우기',()=>{if(confirm('이 갤러리의 이미지 비교값을 지울까요?')) void save([]);}));
+      panel.append(details);
+      void read();
+      document.addEventListener('load',event=>{if(event.target instanceof HTMLImageElement) check(event.target);},{signal,capture:true});
+      const stop=globalThis.DCBDomMutationBus?.subscribe('similar-images',records=>{
+        for(const record of records) for(const node of record.addedNodes){
+          if(node.nodeType!==1) continue;
+          if(node.matches('img')) check(node);
+          if(samples.length) node.querySelectorAll('img').forEach(check);
+        }
+      },{types:['childList']});
+      signal.addEventListener('abort',()=>stop?.());
+    }
+    signal.addEventListener('abort',()=>{
+      dialog.remove();
+      document.querySelectorAll('canvas[data-dcb-frozen]').forEach(resume);
+      document.querySelectorAll('[data-dcb-similar]').forEach(el=>el.removeAttribute('data-dcb-similar'));
+    });
+  }
   async function apply(conf){
     const revision=++generation;
     lifetime?.abort();
@@ -344,6 +509,11 @@
     });
     if(/^#[a-f0-9]{6}$/i.test(conf.badgeColor)) css.push('.dcb-uid-badge,.dcb-uid-value{color:'+conf.badgeColor+'!important}');
     if(conf.badgeFirst) css.push('.dcb-writer-tools>.dcb-uid-badge{order:-10!important}');
+    css.push('[data-dcb-similar],[data-dcb-paused]{display:none!important}',
+      '#dcb-media-info{margin:auto;padding:16px;border:1px solid #939db2;border-radius:6px;font:14px/1.8 system-ui;max-width:min(420px,85vw);overflow-wrap:anywhere}',
+      '#dcb-media-info button{padding:4px 8px;margin:8px 6px 0 0;border:1px solid #939db2;border-radius:4px;cursor:pointer}',
+      '[data-dcb-frozen]{max-width:100%;cursor:pointer}');
+    if(media.includes('img')) css.push('html:not([data-dcb-show-media]) [data-dcb-frozen]{display:none!important}');
     style.textContent=css.join('\n');
     document.head.append(style);
     const reset=()=>document.documentElement.removeAttribute('data-dcb-show-media');
@@ -368,6 +538,7 @@
     const body=document.querySelector('.write_div');
     if (list && (conf.boardSearch || conf.boardBookmarks)) searchPanel(panel,conf,signal);
     if (conf.managerTools) managerPanel(panel,signal,conf);
+    if(conf.gifControl || conf.dcconInfo || conf.similarImages) inspectMedia(panel,conf,signal);
     if (body && conf.mediaTools && !hideAll && !conf.screenImages) mediaPanel(panel);
     if(panel.childElementCount || conf.managerTools) (body||list)?.before(panel);
   }

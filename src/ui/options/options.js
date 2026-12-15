@@ -2100,6 +2100,9 @@ if (hideCommentEl) {
 }
 
 const optionalControls = [
+  'similarImages',
+  'dcconInfo',
+  'gifControl',
   'previewPrefetch',
   'previewContinuous',
   'searchCache',
