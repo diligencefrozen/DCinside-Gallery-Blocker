@@ -14,6 +14,34 @@
   const pagingSelector = '.bottom_paging_box, .bottom_paging, .paging, .pagination';
   let pauseOnInteraction = false;
   let showNewPosts = false;
+  let features = {};
+  let manualPause = false;
+  let samples = [];
+  let started = Date.now();
+  function clearActivity() {
+    samples = [];
+    started = Date.now();
+    for (const node of $$('.gall_list [data-dcb-delta],.gall_list [data-dcb-absent]')) {
+      delete node.dataset.dcbDelta;
+      delete node.dataset.dcbAbsent;
+      delete node.dataset.dcbRising;
+    }
+  }
+  function recordDelta(node, before, after) {
+    if (!features.refreshDeltas || node.matches('.gall_count')) return;
+    const number = text => Number(text.replace(/[,\[\]]/g,''));
+    const diff = number(after) - number(before);
+    if (diff > 0) {
+      node.dataset.dcbDelta = ' ↑' + diff;
+      if (diff >= 5) node.dataset.dcbRising = '';
+    }
+  }
+  function rateText() {
+    if (!features.refreshRate || !samples.length) return '';
+    const minutes = Math.min(10, Math.max(1, (Date.now()-started)/60000));
+    const count = samples.reduce((n, sample)=>n + (Date.now()-sample.at < 600000 ? sample.count : 0),0);
+    return ' · 분당 ' + (count/minutes).toFixed(1) + '개';
+  }
   let additions = new WeakMap();
   let markerObserver = null;
   let markerFrame = 0;
@@ -73,13 +101,17 @@
   const interacting = () => pauseOnInteraction && !!document.querySelector(
     '.gall_list tbody:hover, .list_search:focus-within, #searchbox:focus-within, input[name="s_keyword"]:focus'
   );
-  const shouldPause = () => !document.visibilityState || document.hidden || isPreviewActive() || interacting() || !isListView();
+  const shouldPause = () => manualPause || !document.visibilityState || document.hidden || isPreviewActive() || interacting() || !isListView();
 
   function ensureAnimation(){
     if (document.getElementById(ANIMATION_ID)) return;
     const style = document.createElement("style");
     style.id = ANIMATION_ID;
     style.textContent = `
+      .gall_list [data-dcb-delta]::after {content:attr(data-dcb-delta);color:#168553;font-size:11px;}
+      .gall_list [data-dcb-rising]::after {font-weight:bold;color:#cb532c;}
+      .gall_list [data-dcb-absent] .gall_num {text-decoration:underline dotted;}
+      @media(prefers-reduced-motion: reduce){tr.dcb-auto-refresh-added,#dcb-auto-refresh-countdown div{animation:none!important;}}
       @keyframes pulse {
         0%, 100% { opacity: 1; transform: scale(1); }
         50% { opacity: 0.5; transform: scale(0.8); }
@@ -139,6 +171,7 @@
     }
     if (resumeCheckPending) return "대기 시간이 끝났습니다. 화면이 활성화되면 서버 상태를 다시 확인합니다.";
     if (!isListView()) return "목록 페이지에서만 작동";
+    if (manualPause) return "단축키로 일시정지";
     if (isPreviewActive()) return "미리보기 사용 중 일시중지";
     if (document.hidden) return "백그라운드 일시중지";
     if (interacting()) return "목록 확인 또는 검색 중 일시중지";
@@ -153,7 +186,7 @@
     const headline = pausedSeconds > 0
       ? `일시 대기 · ${timeLabel(pausedSeconds)} 후 자동 재개`
       : (resumeCheckPending ? "재개 대기 중" : (refreshing ? "갱신 중" : timeLabel(remainingSeconds)));
-    const small = statusText();
+    const small = statusText() + rateText();
     countdownElement.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
         <div style="
@@ -358,6 +391,7 @@
         link.hash = "focus_cmt";
         const count = document.createElement("span");
         count.className = "reply_num";
+        recordDelta(count,'0',value);
         count.textContent = value;
         link.append(count);
         title.after(link);
@@ -366,6 +400,7 @@
       }
       if (!target || target.childElementCount) continue;
       if (target.textContent.trim() === value) continue;
+      recordDelta(target,target.textContent.trim(),value);
       target.textContent = value;
       changed = true;
     }
@@ -443,6 +478,7 @@
     if (shouldPause()) return;
     history.pushState({dcbListPage:true},'',url);
     browsingPages=true;
+    clearActivity();
     lastHref=location.href;
     additions=new WeakMap();
     live.replaceChildren(...bodyCopy.children);
@@ -482,6 +518,15 @@
     for (const row of $$("tr.ub-content",fetchedBody)) {
       const id=postNo(row);
       if (id) byId.set(id,(byId.get(id)||0)+1);
+    }
+    if (features.refreshDeltas) {
+      for (const [id,row] of existing) {
+        row.toggleAttribute('data-dcb-absent', !byId.has(id));
+        for (const cell of row.querySelectorAll('[data-dcb-delta]')) {
+          delete cell.dataset.dcbDelta;
+          delete cell.dataset.dcbRising;
+        }
+      }
     }
     const freshRows = [];
     const seen = new Set();
@@ -526,7 +571,16 @@
       detail: { added: importedRows.length, rows: importedRows }
     }));
 
-    return { added: importedRows.length, message: `새 글 ${importedRows.length}개 반영` };
+    const keywords = features.refreshKeywords.toLowerCase().split(',').map(k=>k.trim()).filter(Boolean);
+    const hits = keywords.length ? importedRows.filter(row=>{
+      const title = row.querySelector('.gall_tit a')?.textContent.toLowerCase() || '';
+      return keywords.some(k=>title.includes(k));
+    }).length : 0;
+    if (features.refreshRate) {
+      samples.push({count:importedRows.length, at:Date.now()});
+      samples = samples.filter(sample=>Date.now()-sample.at<600000).slice(-120);
+    }
+    return { added: importedRows.length, message: '새 글 '+importedRows.length+'개 반영'+(hits?' · 관심 글 '+hits+'개':'') };
   }
 
   function listUrl(){
@@ -774,7 +828,18 @@
 
   restoreTemporaryPause();
 
-  const defaults = {autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false, autoRefreshPartialPaging:false};
+  function shortcut(event) {
+    const action = globalThis.DCBSettingsSchema?.boardKey(event,features);
+    if (!isListView() || isPreviewActive() || (action !== 2 && action !== 3)) return;
+    event.preventDefault();
+    if (action === 2) void performAutoRefresh();
+    else {
+      manualPause = !manualPause;
+      onPreviewPauseChange(manualPause);
+    }
+  }
+
+  const defaults = {refreshDeltas:false, refreshRate:false, refreshKeywords:'', boardKeys:false, boardKeyMap:'jkrpm', autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false, autoRefreshPartialPaging:false};
   let configured = false;
   function applySettings(values){
     const wasConfigured = configured;
@@ -787,6 +852,11 @@
       clearTemporaryPause();
       consecutiveFailures = 0;
     }
+    document.removeEventListener('keydown',shortcut);
+    if (nextEnabled && values.boardKeys) document.addEventListener('keydown',shortcut);
+    else manualPause = false;
+    if (features.refreshDeltas || features.refreshRate || !wasEnabled) clearActivity();
+    features = values;
     autoRefreshEnabled = nextEnabled;
     refreshInterval = clampInterval(values.autoRefreshInterval);
     partialPaging = values.autoRefreshPartialPaging === true;
@@ -849,6 +919,7 @@
   function handleUrlChange(){
     if (lastHref === location.href) return;
     lastHref = location.href;
+    clearActivity();
     additions = new WeakMap();
     watchMarkers();
     quietRounds = 0;

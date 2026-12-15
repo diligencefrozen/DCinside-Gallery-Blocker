@@ -4,6 +4,11 @@
   const popup = root.hasAttribute('data-open-options');
   // Index labels only. Never scan editable text, saved rules or memo lists.
   const entries = [
+    ['refreshDeltas','댓글·추천 증가와 급상승 표시','목록 변경 및 알림'],
+    ['refreshRate','최근 분당 새 글 수','목록 변경 및 알림'],
+    ['refreshKeywords','관심 키워드 알림','목록 변경 및 알림'],
+    ['boardKeys','목록·미리보기 단축키','게시판 단축키'],
+    ['boardKeyMap','다음·이전·갱신·정지·미디어 키','게시판 단축키'],
     ['settingsMotion','설정 화면 모션','애니메이션 전환 효과'],
     ['previewLiteEnabled','미리보기 라이트','호버 마우스 600ms 0.6초 이번만 보기'],
     ['previewLiteDelayNum','라이트 대기 시간','미리보기 마우스오버 마우스 호버 지연 시간 초 즉시 500초'],

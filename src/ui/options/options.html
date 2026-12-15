@@ -1202,6 +1202,16 @@
       </div>
       <label class="switch"><input type="checkbox" id="settingsMotion" checked><span class="slider"></span></label>
     </div>
+    <details><summary>게시판 단축키</summary>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="boardKeys">목록·미리보기 단축키</label><p class="note">J/K 또는 PageDown/PageUp으로 이동하고 Enter로 엽니다. R은 갱신, P는 일시정지, M은 미디어 임시 표시입니다.</p></div>
+        <label class="switch"><input type="checkbox" id="boardKeys"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="boardKeyMap">다음·이전·갱신·정지·미디어 키</label><p class="note">서로 다른 영문 소문자 5개를 순서대로 입력하세요.</p></div>
+        <input type="text" id="boardKeyMap" maxlength="200" autocomplete="off">
+      </div>
+    </details>
   </section>
 
   <section class="card" id="settingsBackup">
@@ -1355,6 +1365,20 @@
       </div>
       <label class="switch"><input type="checkbox" id="autoRefreshPartialPaging"><span class="slider"></span></label>
     </div>
+    <details><summary>목록 변경 및 알림</summary>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="refreshDeltas">댓글·추천 증가와 급상승 표시</label><p class="note">지난 갱신보다 5개 이상 늘면 강조합니다. 이번 응답에 없는 행에는 점선을 표시합니다.</p></div>
+        <label class="switch"><input type="checkbox" id="refreshDeltas"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="refreshRate">최근 분당 새 글 수</label><p class="note">최대 10분 동안 목록에 추가된 글 기준입니다.</p></div>
+        <label class="switch"><input type="checkbox" id="refreshRate"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="refreshKeywords">관심 키워드 알림</label><p class="note">쉼표로 나누어 입력하세요. 일치한 새 글 수를 갱신 상태에 표시합니다.</p></div>
+        <input type="text" id="refreshKeywords" maxlength="200" autocomplete="off">
+      </div>
+    </details>
   </section>
 
   <section class="card stack" id="settingsDisplay">

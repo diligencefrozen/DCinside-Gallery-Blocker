@@ -8,6 +8,11 @@
   const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
   const defaults = {
     settingsMotion: true,
+    refreshDeltas: false,
+    refreshRate: false,
+    refreshKeywords: "",
+    boardKeys: false,
+    boardKeyMap: "jkrpm",
     repeatCommentsEnabled: false,
     repeatCommentsCount: 3,
     repeatCommentsLength: 5,
@@ -182,6 +187,8 @@
       if (key === 'previewLiteDelay') return Number.isInteger(value * 10);
       return key === 'delay' || Number.isInteger(value);
     }
+    if (key === 'boardKeyMap') return typeof value === 'string' && /^[a-z]{5}$/.test(value) && new Set(value).size === 5;
+    if (key === 'refreshKeywords') return typeof value === 'string' && value.length <= 200;
     const sample = defaults[key];
     if (Array.isArray(sample)) return Array.isArray(value) && value.every(entry => typeof entry === 'string');
     if (typeof sample !== 'object') return typeof value === typeof sample;
@@ -269,7 +276,16 @@
     return valid('previewLiteDelay', seconds) && seconds <= 5;
   }
 
+  function boardKey(event, settings, preview = false) {
+    if (!settings.boardKeys || !event.isTrusted || event.isComposing || event.keyCode === 229 ||
+        event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        (!preview && event.target.closest?.('button,a')) ||
+        event.target.closest?.('input,textarea,select,iframe,video,audio,[contenteditable],[role=textbox]')) return -1;
+    return settings.boardKeyMap.indexOf(event.key.toLowerCase());
+  }
+
   globalThis.DCBSettingsSchema = freeze({
+    boardKey,
     usesLiteHoverDelayOnly,
     defaults, liteDelayMs, choices, ranges, installPatch, normalizeAccountRules, valid, normalize, normalizePatch, normalizeChanges, numberInput
   });

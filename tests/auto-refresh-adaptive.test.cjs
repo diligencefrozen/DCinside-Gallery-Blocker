@@ -79,7 +79,7 @@ for (const engine of [chromium,firefox]) {
     await page.clock.install({time:new Date('2026-01-01T00:00:00Z')});
     await page.clock.pauseAt(new Date('2026-01-01T00:01:00Z'));
     await page.evaluate(html=>{
-      window.config={autoRefreshEnabled:true,autoRefreshInterval:10,autoRefreshAdaptive:true,autoRefreshPauseOnInteraction:true,autoRefreshNewPosts:true};
+      window.config={autoRefreshEnabled:true,autoRefreshInterval:10,autoRefreshAdaptive:true,autoRefreshPauseOnInteraction:true,autoRefreshNewPosts:true,refreshDeltas:true,refreshRate:true,refreshKeywords:'글'};
       window.calls=[];
       window.responseHTML=html;
       window.saved=[];
@@ -109,6 +109,8 @@ for (const engine of [chromium,firefox]) {
     assert.equal(await page.locator('.reply_num').textContent(),'[3]');
     assert.equal(await page.locator('.gall_count').textContent(),'3');
     assert.equal(await page.locator('.gall_recommend').textContent(),'3');
+    assert.equal(await page.locator('.gall_recommend').getAttribute('data-dcb-delta'),' ↑3');
+    assert.equal(await page.locator('.reply_num').getAttribute('data-dcb-delta'),' ↑3');
     assert.equal(await tick(19),2);
     assert.equal(await tick(1),3);
     await setRows(row(2)+row(2)+row(1,5));
@@ -118,6 +120,7 @@ for (const engine of [chromium,firefox]) {
     assert.equal(await page.locator('.reply_num').textContent(),'[5]');
     assert.equal(await page.locator('tr').count(),2);
     await page.clock.runFor(20);
+    assert.match(await page.locator('#dcb-auto-refresh-countdown').textContent(),/관심 글 1개.*분당/);
     assert.equal(await page.title(),'(1) 목록');
     assert.equal(await page.locator('[data-dcb-read-boundary] .gall_num').textContent(),'1');
     await page.evaluate(()=>document.querySelector('tr').hidden=true);
@@ -148,9 +151,17 @@ for (const engine of [chromium,firefox]) {
     assert.equal(await page.title(),'(1) 목록');
     await page.evaluate(()=>window.limit=true);
     assert.equal(await tick(10),7);
+    // 7.3.59 pauses on 429 and resumes after two minutes without changing sync preferences.
+    assert.equal(await page.title(),'(1) 목록');
+    assert.equal(await page.locator('[data-dcb-read-boundary]').count(),1);
+    assert.match(await page.locator('#dcb-auto-refresh-countdown').textContent(),/429/);
+    assert.equal(await tick(119),7);
+    await page.evaluate(()=>window.limit=false);
+    assert.equal(await tick(1),8);
+    assert.deepEqual(await page.evaluate(()=>saved),[]);
+    await page.evaluate(()=>change({autoRefreshEnabled:false}));
     assert.equal(await page.title(),'목록');
     assert.equal(await page.locator('[data-dcb-read-boundary]').count(),0);
-    assert.equal(await tick(100),7);
-    assert.deepEqual(await page.evaluate(()=>saved),[{autoRefreshEnabled:false}]);
+    assert.equal(await tick(100),8);
   });
 }

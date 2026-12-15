@@ -2080,7 +2080,9 @@ if (hideCommentEl) {
   });
 }
 
-const optionalControls = ['settingsMotion', 'repeatCommentsEnabled', 'repeatCommentsCount', 'repeatCommentsLength',
+const optionalControls = [
+  'refreshDeltas', 'refreshRate', 'refreshKeywords', 'boardKeys', 'boardKeyMap',
+  'settingsMotion', 'repeatCommentsEnabled', 'repeatCommentsCount', 'repeatCommentsLength',
   'autoRefreshAdaptive', 'autoRefreshPauseOnInteraction', 'autoRefreshNewPosts', 'autoRefreshPartialPaging', 'previewCommentBadges', 'previewRelativeTime']
   .map(id => document.getElementById(id)).filter(Boolean);
 
@@ -2102,8 +2104,10 @@ function displayOptionalControl(input, value) {
 
 for (const input of optionalControls) {
   input.addEventListener('change', async () => {
-    const value = input.type === 'checkbox' ? input.checked : input.valueAsNumber;
+    const value = input.type === 'checkbox' ? input.checked : input.type === 'text' ? input.value.trim() : input.valueAsNumber;
+    input.setCustomValidity('');
     if (!validOptionalValue(input,value)) {
+      if (input.type === 'text') input.setCustomValidity('중복 없이 영문 소문자 5개를 입력해 주세요.');
       input.reportValidity();
       return;
     }
