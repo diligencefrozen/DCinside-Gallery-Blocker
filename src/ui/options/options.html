@@ -1601,6 +1601,39 @@
         <label class="switch"><input type="checkbox" id="badgeFirst"><span class="slider"></span></label>
       </div>
     </details>
+    <details><summary>글쓰기 및 업로드 준비</summary>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="writeGuard">작성 중 이탈 확인</label></div>
+        <label class="switch"><input type="checkbox" id="writeGuard"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="writeDrafts">게시글 임시 저장</label><p class="note">제목과 본문 텍스트만 기기에 저장합니다. 등록 후에도 직접 지울 때까지 남습니다.</p></div>
+        <label class="switch"><input type="checkbox" id="writeDrafts"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="writeCount">글자 수 표시</label></div>
+        <label class="switch"><input type="checkbox" id="writeCount"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="writeTemplate">글 양식 및 문구 사용</label></div>
+        <label class="switch"><input type="checkbox" id="writeTemplate"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="writeImages">이미지 WebP 변환 도구</label><p class="note">정지 JPEG·PNG를 변환합니다. 변환 실패와 GIF·WebP·움직이는 PNG는 원본을 유지합니다.</p></div>
+        <label class="switch"><input type="checkbox" id="writeImages"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="imageRandom">변환 파일명 무작위 변경</label></div>
+        <label class="switch"><input type="checkbox" id="imageRandom"><span class="slider"></span></label>
+      </div>
+      <div class="row"><label>품질 (%) <input type="number" id="imageQuality" step="1" min="10" max="100"></label>
+        <label>긴 변 최대 (px) <input type="number" id="imageEdge" step="1" min="320" max="8192"></label></div>
+      <div class="stack"><input type="text" id="templateTitle" placeholder="글 양식 제목" maxlength="200">
+        <textarea id="templateBody" placeholder="글 양식 본문" maxlength="20000"></textarea>
+        <input type="text" id="templatePhrase" placeholder="자주 사용하는 문구" maxlength="500">
+        <div class="row"><button type="button" id="saveWriting">이 기기에 양식·문구 저장</button><span id="writingStatus" role="status"></span></div>
+      </div>
+    </details>
   </section>
 
   <section class="card stack">

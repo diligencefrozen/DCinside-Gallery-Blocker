@@ -22,7 +22,9 @@
   // of block lists, memos and other data are handled by the loaded scripts.
   const configKeys = new Set(["dcbImageBlockConfig", "dcbImageAccountRules"]);
   const boardTools = ["screenImages","screenVideos","screenFocus","screenText","screenStealth","galleryProfiles","fontSizes","badgeColor","badgeFirst","boardSearch","boardBookmarks","mediaTools","managerTools"];
+  const writeTools = ['writeGuard','writeDrafts','writeCount','writeTemplate','writeImages'];
   const planKeys = [
+    ...writeTools,
     ...boardTools,
     "conditionalEnabled", "enabled", "galleryBlockEnabled", "keywordBlockEnabled", "keywordHideEnabled",
     "showMemberIpInfo", "hideForeignIpEnabled", "hideAnonymousEnabled", "showUidBadge",
@@ -80,6 +82,7 @@
     }
 
     if (isGall) {
+      add('write-tools', /^\/(?:mgallery\/|mini\/|person\/)?board\/write\/?$/.test(location.pathname) && writeTools.some(key=>settings[key]), 'idle');
       add("quick-block", settings.userBlockEnabled !== false, "idle");
       add("ctx-probe", settings.userBlockEnabled !== false || settings.userMemoEnabled === true, "idle");
     }

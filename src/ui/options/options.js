@@ -105,6 +105,25 @@
   }, { passive: true });
 })();
 
+(() => {
+  const title=document.getElementById('templateTitle');
+  const body=document.getElementById('templateBody');
+  const phrase=document.getElementById('templatePhrase');
+  const status=document.getElementById('writingStatus');
+  chrome.storage.local.get('dcbWriting').then(({dcbWriting})=>{
+    if (!dcbWriting) return;
+    title.value=dcbWriting.title;
+    body.value=dcbWriting.body;
+    phrase.value=dcbWriting.phrase;
+  });
+  document.getElementById('saveWriting').onclick=async()=>{
+    try {
+      await chrome.storage.local.set({dcbWriting:{title:title.value,body:body.value,phrase:phrase.value}});
+      status.textContent='저장했습니다.';
+    } catch {status.textContent='저장하지 못했습니다.';}
+  };
+})();
+
 /* ───── 상수 ───── */
 const builtinBlocked = ["dcbest"];
 
@@ -2081,6 +2100,7 @@ if (hideCommentEl) {
 }
 
 const optionalControls = [
+  'writeGuard', 'writeDrafts', 'writeCount', 'writeTemplate', 'writeImages', 'imageRandom', 'imageQuality', 'imageEdge',
   'screenImages', 'screenVideos', 'screenFocus', 'screenText', 'screenStealth', 'galleryProfiles', 'fontSizes', 'badgeColor', 'badgeFirst', 'boardSearch', 'boardBookmarks', 'mediaTools', 'managerTools', 'galleryMonitor', 'settingsHistory',
   'conditionalEnabled', 'conditionalPeek',
   'previewHistory', 'previewLeft', 'previewRow', 'previewNoMedia', 'previewWide', 'previewRemember', 'previewSplit', 'previewTabs', 'commentTools', 'commentAuto',

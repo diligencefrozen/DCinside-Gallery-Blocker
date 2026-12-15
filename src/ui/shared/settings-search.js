@@ -4,6 +4,12 @@
   const popup = root.hasAttribute('data-open-options');
   // Index labels only. Never scan editable text, saved rules or memo lists.
   const entries = [
+    ['writeGuard','작성 중 이탈 확인','글쓰기 및 업로드 준비'],
+    ['writeDrafts','게시글 임시 저장','글쓰기 및 업로드 준비'],
+    ['writeCount','글자 수 표시','글쓰기 및 업로드 준비'],
+    ['writeTemplate','글 양식 및 문구 사용','글쓰기 및 업로드 준비'],
+    ['writeImages','이미지 WebP 변환 도구','글쓰기 및 업로드 준비'],
+    ['imageRandom','변환 파일명 무작위 변경','글쓰기 및 업로드 준비'],
     ['libraryQuery','북마크와 열람 기록 검색','분류 로컬'],
     ['favoriteChoice','즐겨찾는 설정','빠른 토글'],
     ['saveSnapshot','설정 스냅샷','복원'],

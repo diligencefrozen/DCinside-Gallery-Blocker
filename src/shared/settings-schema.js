@@ -8,6 +8,13 @@
   const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
   const defaults = {
     settingsMotion: true,
+    imageQuality: 85, imageEdge: 2048,
+    writeGuard: false,
+    writeDrafts: false,
+    writeCount: false,
+    writeTemplate: false,
+    writeImages: false,
+    imageRandom: false,
     screenImages: false,
     screenVideos: false,
     screenFocus: false,
@@ -161,6 +168,7 @@
     dcbMaskLastScope: ["off","all","members"]
   };
   const ranges = {
+    imageQuality: {min:10,max:100,step:1}, imageEdge: {min:320,max:8192,step:1},
     // Keep previously stored intervals, including non-multiples of the UI step.
     autoRefreshInterval: {min:10,max:600,step:10},
     delay: {min:0,max:10,step:0.5},
