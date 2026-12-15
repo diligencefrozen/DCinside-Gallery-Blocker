@@ -22,7 +22,7 @@
   // of block lists, memos and other data are handled by the loaded scripts.
   const configKeys = new Set(["dcbImageBlockConfig", "dcbImageAccountRules"]);
   const planKeys = [
-    "enabled", "galleryBlockEnabled", "keywordBlockEnabled", "keywordHideEnabled",
+    "conditionalEnabled", "enabled", "galleryBlockEnabled", "keywordBlockEnabled", "keywordHideEnabled",
     "showMemberIpInfo", "hideForeignIpEnabled", "hideAnonymousEnabled", "showUidBadge",
     "userMemoEnabled", "noticeBlockEnabled", "userBlockEnabled", "gamemecaBlockEnabled",
     "doryBlockEnabled", "hideDccon", "hideTextCon", "hideComment", "hideImgComment",
@@ -51,7 +51,7 @@
 
     if (isBoard) {
       const galleryFilterOn = truthy(settings.galleryBlockEnabled, truthy(settings.enabled, true));
-      const keywordCoreOn = galleryFilterOn || settings.keywordBlockEnabled === true || settings.keywordHideEnabled === true;
+      const keywordCoreOn = settings.conditionalEnabled === true || galleryFilterOn || settings.keywordBlockEnabled === true || settings.keywordHideEnabled === true;
       const ipCoreOn = settings.showMemberIpInfo === true || settings.hideForeignIpEnabled === true || settings.hideAnonymousEnabled === true;
       add("keyword-core", keywordCoreOn, "critical");
       add("list-filter", keywordCoreOn, "critical");

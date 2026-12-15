@@ -4,6 +4,8 @@
   const popup = root.hasAttribute('data-open-options');
   // Index labels only. Never scan editable text, saved rules or memo lists.
   const entries = [
+    ['conditionalEnabled','조건부 규칙 적용','조건부 차단 규칙'],
+    ['conditionalPeek','흐림·경고 위에 마우스를 올려 잠시 보기','조건부 차단 규칙'],
     ['previewHistory','주소창·뒤로 가기 연동','게시글 탐색 및 댓글'],
     ['previewLeft','제목 좌클릭으로 미리보기','게시글 탐색 및 댓글'],
     ['previewRow','행의 빈 곳을 눌러 열기','게시글 탐색 및 댓글'],

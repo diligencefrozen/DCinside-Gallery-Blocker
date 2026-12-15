@@ -8,6 +8,9 @@
   const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
   const defaults = {
     settingsMotion: true,
+    conditionalRules: [],
+    conditionalEnabled: false,
+    conditionalPeek: false,
     previewHistory: false,
     previewLeft: false,
     previewRow: false,
@@ -197,6 +200,7 @@
       if (key === 'previewLiteDelay') return Number.isInteger(value * 10);
       return key === 'delay' || Number.isInteger(value);
     }
+    if (key === 'conditionalRules') return validRules(value);
     if (key === 'boardKeyMap') return typeof value === 'string' && /^[a-z]{5}$/.test(value) && new Set(value).size === 5;
     if (key === 'refreshKeywords') return typeof value === 'string' && value.length <= 200;
     const sample = defaults[key];
@@ -228,6 +232,7 @@
     if (valid(key,migrated)) return migrated;
     if (strict) throw Error('invalid-option');
     const fallback = defaults[key];
+    if (key === 'conditionalRules') return fallback;
     if (Array.isArray(fallback) && Array.isArray(value)) return value.filter(item=>typeof item === 'string');
     if ((fallback === targets || fallback === categories) && value && typeof value === 'object') {
       return Object.fromEntries(Object.entries(fallback).map(([k,v])=>[k,typeof value[k] === 'boolean' ? value[k] : v]));
@@ -286,6 +291,64 @@
     return valid('previewLiteDelay', seconds) && seconds <= 5;
   }
 
+  const ruleFields = {
+    gallery:'갤러리 ID', type:'작성자 유형 (회원/유동)', uid:'UID', ip:'공개 IP', nick:'닉네임',
+    title:'제목', body:'본문', comment:'댓글', image:'이미지 (예/아니오)', dccon:'디시콘 (예/아니오)',
+    votes:'추천 수', replies:'댓글 수', activity:'공개 글 수'
+  };
+  const ruleActions = {blur:'흐리게 표시', warn:'경고로 접기', hide:'숨기기', allow:'조건부 차단 예외'};
+  function validRules(rules) {
+    return Array.isArray(rules) && rules.length<=20 && JSON.stringify(rules).length<=2400 &&
+      rules.every(rule=>rule && typeof rule.name==='string' && !!rule.name.trim() && rule.name.length<=40 &&
+        Object.hasOwn(ruleActions,rule.action) && ['and','or'].includes(rule.mode) &&
+        Number.isSafeInteger(rule.until) && rule.until>=0 && rule.until<8640000000000000 &&
+        Array.isArray(rule.conditions) && rule.conditions.length>0 && rule.conditions.length<=10 &&
+        rule.conditions.every(c=>c && Object.hasOwn(ruleFields,c.field) && ['eq','has','min','similar'].includes(c.op) &&
+          typeof c.value==='string' && !!c.value.trim() && c.value.length<=100 &&
+          (c.op!=='min' || /^\d+$/.test(c.value))));
+  }
+  function ruleMatch(rules,facts,now=Date.now()) {
+    const test=({field,op,value})=>{
+      if (facts[field]==null) return false;
+      const text=String(facts[field]).trim().toLowerCase();
+      const wanted=value.trim().toLowerCase();
+      if (op==='min') return /^\d+$/.test(text) && Number(text)>=Number(wanted);
+      if (op==='has') return text.includes(wanted);
+      if (op==='similar') {
+        // Sørensen–Dice over adjacent characters. Bound work on long bodies.
+        const pairs=s=>new Set([...s.slice(0,500).replace(/\s/g,'')].map((c,i,a)=>c+(a[i+1]||'')));
+        const a=pairs(text), b=pairs(wanted);
+        let overlap=0;
+        for(const pair of b) if(a.has(pair)) overlap++;
+        return 2*overlap >= .8*(a.size+b.size);
+      }
+      return text===wanted;
+    };
+    let first=null;
+    for(const rule of rules) {
+      if (rule.until && rule.until<=now) continue;
+      if (!rule.conditions[rule.mode==='and'?'every':'some'](test)) continue;
+      if (rule.action==='allow') return null;
+      first ||= rule;
+    }
+    return first;
+  }
+  function ruleFacts(root,writer,extra) {
+    const get=selector=>root.querySelector(selector);
+    const number=selector=>get(selector)?.textContent.replace(/[^0-9]/g,'') || undefined;
+    const uid=writer?.dataset.uid || undefined;
+    return {
+      gallery:new URLSearchParams(location.search).get('id'),
+      type:uid?'회원':writer?.dataset.ip?'유동':undefined, uid,
+      ip:writer?.dataset.ip || undefined,
+      nick:writer?.dataset.nick || writer?.querySelector('.nickname')?.textContent,
+      activity:root.querySelector('[data-dcb-writer-activity]')?.dataset.dcbWriterActivity.match(/글\s*([\d,]+)/)?.[1].replace(/,/g,''),
+      votes:number('.gall_recommend'), replies:number('.reply_num') || (get('.gall_tit')?'0':undefined),
+      image:get('.icon_pic,.icon_img,.gall_tit img,.write_div img,.dcbpv-article img,.dcbpv-comment-body img,.usertxt img')?'예':'아니오',
+      dccon:get('.dcbpv-dccon,.dccon,.coment_dccon_img,.coment_dccon_txt')?'예':'아니오',
+      ...extra
+    };
+  }
   function boardKey(event, settings, preview = false) {
     if (!settings.boardKeys || !event.isTrusted || event.isComposing || event.keyCode === 229 ||
         event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
@@ -295,7 +358,7 @@
   }
 
   globalThis.DCBSettingsSchema = freeze({
-    boardKey,
+    boardKey, ruleMatch, ruleFields, ruleActions, ruleFacts,
     usesLiteHoverDelayOnly,
     defaults, liteDelayMs, choices, ranges, installPatch, normalizeAccountRules, valid, normalize, normalizePatch, normalizeChanges, numberInput
   });

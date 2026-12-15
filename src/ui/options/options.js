@@ -2081,6 +2081,7 @@ if (hideCommentEl) {
 }
 
 const optionalControls = [
+  'conditionalEnabled', 'conditionalPeek',
   'previewHistory', 'previewLeft', 'previewRow', 'previewNoMedia', 'previewWide', 'previewRemember', 'previewSplit', 'previewTabs', 'commentTools', 'commentAuto',
   'refreshDeltas', 'refreshRate', 'refreshKeywords', 'boardKeys', 'boardKeyMap',
   'settingsMotion', 'repeatCommentsEnabled', 'repeatCommentsCount', 'repeatCommentsLength',

@@ -1070,6 +1070,7 @@
   html.dcb-no-motion,html.dcb-no-motion *,html.dcb-no-motion *::before,html.dcb-no-motion *::after{
     transition:none!important;animation:none!important;scroll-behavior:auto!important;
   }
+  #ruleEditor .row{flex-wrap:wrap} #ruleEditor input[type=text]{min-width:120px}
 </style>
 <link rel="stylesheet" href="../shared/reading-settings.css">
 <link rel="stylesheet" href="../shared/preview-lite-delay.css">
@@ -1711,6 +1712,26 @@
       <ul id="optionKeywordList" class="keyword-list"></ul>
       <p id="optionKeywordStatus" class="keyword-status"></p>
     </div>
+    <details><summary>조건부 차단 규칙</summary>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="conditionalEnabled">조건부 규칙 적용</label><p class="note">목록, 본문, 댓글 및 일반 미리보기에서 확인 가능한 정보만 사용합니다.</p></div>
+        <label class="switch"><input type="checkbox" id="conditionalEnabled"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="conditionalPeek">흐림·경고 위에 마우스를 올려 잠시 보기</label></div>
+        <label class="switch"><input type="checkbox" id="conditionalPeek"><span class="slider"></span></label>
+      </div>
+      <div id="ruleEditor" class="stack">
+        <p class="note">기존 차단이 우선입니다. 예외를 먼저 확인한 뒤 위에서부터 처음 맞는 규칙을 적용합니다. 화면에 없는 정보는 일치하지 않습니다.</p>
+        <ul id="ruleList"></ul>
+        <div class="row"><input id="ruleName" type="text" placeholder="규칙 이름" maxlength="40"><label>만료 <input id="ruleUntil" type="datetime-local"></label></div>
+        <div class="stack" id="ruleConditions"></div>
+        <div class="row" id="ruleChoices"><button type="button" id="ruleAdd">조건 추가</button></div>
+        <div class="row"><input type="text" id="ruleSample" placeholder="제목=광고 | 작성자 유형=유동 | 이미지=예"><button type="button" id="ruleTest">규칙 테스트</button></div>
+        <div class="row"><button id="ruleSave" type="button">규칙 저장</button><button id="ruleClear" type="button">새 규칙</button><button id="ruleUndo" type="button" disabled>실행 취소</button></div>
+        <p class="note" role="status" id="ruleStatus"></p>
+      </div>
+    </details>
   </section>
 
   <section class="card keyword-panel" id="settingsKeywordsHide">
@@ -2231,6 +2252,7 @@
 <script src="../../shared/quick-menu-config.js"></script>
 <script src="../shared/quick-menu-ui.js"></script>
 <script src="backup-review.js"></script>
+<script src="rule-editor.js"></script>
 <script src="settings-motion.js"></script>
 <script src="options.js"></script>
 <script src="../shared/settings-search.js"></script>

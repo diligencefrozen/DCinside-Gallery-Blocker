@@ -11,6 +11,7 @@
   const HIDDEN_ATTR = "data-dcb-list-hidden";
   const SHADOW_ATTR = "data-dcb-list-placeholder-hidden";
   const DEFAULTS = {
+    conditionalEnabled:false, conditionalRules:[], conditionalPeek:false,
     keywordBlockEnabled: false,
     blockedKeywords: [],
     keywordBlockCategories: {},
@@ -25,6 +26,71 @@
   let blockedIds = new Set();
   let timer = 0;
   let unsubscribeDomBus = null;
+
+  const ruleScope='.write_div,.cmt_list li.ub-content,.reply_list li,.dcbpv-article,.dcbpv-comment-item';
+  const conditionalSelector='[data-dcb-policy]';
+  let expiryTimer;
+  let bypass=false;
+  const currentRules=()=>settings.conditionalEnabled && !bypass && settings.conditionalRules?.length;
+  function clearPolicy(node){
+    if (!node?.hasAttribute('data-dcb-policy')) return;
+    delete node.dataset.dcbPolicy;
+    delete node.dataset.dcbReason;
+    node.removeAttribute('data-dcb-peek');
+  }
+  function applyPolicy(node,writer,extra){
+    const schema=globalThis.DCBSettingsSchema;
+    const rule=currentRules() && schema?.ruleMatch(settings.conditionalRules,schema.ruleFacts(node,writer,extra));
+    if (!rule) return clearPolicy(node);
+    node.dataset.dcbPolicy=rule.action;
+    node.dataset.dcbReason='차단 · '+rule.name;
+    node.toggleAttribute('data-dcb-peek',settings.conditionalPeek);
+    globalThis.DCBBlockStats?.report?.(node,'conditional');
+  }
+  function evaluateContent(root){
+    const nodes=new Set();
+    if (root.nodeType===Node.TEXT_NODE) root=root.parentElement;
+    const enclosing=root?.closest?.(ruleScope);
+    if (enclosing) nodes.add(enclosing);
+    root?.querySelectorAll?.(ruleScope).forEach(node=>nodes.add(node));
+    for(const node of nodes){
+      if (node.closest('#dcb-preview-lite,[data-dcb-keyword-soft-placeholder]')) continue;
+      const article=node.matches('.write_div,.dcbpv-article');
+      const scope=node.closest('#dcb-preview-overlay,.view_content_wrap') || document;
+      const writer=article?scope.querySelector('.gallview_head .gall_writer,.dcbpv-writer .gall_writer'):
+        node.matches('.dcbpv-comment-item')?node:node.querySelector('.gall_writer,.ub-writer');
+      const text=node.querySelector('.usertxt,.dcbpv-comment-body')?.textContent || node.textContent;
+      applyPolicy(node,writer,article?{body:text,title:scope.querySelector('.title_subject,.dcbpv-title')?.textContent}:{comment:text});
+    }
+  }
+  function syncPolicy(){
+    clearTimeout(expiryTimer);
+    const button=document.getElementById('dcb-rule-bypass');
+    if (!settings.conditionalEnabled || !settings.conditionalRules?.length || location.hostname!=='gall.dcinside.com') {
+      button?.remove();
+      bypass=false;
+    } else if (!button) {
+      const toggle=document.createElement('button');
+      toggle.id='dcb-rule-bypass';
+      toggle.type='button';
+      toggle.dataset.dcbOwned='rules';
+      toggle.textContent='이 페이지 규칙 해제';
+      toggle.onclick=event=>{
+        if (!event.isTrusted) return;
+        bypass=!bypass;
+        toggle.textContent=bypass?'규칙 다시 적용':'이 페이지 규칙 해제';
+        syncObserver();
+      };
+      (document.body || document.documentElement).append(toggle);
+    }
+    if (!currentRules()) {
+      document.querySelectorAll(conditionalSelector).forEach(clearPolicy);
+      return;
+    }
+    const now=Date.now();
+    const expiry=Math.min(...settings.conditionalRules.map(rule=>rule.until).filter(time=>time>now));
+    if (Number.isFinite(expiry)) expiryTimer=setTimeout(syncObserver,Math.min(2147483647,expiry-now+1));
+  }
 
   function galleryLink(raw) {
     try {
@@ -173,6 +239,7 @@
       return;
     }
     element = entry.element;
+    if (currentRules() && element.matches('tr')) applyPolicy(element,element.querySelector(".gall_writer,.ub-writer"),{title:entry.title});
     const keyword = settings.keywordBlockEnabled && settings.keywordBlockTargets?.listTitle !== false
       ? matcher.findKeyword(entry.title, keywords) : null;
     if (keyword) {
@@ -194,7 +261,10 @@
       if (root !== document && !root.isConnected) continue;
       let ancestor = root.parentNode;
       while (ancestor && !roots.has(ancestor)) ancestor = ancestor.parentNode;
-      if (!ancestor) collectEntries(root, entries);
+      if (!ancestor) {
+        collectEntries(root, entries);
+        if (currentRules()) evaluateContent(root);
+      }
     }
     entries.forEach((entry, element) => applyEntry(element, entry));
   }
@@ -218,7 +288,7 @@
       && settings.keywordBlockTargets?.listTitle !== false
       && keywords.length > 0;
     const galleryActive = galleryEnabled() && blockedIds.size > 0;
-    return keywordActive || galleryActive;
+    return keywordActive || galleryActive || currentRules();
   }
 
   function clearOwnHides() {
@@ -237,6 +307,7 @@
           || target?.closest?.(".besttxt,.txt_box")
           || target?.closest?.("li")?.querySelector(MAIN_TITLE_SELECTOR);
         if (entry) schedule(entry);
+        if (currentRules() && target?.closest?.(ruleScope)) schedule(target);
       } else schedule(target);
     }
   }
@@ -246,7 +317,7 @@
     unsubscribeDomBus = globalThis.DCBDomMutationBus.subscribe(
       "list-filter",
       handleDomMutations,
-      { types: ["childList", "characterData", "attributes"], attributes: ["href", "data-no"] }
+      { types: ["childList", "characterData", "attributes"], attributes: ["href", "data-no", "data-uid", "data-ip", "data-nick", "data-dcb-writer-activity"] }
     );
   }
 
@@ -256,6 +327,7 @@
   }
 
   function syncObserver() {
+    syncPolicy();
     if (filterActive()) {
       startObserver();
       schedule(document);
@@ -293,11 +365,17 @@
     if (!document.getElementById("dcb-list-filter-style")) {
       const style = document.createElement("style");
       style.id = "dcb-list-filter-style";
-      style.textContent = `[${HIDDEN_ATTR}],[${SHADOW_ATTR}="1"]{display:none!important}`;
+      style.textContent = `[${HIDDEN_ATTR}],[${SHADOW_ATTR}="1"]{display:none!important}
+      [data-dcb-policy=hide]{display:none!important}
+      [data-dcb-policy=blur]:not([data-dcb-peek]:hover){filter:blur(5px)!important}
+      [data-dcb-policy=warn]:not([data-dcb-peek]:hover)>*{display:none!important}
+      [data-dcb-policy=warn]:not([data-dcb-peek]:hover)::before{content:attr(data-dcb-reason);display:block;white-space:nowrap;color:#858999;padding:5px}
+      #dcb-rule-bypass{position:fixed;bottom:12px;left:12px;z-index:9999;padding:6px 10px;border:1px solid #8791aa;background:#fff;color:#33436b;border-radius:6px;font-size:12px}`;
       (document.head || document.documentElement).appendChild(style);
     }
     globalThis.DCBBlockStats?.registerSelector?.("list-filter-keywords", `[${HIDDEN_ATTR}="keywords"]`, "keywords");
     globalThis.DCBBlockStats?.registerSelector?.("list-filter-galleries", `[${HIDDEN_ATTR}="galleries"]`, "galleries");
+    document.addEventListener("dcb-preview-content",()=>{if(currentRules()) schedule(document.getElementById("dcb-preview-overlay"));});
     const hotCache = globalThis.DCBKeywordSettingsHotCache;
     hotCache?.subscribe?.((config) => applyKeywordHotSettings(config));
     loadSettings();
