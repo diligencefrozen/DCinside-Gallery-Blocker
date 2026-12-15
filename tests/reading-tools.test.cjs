@@ -67,3 +67,47 @@ for (const engine of [chromium,firefox]) test(engine.name()+' navigates cached p
   await page.waitForURL(list);
   assert.deepEqual(errors,[]);
 });
+
+for(const engine of [chromium,firefox]) test(engine.name()+' prefetch uses one gated read, omits blocked links and never retries 429',async t=>{
+  const browser=await engine.launch();
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  page.setDefaultTimeout(5000);
+  await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<table class="gall_list">'+[1,2,3].map(n=>
+    '<tr '+(n===2?'data-dcb-policy="blur"':'')+'><td class="gall_tit"><a href="/board/view/?id=test&no='+n+'">post '+n+'</a></td></tr>').join('')+'</table>'}));
+  await page.goto('https://gall.dcinside.com/board/lists/?id=test');
+  await page.addScriptTag({path:'src/shared/settings-schema.js'});
+  await page.evaluate(()=>{
+    const get=(d,cb)=>{
+      const conf={...d,boardKeys:true,previewPrefetch:true,doryBlockEnabled:false,userBlockEnabled:false};
+      cb?.(conf);
+      return Promise.resolve(conf);
+    };
+    window.requests=[];
+    window.chrome={storage:{sync:{get},local:{get},onChanged:{addListener(){}}},runtime:{sendMessage:(m,cb)=>{
+      if(m.type==='dcb.fetchText') requests.push(m);
+      cb?.({ok:false,status:429});
+    }}};
+    window.DCBRuntimeSettingsCache={get,onChanged:chrome.storage.onChanged};
+  });
+  const source=fs.readFileSync('src/content/core/content_script.js','utf8');
+  await page.addScriptTag({content:source.replace(/\}\)\(\);\s*$/, `
+    const url=document.querySelector('.gall_tit a').href;
+    writePreviewCache(url,{url,title:'post 1',articleHTML:'<p>hello</p>'.repeat(120),counts:{},commentTotal:0,commentsHTML:''});
+  })();`)});
+  await page.keyboard.press('j');
+  await page.keyboard.press('Enter');
+  const scroll=page.locator('.dcbpv-scroll');
+  await scroll.waitFor();
+  assert.equal(await page.evaluate(()=>requests.length),0);
+  await scroll.evaluate(el=>el.scrollTop=el.scrollHeight);
+  await page.waitForFunction(()=>requests.length>0);
+  await scroll.evaluate(el=>{el.scrollTop=0;el.scrollTop=el.scrollHeight;});
+  await page.waitForTimeout(150);
+  const requests=await page.evaluate(()=>window.requests);
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].previewLite,true);
+  assert.equal(requests[0].previewLiteInstant,undefined);
+  assert.match(requests[0].url,/no=3$/);
+  await page.keyboard.press('Escape');
+});
