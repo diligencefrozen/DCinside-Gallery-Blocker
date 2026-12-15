@@ -94,6 +94,12 @@ for (const [engine, type] of Object.entries({chromium, firefox})) {
     assert.equal(await page.evaluate(()=>{capturing=false;return exposedFrames}),0);
     await page.evaluate(()=>{config.keywordHideEnabled=false;pv.renderPreview(post)});
     await page.waitForFunction(()=>!document.querySelector('[data-dcbpv-filter-pending]'));
+    // Filter completion can precede the first visible frame of the opening
+    // animation. Only wait for entrance effects in the explicit OFF case.
+    await page.evaluate(async()=>{
+      const animations=document.getElementById('dcb-preview-overlay').getAnimations({subtree:true});
+      await Promise.allSettled(animations.filter(a=>['dcbpv-fade','dcbpv-pop','dcbpv-content-reveal'].includes(a.animationName)).map(a=>a.finished));
+    });
     assert.equal(await page.evaluate(()=>exposed()),true);
     await page.evaluate(()=>{config.keywordHideEnabled=true;config.keywordHideTargets={viewTitle:false,viewBody:false,comments:true};pv.renderPreview(post)});
     await page.waitForFunction(()=>!document.querySelector('[data-dcbpv-filter-pending]'));
