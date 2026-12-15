@@ -18,7 +18,51 @@
   let manualPause = false;
   let samples = [];
   let started = Date.now();
+  let matches=[],notice,noticeFrame=0;
+  function clearNotice(){
+    cancelAnimationFrame(noticeFrame);
+    matches=[];
+    notice?.remove();
+    notice=null;
+  }
+  function eligibleMatch(){
+    while(matches.length){
+      const [row,no]=matches[0];
+      if(row.isConnected && postNo(row)===no && row.getClientRects().length &&
+          !row.matches('[data-dcb-policy],[data-dcb-absent],.dcb-read-post,.dcb-account-activity-pending,[data-dcb-keyword-soft-hidden]') &&
+          getComputedStyle(row).visibility==='visible') return row;
+      matches.shift();
+    }
+    clearNotice();
+  }
+  function showMatches(rows){
+    if(!rows.length) return;
+    matches=[...rows.map(row=>[row,postNo(row)]),...matches].slice(0,20);
+    cancelAnimationFrame(noticeFrame);
+    noticeFrame=requestAnimationFrame(()=>{
+      if(!countdownElement || !eligibleMatch()) return;
+      if(!notice){
+        notice=document.createElement('button');
+        notice.type='button';
+        notice.id='dcb-keyword-notice';
+        notice.style.cssText='margin-top:6px;color:#c5d9ff;text-decoration:underline';
+        notice.setAttribute('aria-live','polite');
+        notice.onclick=event=>{
+          if(!event.isTrusted) return;
+          const row=eligibleMatch();
+          if(!row) return;
+          matches.shift();
+          row.scrollIntoView({block:'center'});
+          row.querySelector('.gall_tit a')?.focus({preventScroll:true});
+          if(eligibleMatch()) notice.textContent='다음 관심 글로 이동 ('+matches.length+')';
+        };
+        countdownElement.append(notice);
+      }
+      notice.textContent='관심 글로 이동 ('+matches.length+')';
+    });
+  }
   function clearActivity() {
+    clearNotice();
     samples = [];
     started = Date.now();
     for (const node of $$('.gall_list [data-dcb-delta],.gall_list [data-dcb-absent]')) {
@@ -133,6 +177,7 @@
     ensureAnimation();
     countdownElement = document.createElement("div");
     countdownElement.id = COUNTDOWN_ID;
+    countdownElement.append(document.createElement('div'));
     countdownElement.setAttribute("data-dcb-owned", "auto-refresh");
     countdownElement.style.cssText = `
       position: fixed;
@@ -187,7 +232,7 @@
       ? `일시 대기 · ${timeLabel(pausedSeconds)} 후 자동 재개`
       : (resumeCheckPending ? "재개 대기 중" : (refreshing ? "갱신 중" : timeLabel(remainingSeconds)));
     const small = statusText() + rateText();
-    countdownElement.innerHTML = `
+    countdownElement.firstElementChild.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
         <div style="
           width: 8px;
@@ -200,7 +245,7 @@
       </div>
       <div style="margin-top:6px;color:#9ca3af;font-size:11px;line-height:1.35;"></div>
     `;
-    countdownElement.lastElementChild.textContent = small + (isTemporarilyPaused() ? "" : " · " + currentInterval() + "초 주기");
+    countdownElement.firstElementChild.lastElementChild.textContent = small + (isTemporarilyPaused() ? "" : " · " + currentInterval() + "초 주기");
     notifyCountdownChanged();
   }
 
@@ -596,12 +641,13 @@
     const hits = keywords.length ? importedRows.filter(row=>{
       const title = row.querySelector('.gall_tit a')?.textContent.toLowerCase() || '';
       return keywords.some(k=>title.includes(k));
-    }).length : 0;
+    }) : [];
+    showMatches(hits);
     if (features.refreshRate || features.galleryMonitor) {
       samples.push({count:importedRows.length, at:Date.now()});
       samples = samples.filter(sample=>Date.now()-sample.at<600000).slice(-120);
     }
-    return { added: importedRows.length, message: '새 글 '+importedRows.length+'개 반영'+(hits?' · 관심 글 '+hits+'개':'') };
+    return { added: importedRows.length, message: '새 글 '+importedRows.length+'개 반영'+(hits.length?' · 관심 글 '+hits.length+'개':'') };
   }
 
   function listUrl(){
@@ -920,6 +966,7 @@
     if (nextEnabled && values.boardKeys) document.addEventListener('keydown',shortcut);
     else manualPause = false;
     if (features.refreshDeltas || features.refreshRate || features.galleryMonitor || !wasEnabled) clearActivity();
+    if(!nextEnabled || features.refreshKeywords!==values.refreshKeywords) clearNotice();
     features = values;
     autoRefreshEnabled = nextEnabled;
     refreshInterval = clampInterval(values.autoRefreshInterval);

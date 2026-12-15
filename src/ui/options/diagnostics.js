@@ -21,7 +21,7 @@
       const store = globalThis.DCBUserBlockStore;
       const [settings,local] = await Promise.all([
         chrome.storage.sync.get(defaults),
-        chrome.storage.local.get(['dcbSettingsBatchV1',store.META_KEY])
+        chrome.storage.local.get(['dcbSettingsBatchV1','dcbBackgroundCounts',store.META_KEY])
       ]);
       const enabled = Object.entries(features).filter(([key])=>settings[key] === true &&
         (key !== 'previewLiteEnabled' || settings.previewEnabled === true)).map(([,label])=>label);
@@ -34,6 +34,8 @@
       const count = meta?.version===2 && Number.isSafeInteger(meta.count) && meta.count>=0
         ? meta.count : (await store.getAllTokensReadOnly()).length;
       lines.push('차단 사용자 규칙  '+count+'개');
+      const stopped=local.dcbBackgroundCounts?.stopped;
+      if(stopped) lines.push('오류 코드  MONITOR_STOPPED'+(/^HTTP \d{3}$/.test(stopped)?' '+stopped:''));
       const batch = local.dcbSettingsBatchV1;
       const phases = new Map([['committed','완료'],['applying','적용 중']]);
       const phase = batch?.failed===true ? '실패' : phases.get(batch?.phase) || '확인 전';

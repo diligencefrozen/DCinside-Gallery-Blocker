@@ -12,6 +12,7 @@ test('public monitor serializes polls, uses the permit, counts only and stops af
       local:{get:async()=>data,set:async v=>Object.assign(data,v),remove:async key=>delete data[key]}}
   },fetch:async(url,config)=>{
     requests.push([url,config.credentials]);
+    if(!status) throw new Error('private');
     return new Response('<tr class="ub-content" data-no="'+n+'"><td class="gall_tit">hello</td></tr>',{status});
   }};
   for(const path of ['shared/settings-schema','background/gallery-monitor'])
@@ -36,4 +37,11 @@ test('public monitor serializes polls, uses the permit, counts only and stops af
   change({backgroundMonitor:{}},'sync');
   await new Promise(r=>setTimeout(r,5));
   assert.deepEqual(data,{});
+  settings.backgroundMonitor=true;
+  status=0;
+  change({backgroundMonitor:{}},'sync');
+  await new Promise(r=>setTimeout(r,5));
+  await poll();
+  assert.equal(data.dcbBackgroundCounts.stopped,'네트워크 연결 확인 필요');
+  assert.ok(!JSON.stringify(data).includes('private'));
 });

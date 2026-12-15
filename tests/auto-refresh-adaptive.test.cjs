@@ -156,6 +156,9 @@ for (const engine of [chromium,firefox]) {
     await page.clock.runFor(20);
     assert.match(await page.locator('#dcb-auto-refresh-countdown').textContent(),/관심 글 1개.*분당/);
     assert.equal(await page.title(),'(1) 목록');
+    await page.locator('#dcb-keyword-notice').click();
+    assert.match(await page.evaluate(()=>document.activeElement.href),/no=2$/);
+    assert.equal(await page.locator('#dcb-keyword-notice').count(),0);
     assert.equal(await page.locator('[data-dcb-read-boundary] .gall_num').textContent(),'1');
     await page.evaluate(()=>document.querySelector('tr').hidden=true);
     await page.clock.runFor(20);

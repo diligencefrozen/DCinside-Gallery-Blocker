@@ -16,12 +16,15 @@ globalThis.DCBStartMonitor = permit => {
     if(current!==revision) return;
     if(reset) await storage.local.remove(key);
     if(current!==revision) return;
-    if(!scopes(settings).length) return alarms.clear(name);
+    const stopped=!reset && (await storage.local.get(key))[key]?.stopped;
+    if(current!==revision) return;
+    if(stopped || !scopes(settings).length) return alarms.clear(name);
     if(!await alarms.get(name) && current===revision) await alarms.create(name,{periodInMinutes:1,delayInMinutes:1});
   }
   async function poll(){
     if(active) return;
     const controller=active=new AbortController();
+    const current=revision;
     const timer=setTimeout(()=>controller.abort(),12000);
     const {signal}=controller;
     try{
@@ -33,11 +36,20 @@ globalThis.DCBStartMonitor = permit => {
       const id=ids[state.index%ids.length];
       const split=id.lastIndexOf('/')+1;
       const url='https://gall.dcinside.com'+id.slice(0,split)+'board/lists/?id='+id.slice(split);
-      const response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal});
+      let response,html;
+      try{
+        response=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',cache:'no-store',signal});
+        if(response.ok && !(Number(response.headers.get('content-length'))>2000000)) html=await response.text();
+      }catch{
+        if(current!==revision) return;
+        state.stopped='네트워크 연결 확인 필요';
+        await storage.local.set({[key]:state});
+        if(current===revision) await alarms.clear(name);
+        return;
+      }
       if(!response.ok || Number(response.headers.get('content-length'))>2000000){
         state.stopped='HTTP '+response.status;
       }else{
-        const html=await response.text();
         const rows=new Map();
         for(const part of html.slice(0,2000000).split(/<tr\b/i).slice(1,151)){
           const tag=part.split('>',1)[0];
