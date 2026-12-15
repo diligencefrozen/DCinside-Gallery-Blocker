@@ -1,5 +1,7 @@
 # Local development
 
+See the [7.3.60.2026 development and verification notes](development-7.3.60.2026.md) for optional features, settings migration and local test results.
+
 **Load an existing checkout.** Use a fresh browser profile. Select the directory containing the root `manifest.json`.
 
 - Chrome 121 or newer. Open `chrome://extensions`, enable developer mode, choose **Load unpacked**, then select the directory. After editing, click the extension's reload button and refresh the fixture tab. Inspect the service worker for background errors.

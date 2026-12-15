@@ -88,6 +88,12 @@ While enabled, the extension automatically keeps **DC's own external-link warnin
 
 ---
 
+## 7.3.60.2026
+
+The existing options index and popup layout remain in place. Under **글꼴 · 다크모드**, turn off **설정 화면 모션** to disable transitions. The system reduced-motion preference takes priority. Other new switches start off. Expand the existing cards for list changes and search paging, split preview, comment filters, conditional rules, gallery display preferences, bookmarks and writing tools. Find favorites and device-local records under **설정 백업 · 복원**.
+
+[Feature guide in Korean](docs/release-7.3.60.2026.md) · [Test coverage and limitations](docs/development-7.3.60.2026.md) · [Privacy](PRIVACY.md)
+
 ## Project Snapshot
 
 | | |
