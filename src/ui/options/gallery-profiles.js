@@ -13,6 +13,7 @@
   };
   const option=el('profileOption');
   for(const key of toggles) option.add(new Option(label(key),key));
+  option.value='screenFocus';
   const read=async()=>schema.normalize('galleryOverrides',(await chrome.storage.sync.get('galleryOverrides')).galleryOverrides||{});
   async function render(){
     const profiles=await read();

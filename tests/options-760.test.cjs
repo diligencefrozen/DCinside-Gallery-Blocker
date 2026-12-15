@@ -20,6 +20,9 @@ test('installed rule editor, old backups, snapshots and v8 settings round trip',
   await page.locator('#profilePreset').selectOption('role');
   await page.locator('[data-profile-action=preset]').click();
   await page.locator('#profileList li').waitFor();
+  await page.getByText('실험실',{exact:true}).first().click();
+  await page.locator('#labControls [data-setting=previewSplit]').evaluate(input=>input.click());
+  await page.waitForFunction(async()=>document.getElementById('previewSplit').checked && (await chrome.storage.sync.get('previewSplit')).previewSplit);
   await page.locator('#settingsKeywords details summary').click();
   await page.locator('#ruleName').fill('sample');
   await page.locator('#ruleConditions input').fill('fixture');
