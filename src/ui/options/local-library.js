@@ -84,7 +84,11 @@
   async function monitor(){
     const ids=(await keys()).filter(k=>k.startsWith('dcbMonitor:'));
     const data=await local.get(ids);
-    el('monitorList').replaceChildren(...ids.filter(k=>data[k] && Date.now()-data[k].at<600000).map(k=>
+    const stats=(await local.get('dcbBackgroundCounts')).dcbBackgroundCounts;
+    const results=Object.entries(stats?.lists||{}).map(([id,entry])=>
+      row('백그라운드 '+id+' · 새 글 '+entry.counts+'개 · 관심 '+entry.hits+'개 · 분당 '+(entry.counts/entry.minutes).toFixed(1)+'개 · '+new Date(entry.at).toLocaleString()));
+    if(stats?.stopped) results.unshift(row(stats.stopped+' · 수집 중지. 확인 후 껐다 켜세요.'));
+    el('monitorList').replaceChildren(...results,...ids.filter(k=>data[k] && Date.now()-data[k].at<600000).map(k=>
       row(k.slice(11)+' · 새 글 '+data[k].counts+'개 · 분당 '+(data[k].counts/data[k].minutes).toFixed(1)+'개 · '+new Date(data[k].at).toLocaleTimeString())));
   }
   el('showChanges').onclick=async()=>{
@@ -106,6 +110,6 @@
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(!root.parentElement.open) return;
     if(area==='sync' || changes.dcbFavorites) renderFavorites();
-    if(Object.keys(changes).some(k=>k.startsWith('dcbMonitor:'))) monitor();
+    if(changes.dcbBackgroundCounts || Object.keys(changes).some(k=>k.startsWith('dcbMonitor:'))) monitor();
   });
 })();

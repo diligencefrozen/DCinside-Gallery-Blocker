@@ -8,6 +8,10 @@
   const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
   const defaults = {
     settingsMotion: true,
+    searchCache: false,
+    automaticSearch: false,
+    monitorScopes: "",
+    backgroundMonitor: false,
     managerKey: "",
     managerReasons: "",
     managerLog: false,
@@ -237,6 +241,8 @@
       Object.keys(value).length<=40 && JSON.stringify(value).length<7400 &&
       Object.entries(value).every(([scope,patch])=>validScope(scope) && patch && typeof patch==='object' &&
         !Array.isArray(patch) && Object.entries(patch).every(([k,v])=>profileKeys.includes(k) && valid(k,v)));
+    if (key === 'monitorScopes') return typeof value==='string' && (!value || value.length<=400 &&
+      value.split(',').length<=10 && value.split(',').every(v=>validScope(v.trim())));
     if (key === 'managerReasons') return typeof value==='string' && value.length<=400 && value.split('|').every(v=>v.length<=100);
     if (key === 'managerKey') return typeof value==='string' && (!value || /^[a-z]$/.test(value) && !'tbrlc'.includes(value));
     if (key === 'boardKeyMap') return typeof value === 'string' && /^[a-z]{5}$/.test(value) && new Set(value).size === 5;

@@ -4,6 +4,8 @@
   const popup = root.hasAttribute('data-open-options');
   // Index labels only. Never scan editable text, saved rules or memo lists.
   const entries = [
+    ['searchCache','검색 페이지 임시 저장','같은 탭에서 다시 여는 검색 결과를 최대 5페이지, 1분간 재사용합니다.'],
+    ['automaticSearch','스크롤로 검색 결과 더 읽기','자동 새로고침·부분 이동·이어 붙이기를 켜면 목록 끝에서 다음 페이지를 불러옵니다.'],
     ['appendSearch','검색 결과 이어 붙이기','부분 페이지'],
     ['writeGuard','작성 중 이탈 확인','글쓰기 및 업로드 준비'],
     ['writeDrafts','게시글 임시 저장','글쓰기 및 업로드 준비'],
@@ -32,6 +34,8 @@
     ['managerLog','주딱·파딱 확인 기록','기기에 최근 50건의 확인 시각·종류·개수만 저장합니다. 실제 처리 결과는 사이트에서 확인하세요.'],
     ['managerReasons','주딱·파딱 사유 양식','여러 사유는 | 기호로 구분하세요. 개인정보는 입력하지 마세요.'],
     ['managerTools','주딱·파딱 도구','목록 검색과 갤러리 관리'],
+    ['monitorScopes','모니터링할 갤러리','예시 /갤ID, /mini/갤ID, /mgallery/갤ID, /person/갤ID (최대 10개)'],
+    ['backgroundMonitor','백그라운드 모니터링','탭을 닫아도 등록한 공개 목록을 1분에 하나씩 조회합니다. 끄면 집계가 삭제됩니다.'],
     ['galleryMonitor','열어 둔 갤러리 활동량 모니터링','로컬 기록 및 모니터링'],
     ['settingsHistory','설정 변경 이력 기록','로컬 기록 및 모니터링'],
     ['conditionalEnabled','조건부 규칙 적용','조건부 차단 규칙'],

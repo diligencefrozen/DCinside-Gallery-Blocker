@@ -2100,6 +2100,10 @@ if (hideCommentEl) {
 }
 
 const optionalControls = [
+  'searchCache',
+  'automaticSearch',
+  'monitorScopes',
+  'backgroundMonitor',
   'managerKey',
   'managerReasons',
   'managerLog',

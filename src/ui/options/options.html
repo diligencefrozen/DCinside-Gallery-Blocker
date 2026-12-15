@@ -1260,6 +1260,14 @@
         <label class="switch"><input type="checkbox" id="galleryMonitor"><span class="slider"></span></label>
       </div>
       <div class="setting-row">
+        <div class="setting-copy"><label for="backgroundMonitor">백그라운드 모니터링</label><p class="note">탭을 닫아도 등록한 공개 목록을 1분에 하나씩 조회합니다. 끄면 집계가 삭제됩니다.</p></div>
+        <label class="switch"><input type="checkbox" id="backgroundMonitor"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="monitorScopes">모니터링할 갤러리</label><p class="note">예시 /갤ID, /mini/갤ID, /mgallery/갤ID, /person/갤ID (최대 10개)</p></div>
+        <input type="text" id="monitorScopes" maxlength="400" autocomplete="off">
+      </div>
+      <div class="setting-row">
         <div class="setting-copy"><label for="settingsHistory">설정 변경 이력 기록</label><p class="note">설정 이름과 변경 시각만 최대 50건 저장합니다.</p></div>
         <label class="switch"><input type="checkbox" id="settingsHistory"><span class="slider"></span></label>
       </div>
@@ -1409,6 +1417,14 @@
       <div class="setting-row">
         <div class="setting-copy"><label for="appendSearch">검색 결과 이어 붙이기</label><p class="note">자동 갱신과 부분 페이지 이동을 켜고 같은 검색의 다음 페이지를 누르면 이전 결과도 유지합니다. 최대 5페이지까지 모읍니다.</p></div>
         <label class="switch"><input type="checkbox" id="appendSearch"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="automaticSearch">스크롤로 검색 결과 더 읽기</label><p class="note">자동 새로고침·부분 이동·이어 붙이기를 켜면 목록 끝에서 다음 페이지를 불러옵니다.</p></div>
+        <label class="switch"><input type="checkbox" id="automaticSearch"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="searchCache">검색 페이지 임시 저장</label><p class="note">같은 탭에서 다시 여는 검색 결과를 최대 5페이지, 1분간 재사용합니다.</p></div>
+        <label class="switch"><input type="checkbox" id="searchCache"><span class="slider"></span></label>
       </div>
       <div class="setting-row">
         <div class="setting-copy"><label for="refreshDeltas">댓글·추천 증가와 급상승 표시</label><p class="note">지난 갱신보다 5개 이상 늘면 강조합니다. 이번 응답에 없는 행에는 점선을 표시합니다.</p></div>

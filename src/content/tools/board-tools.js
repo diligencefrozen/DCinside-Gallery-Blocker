@@ -75,6 +75,14 @@
     const saved='dcbQuery:'+scope;
     if (conf.boardSearch) {
       details.append(phrase,field,mode,sort,start,end,label,
+        action('갤러리 전체에서 검색',()=>{
+          if(!phrase.value.trim()) return phrase.focus();
+          const type=['search_subject_memo','search_subject','','','search_name'][field.selectedIndex];
+          if(!type){summary.textContent='UID·공개 IP는 불러온 목록에서만 검색합니다.';return;}
+          const url=new URL(location.pathname.replace(/board\/view.*$/,'board/lists/'),location.origin);
+          url.search=new URLSearchParams({id:gallery,s_type:type,s_keyword:phrase.value.trim()});
+          location.assign(url.href);
+        }),
         action('조건 저장',async()=>{
           await local.set({[saved]:filters.map(node=>node===images?node.checked:node.value)});
           summary.textContent='이 기기에 저장했습니다.';

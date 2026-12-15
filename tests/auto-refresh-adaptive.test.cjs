@@ -76,7 +76,7 @@ for (const engine of [chromium,firefox]) {
     await page.evaluate(()=>{
       window.permits=0;
       window.chrome={runtime:{sendMessage:async()=>{permits++;return {ok:true,granted:true,grantedAt:Date.now()};}}};
-      window.DCBRuntimeSettingsCache={get:(d,cb)=>cb({...d,autoRefreshEnabled:true,autoRefreshPartialPaging:true,appendSearch:true}),onChanged:{addListener(){}}};
+      window.DCBRuntimeSettingsCache={get:(d,cb)=>cb({...d,autoRefreshEnabled:true,autoRefreshPartialPaging:true,appendSearch:true,automaticSearch:true,searchCache:true}),onChanged:{addListener(){}}};
       window.DCBStartupScheduler={schedule:(_,run)=>run()};
     });
     await page.addScriptTag({path:'src/content/tools/auto-refresh.js'});
@@ -84,6 +84,17 @@ for (const engine of [chromium,firefox]) {
     await page.waitForURL(url+'&page=2');
     assert.deepEqual(await page.locator('.gall_num').allTextContents(),['4','3','2']);
     assert.equal(await page.evaluate(()=>permits),1);
+    await page.evaluate(()=>{
+      document.body.style.paddingTop='120vh';
+      window.scrollTo(0,document.body.scrollHeight);
+    });
+    await page.waitForURL(url+'&page=3');
+    assert.deepEqual(await page.locator('.gall_num').allTextContents(),['4','3','2','1']);
+    assert.equal(await page.evaluate(()=>permits),2);
+    await page.locator('.bottom_paging_box a').evaluate(a=>a.href=a.href.replace('page=4','page=2'));
+    await page.getByText('next').click();
+    await page.waitForURL(url+'&page=2');
+    assert.equal(await page.evaluate(()=>permits),2);
   });
 
   test(engine.name()+' refresh keeps live rows, adjusts quiet intervals and respects independent pauses',async t=>{

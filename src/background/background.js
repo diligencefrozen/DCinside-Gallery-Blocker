@@ -2669,6 +2669,8 @@ async function grantAutoRefreshPermit() {
   };
 }
 
+globalThis.DCBStartMonitor?.(enqueueAutoRefreshPermit);
+
 function enqueueAutoRefreshPermit() {
   const task = autoRefreshPermitQueue.then(grantAutoRefreshPermit, grantAutoRefreshPermit);
   autoRefreshPermitQueue = task.catch(() => {});

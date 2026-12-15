@@ -463,7 +463,7 @@
     return url.origin+url.pathname.replace(/\/$/,'')+'?'+url.searchParams;
   }
 
-  function swapPage(doc,url){
+  function swapPage(doc,url,automatic=false){
     const live=$('.gall_list tbody'), next=$('.gall_list tbody',doc);
     const pager=$(pagingSelector), nextPager=$(pagingSelector,doc);
     const page=new URL(url).searchParams.get('page') || '1';
@@ -504,7 +504,7 @@
     pager.replaceWith(pagerCopy);
     watchMarkers();
     const table=live.closest('table');
-    (append && imported.length?imported[0]:table)?.scrollIntoView({block:'start',behavior:'instant'});
+    if(!automatic) (append && imported.length?imported[0]:table)?.scrollIntoView({block:'start',behavior:'instant'});
     const heading=pagerCopy.querySelector('[aria-current="page"],strong,em.on');
     heading.tabIndex=-1;
     if (!append) heading.focus({preventScroll:true});
@@ -686,7 +686,34 @@
     return false;
   }
 
-  async function performAutoRefresh(pageUrl = null){
+  const searchPages=new Map();
+  let lastScroll=0;
+  function onSearchScroll(){
+    const y=scrollY, down=y>lastScroll;
+    lastScroll=y;
+    if(!down || refreshing || shouldPause() || isTemporarilyPaused()) return;
+    const current=new URL(location.href);
+    if(!current.searchParams.get('s_keyword')?.trim()) return;
+    const pager=$(pagingSelector);
+    if(!pager || pager.getBoundingClientRect().top>innerHeight+160 || pager.getBoundingClientRect().bottom<0) return;
+    const next=Number(current.searchParams.get('page')||1)+1;
+    const link=$$('a[href]',pager).find(link=>{
+      const url=new URL(link.href);
+      return !url.username && !url.password && !url.hash && pageKey(url)===pageKey(current) &&
+        url.searchParams.getAll('page').length===1 && url.searchParams.get('page')===String(next);
+    });
+    if(link) void performAutoRefresh(link.href,true);
+  }
+  function cachePage(url,doc){
+    if(!features.searchCache || !new URL(url).searchParams.get('s_keyword') || doc.querySelector('.article_chkbox,.useradmin_btnbox')) return;
+    const body=$('.gall_list',doc),pager=$(pagingSelector,doc);
+    if(!body || !pager || body.rows?.length>150) return;
+    const copy=document.implementation.createHTMLDocument('');
+    copy.body.append(cleanCopy(body),cleanCopy(pager));
+    searchPages.set(url,{time:Date.now(),copy});
+    if(searchPages.size>5) searchPages.delete(searchPages.keys().next().value);
+  }
+  async function performAutoRefresh(pageUrl = null, automatic=false){
     if (refreshing || !autoRefreshEnabled || isTemporarilyPaused()) return;
     if (shouldPause()) {
       resetCountdown();
@@ -707,6 +734,12 @@
     const interrupted = () => generation !== previewPauseGeneration;
 
     try {
+      const cached=pageUrl && searchPages.get(pageUrl);
+      if(cached && Date.now()-cached.time<60000){
+        swapPage(cached.copy,pageUrl,automatic);
+        lastStatus='검색 결과 · 임시 저장본';
+        return;
+      }
       const permitted = await requestAutoRefreshPermit(generation);
       if (!permitted) {
         lastStatus = autoRefreshEnabled && !shouldPause()
@@ -751,7 +784,8 @@
       }
       const fetchedDoc = new DOMParser().parseFromString(html, "text/html");
       if (pageUrl) {
-        swapPage(fetchedDoc,pageUrl);
+        swapPage(fetchedDoc,pageUrl,automatic);
+        cachePage(pageUrl,fetchedDoc);
         quietRounds=consecutiveFailures=0;
         lastStatus = wasResuming ? "자동 재개 완료 · 페이지 이동" : "페이지 이동 완료";
         return;
@@ -869,7 +903,7 @@
     }
   }
 
-  const defaults = {appendSearch:false, galleryMonitor:false, refreshDeltas:false, refreshRate:false, refreshKeywords:'', boardKeys:false, boardKeyMap:'jkrpm', autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false, autoRefreshPartialPaging:false};
+  const defaults = {automaticSearch:false,searchCache:false,appendSearch:false, galleryMonitor:false, refreshDeltas:false, refreshRate:false, refreshKeywords:'', boardKeys:false, boardKeyMap:'jkrpm', autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false, autoRefreshPartialPaging:false};
   let configured = false;
   function applySettings(values){
     const wasConfigured = configured;
@@ -890,6 +924,12 @@
     autoRefreshEnabled = nextEnabled;
     refreshInterval = clampInterval(values.autoRefreshInterval);
     partialPaging = values.autoRefreshPartialPaging === true;
+    searchPages.clear();
+    window.removeEventListener('scroll',onSearchScroll);
+    if(nextEnabled && partialPaging && values.appendSearch && values.automaticSearch){
+      lastScroll=scrollY;
+      window.addEventListener('scroll',onSearchScroll,{passive:true});
+    }
     adaptive = values.autoRefreshAdaptive === true;
     pauseOnInteraction = values.autoRefreshPauseOnInteraction === true;
     showNewPosts = values.autoRefreshNewPosts === true;
