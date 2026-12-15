@@ -6408,7 +6408,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   const reading = {
     boardKeys:false, boardKeyMap:'jkrpm', previewHistory:false, previewLeft:false,
     previewRow:false, previewNoMedia:false, previewRemember:false, previewSplit:false,
-    previewWide:false, previewTabs:false, commentTools:false, commentAuto:false
+    previewWide:false, previewContinuous:false, previewPrefetch:false, previewTabs:false, commentTools:false, commentAuto:false
   };
   const positions = new Map();
   const recent = new Map();
@@ -6430,6 +6430,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (overlay && currentPreviewData) setupReading(overlay,currentPreviewData);
   }
   function rememberScroll(){
+    sequence?.abort();
     clearTimeout(commentTimer);
     commentTimer=0;
     if (!reading.previewRemember || !currentPreviewData) return;
@@ -6475,6 +6476,55 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     button.className = 'dcbpv-btn';
     button.onclick = event=>{ if(event.isTrusted) action(); };
     return button;
+  }
+  let sequence;
+  function setupSequence(panel,data){
+    sequence?.abort();
+    if(!reading.previewContinuous && !reading.previewPrefetch) return;
+    sequence=new AbortController();
+    const {signal}=sequence;
+    const scroll=panel.querySelector('.dcbpv-scroll');
+    const next=()=>{
+      const posts=visiblePreviewPosts();
+      const index=posts.findIndex(url=>previewCacheKey(url)===previewCacheKey(data.url));
+      return index<0?null:posts[index+1];
+    };
+    const busy=()=>document.hidden || signal.aborted || currentPreviewData!==data || previewComposer?.submitting ||
+      panel.querySelector('textarea:focus,[contenteditable]:focus,video:focus') || activeOpenPromise || previewActivationTimer;
+    if(reading.previewContinuous){
+      let bottomAt=0;
+      scroll.addEventListener('wheel',event=>{
+        if(!event.isTrusted || event.ctrlKey || event.deltaY<=0 || busy() ||
+           scroll.scrollHeight-scroll.scrollTop>scroll.clientHeight+2) {bottomAt=0;return;}
+        const now=Date.now();
+        if(!bottomAt || now-bottomAt>2500){bottomAt=now;return;}
+        if(now-bottomAt<300) return;
+        bottomAt=0;
+        const url=next();
+        if(url) navigateReading(url);
+      },{signal,passive:true});
+    }
+    if(!reading.previewPrefetch) return;
+    async function warm(){
+      if(busy() || data.commentsPending || ARTICLE_READ_NOTICES.has(data.commentStatus) ||
+          scroll.scrollTop+scroll.clientHeight<scroll.scrollHeight-300) return;
+      scroll.removeEventListener('scroll',warm);
+      const url=next();
+      if(!url || readPreviewCache(url) || Date.now()-liteLastRequestAt<LITE_READ_GAP_MS) return;
+      try{
+        liteLastRequestAt=Date.now();
+        const response=await fetchText(url,signal,{previewLite:true});
+        if(busy() || next()!==url || readPreviewCache(url) || response.text.length>1500000 ||
+            previewCacheKey(response.finalUrl)!==previewCacheKey(url)) return;
+        const article=parsePreviewDocument(response.text,url,response.finalUrl,'desktop',true);
+        if(isWeakPreviewData(article) || !article.writerHTML) return;
+        delete article.prepareComments;
+        article.commentsPending=true;
+        writePreviewCache(url,article);
+      }catch{ /* The automatic read gate handles cooldown. Never retry a prefetch. */ }
+    }
+    scroll.addEventListener('scroll',warm,{signal,passive:true});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden) sequence?.abort();},{signal});
   }
   function setupReading(overlay,data){
     const panel=overlay.querySelector('.dcbpv-panel');
@@ -6530,6 +6580,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         panel.prepend(bar);
       }
     }
+    setupSequence(panel,data);
     scheduleCommentRead(overlay,data);
   }
   function navigateWithKeys(event){
@@ -6616,7 +6667,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         const row=[...section.querySelectorAll('[data-dcb-new]')].find(node=>node.getClientRects().length);
         row?.scrollIntoView({block:'center'});
       }));
-      section.querySelector('.dcbpv-comments-header').after(tools);
+      section.querySelector('.dcbpv-comments-header,.dcb-lite-comments-heading').after(tools);
     }
     const filter=()=>{
       const query=tools.querySelector('input').value.trim().toLowerCase();
@@ -6630,7 +6681,22 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       }
       for (const row of rows){
         const body=row.querySelector('.dcbpv-comment-body');
-        const fresh=newCommentIds.get(data)?.has(row.dataset.dcbpvNativeId);
+        const id=row.dataset.dcbpvNativeId;
+        if(/^\d+$/.test(id) && data.url && !row.querySelector('.dcbpv-native-edit')){
+          const edit=document.createElement('a');
+          edit.textContent='원문에서 확인';
+          edit.title='본인 댓글 수정은 원문에서 제공되는 수정 버튼을 이용하세요.';
+          const url=new URL(data.url,location.href);
+          if(url.origin===location.origin){
+            url.hash='comment_li_'+id;
+            edit.href=url.href;
+            edit.target='_blank';
+            edit.rel='noopener noreferrer';
+            edit.className='dcbpv-native-edit';
+            row.append(edit);
+          }
+        }
+        const fresh=newCommentIds.get(data)?.has(id);
         const icon=!!body?.querySelector('.dcbpv-dccon,.dccon,.coment_dccon_img,.coment_dccon_txt');
         const match=!mode || (mode===1 && author && previewUidToken(row.dataset.uid)===author) ||
           (mode===2 && !icon && body?.querySelector('img')) || (mode===3 && icon) || (mode===4 && fresh);
@@ -7236,6 +7302,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${LITE_ID} .dcb-lite-label::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:var(--lite-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--lite-accent) 17%,transparent);animation:dcb-lite-pulse 900ms ease-in-out infinite}
       #${LITE_ID}[data-ready] .dcb-lite-label::before,#${LITE_ID}[data-phase=message] .dcb-lite-label::before{animation:none}
       #${LITE_ID} .dcb-lite-status{font-size:11px;font-weight:600;color:var(--lite-muted);white-space:nowrap}
+      #${LITE_ID} [data-dcb-filtered]{display:none!important}
+      #${LITE_ID} .dcbpv-short{max-height:6em;overflow:hidden}
+      #${LITE_ID} .dcbpv-tools{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
       #${LITE_ID} .dcb-lite-body{overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;min-height:0;text-align:left}
       #${LITE_ID} .dcb-lite-wait{display:flex;align-items:center;gap:10px;padding:7px 0 5px}
       #${LITE_ID} .dcb-lite-orbit{width:22px;height:22px;flex:none;border-radius:50%;border:2px solid var(--lite-track);border-top-color:var(--lite-accent);border-right-color:var(--lite-glow);box-sizing:border-box;animation:dcb-lite-spin 800ms linear infinite}
@@ -7419,6 +7488,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if(conf.hideDccon || conf.hideTextCon)applyTextConFilter(fragment);
     fragment.querySelectorAll('.dcbpv-dccon-hidden,.dcbpv-textcon-hidden').forEach(node=>node.remove());
     fragment.querySelectorAll('audio,object,embed,form,script,style,link,meta').forEach(node=>node.remove());
+    if(reading.previewNoMedia) fragment.querySelectorAll('img,video,picture,iframe').forEach(node=>node.remove());
     fragment.querySelectorAll('img').forEach(img=>{img.loading='lazy';img.decoding='async';});
     fragment.querySelectorAll('video').forEach(video=>{
       // The shared normalizer has already classified DCInside's MP4/WebM
@@ -7461,6 +7531,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
     // Links must not replace the list page while interacting with the card.
     fragment.querySelectorAll('a[href]').forEach(a=>{a.target='_blank';a.rel='noopener noreferrer';});
+    if(state.authorUid) article.dataset.uid=state.authorUid;
     article.append(fragment);
     // The full preview uses an observer tied to its own overlay. Reuse its
     // numbering function without altering that lifecycle or its observers.
@@ -7769,6 +7840,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       focused?.button?.focus({preventScroll:true});
       preparePreviewPresentation(rows,existing ? addedRows : null);
       refreshCommentOrder(section);
+      commentToolbar(section,data,state.authorUid);
       syncCommentClock(state.card,conf);
       const batchMemos=existing && typeof globalThis.DCBUserMemo?.refreshMany==='function';
       for(const scope of existing ? addedRows : [rows]){

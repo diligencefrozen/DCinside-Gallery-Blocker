@@ -8,6 +8,8 @@
   const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
   const defaults = {
     settingsMotion: true,
+    previewPrefetch: false,
+    previewContinuous: false,
     searchCache: false,
     automaticSearch: false,
     monitorScopes: "",
@@ -384,13 +386,13 @@
     const number=selector=>get(selector)?.textContent.replace(/[^0-9]/g,'') || undefined;
     const uid=writer?.dataset.uid || undefined;
     return {
-      gallery:new URLSearchParams(location.search).get('id'),
+      gallery:new URLSearchParams(location.search).get('id') || (location.hostname==='m.dcinside.com'?location.pathname.split('/')[2]:undefined),
       type:uid?'회원':writer?.dataset.ip?'유동':undefined, uid,
       ip:writer?.dataset.ip || undefined,
       nick:writer?.dataset.nick || writer?.querySelector('.nickname')?.textContent,
       activity:root.querySelector('[data-dcb-writer-activity]')?.dataset.dcbWriterActivity.match(/글\s*([\d,]+)/)?.[1].replace(/,/g,''),
       votes:number('.gall_recommend'), replies:number('.reply_num') || (get('.gall_tit')?'0':undefined),
-      image:get('.icon_pic,.icon_img,.gall_tit img,.write_div img,.dcbpv-article img,.dcbpv-comment-body img,.usertxt img')?'예':'아니오',
+      image:get('.icon_pic,.icon_img,.gall_tit img,.write_div img,.dcbpv-article img,.dcbpv-comment-body img,.usertxt img,.thum-txtin img,.view_txt img')?'예':'아니오',
       dccon:get('.dcbpv-dccon,.dccon,.coment_dccon_img,.coment_dccon_txt')?'예':'아니오',
       ...extra
     };

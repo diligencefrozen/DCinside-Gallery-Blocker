@@ -46,3 +46,23 @@ for(const engine of [chromium,firefox]) test(engine.name()+' conditional list ru
   await page.evaluate(()=>update({conditionalEnabled:false}));
   assert.equal(await page.locator('#dcb-rule-bypass').count(),0);
 });
+
+for(const engine of [chromium,firefox]) test(engine.name()+' mobile and Lite use the same body rules',async t=>{
+  const browser=await engine.launch();
+  t.after(()=>browser.close());
+  for(const mobile of [true,false]){
+    const page=await browser.newPage();
+    page.setDefaultTimeout(3500);
+    const body=mobile?'<article class="thum-txtin">Sample</article>':'<div id="dcb-preview-lite"><article class="dcbpv-article">Sample</article></div>';
+    await page.route('**/*',r=>r.fulfill({contentType:'text/html',body}));
+    await page.goto('https://'+(mobile?'m':'gall')+'.dcinside.com/board/fixture/123');
+    await page.evaluate(rule=>{
+      window.chrome={runtime:{}};
+      const conditions=[{field:'body',op:'has',value:'Sample'}];
+      window.DCBRuntimeSettingsCache={get:(d,f)=>f({...d,conditionalEnabled:true,conditionalRules:[{...rule,conditions}]}),onChanged:{addListener(){}}};
+    },rule);
+    for(const path of ['shared/settings-schema','shared/keyword-matcher','shared/dom-mutation-bus','content/list/list-filter']) await page.addScriptTag({path:'src/'+path+'.js'});
+    await page.waitForSelector('article[data-dcb-policy=blur]');
+    await page.close();
+  }
+});

@@ -27,11 +27,13 @@
   let timer = 0;
   let unsubscribeDomBus = null;
 
-  const ruleScope='.write_div,.cmt_list li.ub-content,.reply_list li,.dcbpv-article,.dcbpv-comment-item';
+  const mobile=location.hostname==='m.dcinside.com';
+  const board=mobile || location.hostname==='gall.dcinside.com';
+  const ruleScope=(mobile?'.gall-detail-lst > li,.gall-detail-list > li,.thum-txtin,.view_txt,.comment_box li,.comment-list li,':'')+'.write_div,.cmt_list li.ub-content,.reply_list li,.dcbpv-article,.dcbpv-comment-item';
   const conditionalSelector='[data-dcb-policy]';
   let expiryTimer;
   let bypass=false;
-  const currentRules=()=>settings.conditionalEnabled && !bypass && settings.conditionalRules?.length && location.hostname==='gall.dcinside.com';
+  const currentRules=()=>settings.conditionalEnabled && !bypass && settings.conditionalRules?.length && board;
   function clearPolicy(node){
     if (!node?.hasAttribute('data-dcb-policy')) return;
     delete node.dataset.dcbPolicy;
@@ -54,19 +56,24 @@
     if (enclosing) nodes.add(enclosing);
     root?.querySelectorAll?.(ruleScope).forEach(node=>nodes.add(node));
     for(const node of nodes){
-      if (node.closest('#dcb-preview-lite,[data-dcb-keyword-soft-placeholder]')) continue;
-      const article=node.matches('.write_div,.dcbpv-article');
-      const scope=node.closest('#dcb-preview-overlay,.view_content_wrap') || document;
-      const writer=article?scope.querySelector('.gallview_head .gall_writer,.dcbpv-writer .gall_writer'):
+      if (node.closest('[data-dcb-keyword-soft-placeholder]')) continue;
+      if(mobile && node.matches('.gall-detail-lst > li,.gall-detail-list > li')){
+        const title=node.querySelector('.gall-detail-tit,.gall-tit,.subject,.title,a[href*="/board/"]')?.textContent;
+        if(title) applyPolicy(node,node.querySelector('[data-uid],[data-ip],.gall-detail-info'),{title});
+        continue;
+      }
+      const article=node.matches('.write_div,.dcbpv-article,.thum-txtin,.view_txt');
+      const scope=node.closest('#dcb-preview-overlay,#dcb-preview-lite,.view_content_wrap') || document;
+      const writer=article?scope.querySelector('.gallview_head .gall_writer,.dcbpv-writer .gall_writer,.dcb-lite-article[data-uid],.gall-thum-btm [data-uid]'):
         node.matches('.dcbpv-comment-item')?node:node.querySelector('.gall_writer,.ub-writer');
       const text=node.querySelector('.usertxt,.dcbpv-comment-body')?.textContent || node.textContent;
-      applyPolicy(node,writer,article?{body:text,title:scope.querySelector('.title_subject,.dcbpv-title')?.textContent}:{comment:text});
+      applyPolicy(node,writer,article?{body:text,title:scope.querySelector('.title_subject,.dcbpv-title,.dcb-lite-title,.tit-box .tit,.gall-tit')?.textContent}:{comment:text});
     }
   }
   function syncPolicy(){
     clearTimeout(expiryTimer);
     const button=document.getElementById('dcb-rule-bypass');
-    if (!settings.conditionalEnabled || !settings.conditionalRules?.length || location.hostname!=='gall.dcinside.com') {
+    if (!settings.conditionalEnabled || !settings.conditionalRules?.length || !board) {
       button?.remove();
       bypass=false;
     } else if (!button) {
@@ -354,7 +361,7 @@
 
   function loadSettings() {
     globalThis.DCBRuntimeSettingsCache.get(DEFAULTS, (config) => {
-      settings = config;
+      settings = mobile?{...config,keywordBlockEnabled:false,galleryBlockEnabled:false}:config;
       prepareRules();
       blockedIds = new Set((Array.isArray(config.blockedIds) ? config.blockedIds : []).map(blockedGalleryId).filter(Boolean));
       syncObserver();

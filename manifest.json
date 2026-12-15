@@ -56,6 +56,17 @@
   },
   "content_scripts": [
     {
+      "matches": ["*://m.dcinside.com/board/*"],
+      "js": [
+        "src/shared/settings-schema.js",
+        "src/shared/runtime-settings-cache.js",
+        "src/shared/dom-mutation-bus.js",
+        "src/shared/keyword-matcher.js",
+        "src/content/list/list-filter.js"
+      ],
+      "run_at": "document_end"
+    },
+    {
       "matches": [
         "*://*.dcinside.com/*",
         "*://*.dcinside.co.kr/*"

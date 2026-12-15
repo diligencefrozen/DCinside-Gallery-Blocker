@@ -2100,6 +2100,8 @@ if (hideCommentEl) {
 }
 
 const optionalControls = [
+  'previewPrefetch',
+  'previewContinuous',
   'searchCache',
   'automaticSearch',
   'monitorScopes',

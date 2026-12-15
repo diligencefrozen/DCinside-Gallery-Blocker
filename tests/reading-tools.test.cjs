@@ -17,7 +17,7 @@ for (const engine of [chromium,firefox]) test(engine.name()+' navigates cached p
   await page.addScriptTag({path:'src/shared/settings-schema.js'});
   await page.evaluate(()=>{
     const get=(d,cb)=>{
-      const result={...d,boardKeys:true,previewSplit:true,previewTabs:true,previewHistory:true,previewLeft:true,
+      const result={...d,boardKeys:true,previewContinuous:true,previewSplit:true,previewTabs:true,previewHistory:true,previewLeft:true,
         previewNoMedia:true,commentTools:true,previewRemember:true,doryBlockEnabled:false,userBlockEnabled:false};
       cb?.(result);
       return Promise.resolve(result);
@@ -53,6 +53,16 @@ for (const engine of [chromium,firefox]) test(engine.name()+' navigates cached p
   assert.equal(page.url(),list);
   await page.goForward();
   await page.locator('#dcb-preview-overlay').waitFor();
+  const scroll=page.locator('.dcbpv-scroll');
+  await scroll.hover();
+  await scroll.evaluate(el=>el.scrollTop=el.scrollHeight);
+  await page.locator('.dcbpv-comment-item').first().waitFor();
+  await page.waitForTimeout(400);
+  await scroll.evaluate(el=>el.scrollTop=el.scrollHeight);
+  await page.mouse.wheel(0,120);
+  await page.waitForTimeout(420);
+  await page.mouse.wheel(0,120);
+  await page.waitForURL(/no=2$/);
   await page.keyboard.press('Escape');
   await page.waitForURL(list);
   assert.deepEqual(errors,[]);
