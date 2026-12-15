@@ -133,7 +133,7 @@ for (const hot of [true,false]) test('runtime settings normalize '+(hot?'hot':'c
   let receive;
   const raw = {previewLiteEnabled:'bad',repeatCommentsCount:99,blockedKeywords:['keep',42],autoRefreshInterval:45};
   const writes=[];
-  const runtime = {setTimeout,structuredClone,console,chrome:{
+  const runtime = {location:new URL('https://gall.dcinside.com/mini/board/lists/?id=test'),URLSearchParams,setTimeout,structuredClone,console,chrome:{
     storage:{
       local:{get:async()=>hot?{dcbRuntimeSettingsHotCacheV1:{version:1,data:raw}}:{},set:v=>writes.push(v)},
       sync:{get:async()=>raw,set:v=>writes.push(v)},
@@ -155,5 +155,11 @@ for (const hot of [true,false]) test('runtime settings normalize '+(hot?'hot':'c
   assert.equal((await notification).repeatCommentsCount.newValue,3);
   assert.equal((await cache.get(null)).previewLiteEnabled,false);
   assert.equal(raw.repeatCommentsCount,99);
+  receive({galleryOverrides:{newValue:{'/mini/test':{screenFocus:true},'/person/test':{screenFocus:false}}},galleryProfiles:{newValue:true}},'sync');
+  assert.equal(cache.peek('screenFocus').screenFocus,true);
+  const off=new Promise(resolve=>cache.onChanged.addListener(resolve));
+  receive({galleryProfiles:{newValue:false,oldValue:true}},'sync');
+  assert.equal((await off).screenFocus.newValue,false);
+  assert.equal(runtime.DCBSettingsSchema.valid('galleryOverrides',{'/test':{blockedIds:[]}}),false);
   assert.deepEqual(writes,[]);
 });

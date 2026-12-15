@@ -51,8 +51,28 @@
     }
   }
 
+  const galleryScope=globalThis.location?.hostname==='gall.dcinside.com' && location.pathname.includes('/board/')
+    ? location.pathname.split('board/')[0]+(new URLSearchParams(location.search).get('id')||'') : '';
+  function effective(data){
+    const patch=galleryScope && data?.galleryProfiles && data.galleryOverrides?.[galleryScope];
+    return patch ? {...data,...patch} : data;
+  }
+  // Keep the shared mirror unmodified. Reconcile masked settings once per batch.
+  function scopedChanges(changes,area){
+    if(area!=='sync' || !galleryScope || !state || (!state.galleryProfiles && !changes.galleryProfiles)) return changes;
+    const before={...state};
+    for(const [key,change] of Object.entries(changes)) before[key]=change.oldValue;
+    const previous=effective(before), next=effective(state);
+    const result={...changes};
+    for(const key of schema?.profileKeys||[]){
+      if(previous[key]===next[key]) delete result[key];
+      else result[key]={oldValue:previous[key]??schema.defaults[key],newValue:next[key]??schema.defaults[key]};
+    }
+    return result;
+  }
+
   function select(keys) {
-    const data = state && typeof state === "object" ? state : {};
+    const data = effective(state) || {};
     if (keys == null) return clone(data);
     if (typeof keys === "string") return { [keys]: clone(data[keys]) };
     if (Array.isArray(keys)) {
@@ -133,6 +153,7 @@
   }
 
   function notify(changes, area) {
+    changes=scopedChanges(changes,area);
     if (!Object.keys(changes).length) return;
     for (const [listener, entry] of listeners) {
       if (entry.scheduled) { mergeInto(entry.pending, changes, area); continue; }
@@ -143,7 +164,7 @@
   function finishBatch(epoch) {
     committedEpoch = epoch;
     applyingEpoch = null;
-    const batches = [...pendingChanges];
+    const batches = [...pendingChanges].map(([area,changes])=>[area,scopedChanges(changes,area)]);
     pendingChanges.clear();
     batchWaiters.splice(0).forEach((resolve) => resolve());
     // Each feature reconciles once per storage area, on a separate browser task.

@@ -14,6 +14,12 @@ test('installed rule editor, old backups, snapshots and v8 settings round trip',
   await page.route('https://**/*',r=>r.abort());
   page.setDefaultTimeout(6500);
   await page.goto('chrome-extension://'+new URL(worker.url()).host+'/src/ui/options/options.html');
+  await page.getByText('갤러리별 설정 프로필',{exact:true}).first().click();
+  await page.locator('#profileId').fill('test');
+  await page.locator('#profileType').selectOption('/person/');
+  await page.locator('#profilePreset').selectOption('role');
+  await page.locator('[data-profile-action=preset]').click();
+  await page.locator('#profileList li').waitFor();
   await page.locator('#settingsKeywords details summary').click();
   await page.locator('#ruleName').fill('sample');
   await page.locator('#ruleConditions input').fill('fixture');
@@ -30,6 +36,7 @@ test('installed rule editor, old backups, snapshots and v8 settings round trip',
   await page.locator('#exportBtn').click();
   const path=await (await download).path();
   const sync=JSON.parse(require('node:fs').readFileSync(path,'utf8')).storage.sync;
+  assert.equal(sync.galleryOverrides['/person/test'].managerTools,true);
   assert.equal(sync.settingsMotion,false);
   assert.equal(sync.conditionalRules[0].name,'sample');
   await page.evaluate(()=>chrome.storage.sync.set({settingsMotion:true,boardKeyMap:'jkrpm',conditionalRules:[],writeCount:false}));

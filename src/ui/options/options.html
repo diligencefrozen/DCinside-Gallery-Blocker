@@ -1620,6 +1620,28 @@
         <label class="switch"><input type="checkbox" id="badgeFirst"><span class="slider"></span></label>
       </div>
     </details>
+    <details class="extra-settings"><summary>갤러리별 설정 프로필</summary>
+      <p class="note">갤러리별 화면 설정을 켜면 공통 설정에 아래 값을 덧씁니다. 현재 설정 복사에는 게시판 스위치·표시 값이 포함됩니다. 목록과 기록은 공통으로 유지합니다.</p>
+      <div class="row">
+        <select aria-label="갤러리 종류" id="profileType"><option value="/">일반</option><option value="/mgallery/">마이너</option><option value="/mini/">미니</option><option value="/person/">인물</option></select>
+        <input type="text" id="profileId" placeholder="갤러리 ID" maxlength="64">
+        <button data-profile-action="capture">현재 설정 복사</button><button data-profile-action="remove">프로필 삭제</button>
+      </div>
+      <div class="row">
+        <select aria-label="프리셋" id="profilePreset"><option value="normal">일반</option><option value="focus">집중</option><option value="stealth">스텔스</option><option value="role">주딱·파딱</option></select>
+        <button data-profile-action="preset">프리셋 적용</button>
+      </div>
+      <div class="row">
+        <select aria-label="프로필 설정" id="profileOption"></select>
+        <select aria-label="적용할 값" id="profileValue"><option value="on">켜기</option><option value="off">끄기</option><option value="global">공통 설정 따르기</option></select>
+        <button data-profile-action="toggle">항목 저장</button>
+      </div>
+      <p id="profileStatus" role="status" class="note"></p><ul id="profileList"></ul>
+    </details>
+    <details class="extra-settings"><summary>실험실</summary>
+      <p class="note">기존 항목과 같은 설정입니다. 자동 검색은 다음 페이지를 요청하며 백그라운드 모니터링은 등록한 공개 목록만 읽습니다.</p>
+      <div id="labControls"></div>
+    </details>
     <details class="extra-settings"><summary>글쓰기 및 업로드 준비</summary>
       <div class="setting-row">
         <div class="setting-copy"><label for="writeGuard">작성 중 이탈 확인</label></div>
@@ -2395,6 +2417,7 @@
 <script src="rule-editor.js"></script>
 <script src="settings-motion.js"></script>
 <script src="options.js"></script>
+<script src="gallery-profiles.js"></script>
 <script src="local-library.js"></script>
 <script src="../shared/settings-search.js"></script>
 <script src="diagnostics.js"></script>
