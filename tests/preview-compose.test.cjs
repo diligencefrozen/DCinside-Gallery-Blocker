@@ -560,7 +560,12 @@ const nativeDocument = require('./helpers/native-preview-document.cjs');
     await editor().locator('#fixture-turnstile').click();
     await editor().locator('.tx_txtcon').click();
     await editor().locator('#txtcon_input').fill('인증 오류 중 보존');
+    await page.locator('.dcbpv-picker-open').waitFor({state:'visible'});
     await editor().locator('#btn_txtcon_submit').click();
+    // The frame and its host resize separately when returning to the editor.
+    // Wait for the selection and the host before clicking the relocated button.
+    await editor().locator('#dcbpv-selection .dcbpv-textcon').waitFor({state:'visible'});
+    await page.locator('.dcbpv-picker-open').waitFor({state:'hidden'});
     await editor().locator('body').evaluate(()=>{
       window.fixtureOriginalAuthFields=window.ts_cmt_fields;
       window.ts_cmt_fields=()=>{throw new Error('fixture authentication unavailable');};
