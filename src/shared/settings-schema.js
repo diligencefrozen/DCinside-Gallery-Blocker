@@ -7,6 +7,7 @@
   const categories = { profanity:false, politics:false, poll:false, promotion:false, hate:false };
   const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
   const defaults = {
+    settingsMotion: true,
     repeatCommentsEnabled: false,
     repeatCommentsCount: 3,
     repeatCommentsLength: 5,

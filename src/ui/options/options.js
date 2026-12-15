@@ -25,7 +25,7 @@
   update();
 
   button.addEventListener("click", () => {
-    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const reduceMotion = DCBSettingsMotion.reduced();
     window.scrollTo({ top: 0, left: 0, behavior: reduceMotion ? "auto" : "smooth" });
   });
 })();
@@ -42,7 +42,7 @@
   })).filter((item) => item.section);
   if (!nav || !items.length) return;
 
-  const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  const reducedMotion = DCBSettingsMotion.reduced;
   const close = ({ restoreFocus = false } = {}) => {
     nav.classList.remove("is-open");
     toggle?.setAttribute("aria-expanded", "false");
@@ -63,6 +63,7 @@
       if (!item) return;
       event.preventDefault();
       item.section.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+      DCBSettingsMotion.reveal(item.section);
       history.replaceState(null, "", link.hash);
       activate(item);
       close({ restoreFocus: true });
@@ -2079,7 +2080,7 @@ if (hideCommentEl) {
   });
 }
 
-const optionalControls = ['repeatCommentsEnabled', 'repeatCommentsCount', 'repeatCommentsLength',
+const optionalControls = ['settingsMotion', 'repeatCommentsEnabled', 'repeatCommentsCount', 'repeatCommentsLength',
   'autoRefreshAdaptive', 'autoRefreshPauseOnInteraction', 'autoRefreshNewPosts', 'autoRefreshPartialPaging', 'previewCommentBadges', 'previewRelativeTime']
   .map(id => document.getElementById(id)).filter(Boolean);
 
@@ -2088,6 +2089,10 @@ function validOptionalValue(input, value) {
 }
 
 function displayOptionalControl(input, value) {
+  if (input.id === 'settingsMotion') {
+    value = value !== false;
+    DCBSettingsMotion.setEnabled(value);
+  }
   if (input.type === 'checkbox') {
     input.checked = value === true;
   } else {

@@ -1062,6 +1062,14 @@
   #backupReview p{line-height:1.6;margin:12px 0}
   #backupReview :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
   #backupReview [hidden],#undoBackup[hidden]{display:none}
+  .settings-nav-list a::before{transform:scaleY(.35);transition:transform .16s ease-out,background .16s ease;}
+  .settings-nav-list a.active::before{transform:scaleY(1);}
+  .options-content button{transition-duration:.16s;}
+  .options-content button:active:not(:disabled){scale:.98;}
+  .options-content .slider::before{transition:transform .18s cubic-bezier(.2,.8,.3,1);}
+  html.dcb-no-motion,html.dcb-no-motion *,html.dcb-no-motion *::before,html.dcb-no-motion *::after{
+    transition:none!important;animation:none!important;scroll-behavior:auto!important;
+  }
 </style>
 <link rel="stylesheet" href="../shared/reading-settings.css">
 <link rel="stylesheet" href="../shared/preview-lite-delay.css">
@@ -1186,6 +1194,13 @@
           <span class="slider"></span>
         </label>
       </div>
+    </div>
+    <div class="setting-row">
+      <div class="setting-copy">
+        <label for="settingsMotion">설정 화면 모션</label>
+        <p class="note">메뉴 이동과 하위 설정에 전환 효과를 적용합니다. 시스템의 모션 감소 설정을 우선합니다.</p>
+      </div>
+      <label class="switch"><input type="checkbox" id="settingsMotion" checked><span class="slider"></span></label>
     </div>
   </section>
 
@@ -2150,6 +2165,7 @@
 <script src="../../shared/quick-menu-config.js"></script>
 <script src="../shared/quick-menu-ui.js"></script>
 <script src="backup-review.js"></script>
+<script src="settings-motion.js"></script>
 <script src="options.js"></script>
 <script src="../shared/settings-search.js"></script>
 <script src="diagnostics.js"></script>
