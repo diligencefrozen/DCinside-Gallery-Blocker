@@ -1274,6 +1274,11 @@
       <div class="stack" id="localLibrary">
         <p class="note">이 기기의 새 글 집계는 탭별로 최근 10분 이내에 관측한 값입니다. 같은 갤러리는 마지막 갱신 기준입니다.</p>
         <ul id="monitorList"></ul>
+        <details><summary>활동량과 차단 통계</summary>
+          <p class="note">새 글은 열어 둔 갤러리에서 관측한 최근 10분입니다. 차단은 모든 페이지의 집계입니다. 막대 길이는 항목별 최댓값에 비례합니다.</p>
+          <select id="historyDays" aria-label="차단 집계 기간"><option value="7">최근 7일</option><option value="30">최근 30일</option></select>
+          <div class="stack" id="activityCharts"></div>
+        </details>
         <div class="row"><select id="favoriteChoice" aria-label="즐겨찾을 설정"></select><button id="favoriteAdd">즐겨찾기 추가</button></div>
         <ul id="favoriteList"></ul>
         <div class="row"><button id="saveSnapshot">켜기·끄기 스냅샷 저장</button><button id="loadSnapshot">스냅샷 복원</button><button id="deleteSnapshot">삭제</button></div>
@@ -1283,7 +1288,7 @@
         <div class="row"><button id="showChanges">변경 이력 보기</button><button id="clearChanges">이력 삭제</button><button id="showPerformance">성능 진단</button></div>
         <p role="status" id="libraryStatus" class="note"></p>
         <ul id="changeList"></ul>
-        <details><summary>7.3.60.2026 변경사항</summary><p class="note">설정 모션, 목록 변화 표시, 글 탐색, 댓글 검색, 조건부 차단, 집중·스텔스 모드와 로컬 기록 관리를 추가했습니다.</p></details>
+        <details><summary>7.3.60.2026 변경사항</summary><p class="note">설정 모션, 목록 변화 표시, 글 탐색, 댓글 검색, 조건부 차단, 집중·스텔스 모드, 갤러리별 프로필, 주딱·파딱 도구, 백그라운드 모니터링과 유사 이미지 차단을 추가했습니다.</p></details>
       </div>
     </details>
   </section>
@@ -2458,6 +2463,7 @@
 <script src="settings-motion.js"></script>
 <script src="options.js"></script>
 <script src="gallery-profiles.js"></script>
+<script src="../../shared/block-stats-history.js"></script>
 <script src="local-library.js"></script>
 <script src="../shared/settings-search.js"></script>
 <script src="diagnostics.js"></script>

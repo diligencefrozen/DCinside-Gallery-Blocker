@@ -85,6 +85,23 @@
   }
 
   globalThis.DCBBlockStatsHistory = Object.freeze({
+    labels: Object.freeze({
+      comments: "댓글",
+      imageComments: "이미지 댓글",
+      dccon: "디시콘",
+      textcon: "텍스트콘",
+      users: "이용자",
+      anonymous: "비회원",
+      keywords: "키워드",
+      conditional: "조건부 차단",
+      images: "이미지",
+      lowActivity: "활동 적은 회원",
+      ads: "댓글돌이",
+      notices: "운영자 글",
+      automated: "게임메카",
+      pageElements: "페이지 요소",
+      other: "기타"
+    }),
     DEFAULT_CHART_DAYS,
     DEFAULT_KEEP_DAYS,
     dayKey,

@@ -30,6 +30,12 @@ test('installed rule editor, old backups, snapshots and v8 settings round trip',
   await page.locator('#ruleList li').waitFor();
   await page.evaluate(()=>chrome.storage.sync.set({settingsMotion:false,settingsHistory:true,boardKeyMap:'zxvnm',writeCount:true}));
   await page.locator('#settingsBackup details summary').first().click();
+  await page.evaluate(()=>chrome.storage.local.set({dcbBlockStatsTotal:{byCategory:{conditional:3}},'dcbMonitor:/person/test':{at:Date.now(),counts:2,minutes:1,samples:[{at:Date.now(),count:2}]}}));
+  await page.getByText('활동량과 차단 통계',{exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('#activityCharts progress').length===18);
+  assert.match(await page.locator('#activityCharts').textContent(),/조건부 차단 · 3개/);
+  await page.locator('#historyDays').selectOption('30');
+  await page.waitForFunction(()=>document.querySelectorAll('#activityCharts progress').length===41);
   await page.locator('#saveSnapshot').click();
   await page.waitForFunction(async()=>!!(await chrome.storage.local.get('dcbToggleSnapshot')).dcbToggleSnapshot);
   const download=page.waitForEvent('download');

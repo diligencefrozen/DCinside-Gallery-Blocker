@@ -52,8 +52,14 @@
   el('loadSnapshot').onclick=async()=>{
     const sync=(await local.get('dcbToggleSnapshot')).dcbToggleSnapshot;
     if (!sync) return show('저장된 스냅샷이 없습니다.');
-    const plan=await reviewBackup({sync:DCBSettingsSchema.normalizePatch(sync,true),local:{},blockedUids:null});
-    if (plan) await applyRestore(plan,false);
+    const load=el('loadSnapshot');
+    if(importBtn.disabled || load.disabled) return;
+    load.disabled=importBtn.disabled=undoBackup.disabled=true;
+    try{
+      const plan=await reviewBackup({sync:DCBSettingsSchema.normalizePatch(sync,true),local:{},blockedUids:null});
+      if(plan) await applyRestore(plan,false);
+    }catch{show('스냅샷을 불러오지 못했습니다.');}
+    finally{load.disabled=importBtn.disabled=undoBackup.disabled=false;}
   };
   el('deleteSnapshot').onclick=async()=>{await local.remove('dcbToggleSnapshot');show('스냅샷을 삭제했습니다.');};
   el('findLibrary').onclick=async()=>{
@@ -81,6 +87,50 @@
       return li;
     }));
   };
+  function chart(title,items){
+    const group=document.createElement('div');
+    const heading=document.createElement('strong');
+    heading.textContent=title;
+    group.append(heading);
+    const max=Math.max(1,...items.map(([,value])=>value));
+    for(const [label,value] of items){
+      const line=document.createElement('div');
+      line.className='row';
+      const bar=document.createElement('progress');
+      bar.setAttribute('aria-label',label);
+      bar.max=max;
+      bar.value=value;
+      line.append(bar,label+' · '+value.toLocaleString('ko-KR')+'개');
+      group.append(line);
+    }
+    return group;
+  }
+  async function dashboard(){
+    const target=el('activityCharts');
+    if(!target.parentElement.open) return;
+    const history=globalThis.DCBBlockStatsHistory;
+    const names=(await keys()).filter(k=>k.startsWith('dcbMonitor:'));
+    const data=await local.get(['dcbBlockStatsTotal','dcbBlockStatsHistory',...names]);
+    const groups=[];
+    for(const key of names){
+      const record=data[key];
+      if(!record?.samples?.length || Date.now()-record.at>600000) continue;
+      const buckets=Array.from({length:10},(_,i)=>[new Date(record.at-(9-i)*60000).toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'}),0]);
+      for(const sample of record.samples){
+        const bucket=buckets[9-Math.floor((record.at-sample.at)/60000)];
+        if(bucket) bucket[1]+=sample.count;
+      }
+      groups.push(chart(key.slice(11)+' · 갱신에서 확인한 새 글 (1분 단위)',buckets));
+    }
+    const totals=Object.entries(data.dcbBlockStatsTotal?.byCategory||{}).filter(([,n])=>n>0)
+      .sort((a,b)=>b[1]-a[1]).map(([id,n])=>[history.labels[id]||'기타',n]);
+    if(totals.length) groups.push(chart('기기 전체 · 유형별 누적 차단',totals));
+    const days=history.recent(data.dcbBlockStatsHistory,{days:Number(el('historyDays').value)});
+    groups.push(chart('기기 전체 · 일별 차단',days.map(day=>[day.date,day.total])));
+    target.replaceChildren(...groups);
+  }
+  el('activityCharts').parentElement.addEventListener('toggle',dashboard);
+  el('historyDays').onchange=dashboard;
   async function monitor(){
     const ids=(await keys()).filter(k=>k.startsWith('dcbMonitor:'));
     const data=await local.get(ids);
@@ -109,6 +159,7 @@
   });
   chrome.storage.onChanged.addListener((changes,area)=>{
     if(!root.parentElement.open) return;
+    if(area==='local' && (changes.dcbBlockStatsTotal || changes.dcbBlockStatsHistory || Object.keys(changes).some(k=>k.startsWith('dcbMonitor:')))) dashboard();
     if(area==='sync' || changes.dcbFavorites) renderFavorites();
     if(changes.dcbBackgroundCounts || Object.keys(changes).some(k=>k.startsWith('dcbMonitor:'))) monitor();
   });

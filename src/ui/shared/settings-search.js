@@ -40,6 +40,7 @@
     ['managerTools','주딱·파딱 도구','목록 검색과 갤러리 관리'],
     ['monitorScopes','모니터링할 갤러리','예시 /갤ID, /mini/갤ID, /mgallery/갤ID, /person/갤ID (최대 10개)'],
     ['backgroundMonitor','백그라운드 모니터링','탭을 닫아도 등록한 공개 목록을 1분에 하나씩 조회합니다. 끄면 집계가 삭제됩니다.'],
+    ['historyDays','활동량과 차단 통계','일별 유형별 그래프'],
     ['galleryMonitor','열어 둔 갤러리 활동량 모니터링','로컬 기록 및 모니터링'],
     ['settingsHistory','설정 변경 이력 기록','로컬 기록 및 모니터링'],
     ['conditionalEnabled','조건부 규칙 적용','조건부 차단 규칙'],

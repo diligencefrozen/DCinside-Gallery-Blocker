@@ -797,7 +797,7 @@
           const key = 'dcbMonitor:'+location.pathname.split('board/')[0]+id;
           const at=Date.now();
           const counts=samples.filter(sample=>at-sample.at<600000).reduce((sum,sample)=>sum+sample.count,0);
-          chrome.storage.local.set({[key]:{at,counts,minutes:Math.max(1,Math.min(10,(at-started)/60000))}}).catch(()=>{});
+          chrome.storage.local.set({[key]:{at,counts,samples,minutes:Math.max(1,Math.min(10,(at-started)/60000))}}).catch(()=>{});
         }
       }
       quietRounds = adaptive && !result.added ? Math.min(quietRounds + 1, quietFactors.length - 1) : 0;
