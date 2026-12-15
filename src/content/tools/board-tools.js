@@ -245,7 +245,12 @@
     const reason=input('주딱·파딱 사유','text');
     reason.maxLength=100;
     const templates=choice(['사유 선택','도배','광고','게시판 규칙 위반',...conf.managerReasons.split('|').filter(Boolean)]);
-    templates.onchange=()=>{reason.value=templates.selectedIndex?templates.selectedOptions[0].text:'';};
+    templates.onchange=()=>{
+      const label=templates.selectedIndex?templates.selectedOptions[0].text.trim():'';
+      const preset=label.match(/^(.+)@(1시간|6시간|24시간|72시간|7일|30일)$/);
+      reason.value=preset?preset[1]:label;
+      duration.selectedIndex=preset?[...duration.options].findIndex(o=>o.text===preset[2]):0;
+    };
     const duration=choice(['기간 선택','1시간','6시간','24시간','72시간','7일','30일']);
     async function log(record){
       if(!allowed() || !conf.managerLog) return;
@@ -257,7 +262,7 @@
       }
       history.replaceChildren(...entries.map(e=>element('div',new Date(e.time).toLocaleString()+' · '+e.action+' 요청 확인 · '+e.n+'개')));
     }
-    bar.append(element('summary','주딱·파딱 도구'),action('같은 회원 ID',()=>choose(author)),action('같은 제목',()=>choose(title)),action('같은 제목 검색',sameTitle),
+    bar.append(element('summary','주딱 파딱을 위한 도구'),action('같은 회원 ID',()=>choose(author)),action('같은 제목',()=>choose(title)),action('같은 제목 검색',sameTitle),
       action('대댓글 함께 선택',()=>{
         if(!allowed()) return;
         const children=new Set(checked().map(box=>box.closest('li')?.id.match(/^comment_li_(\d+)$/)?.[1]).filter(Boolean));
@@ -318,13 +323,34 @@
       last=event.target;
       review();
     },{capture:true,signal});
-    document.addEventListener('pointerover',event=>{
-      if(event.isTrusted && event.shiftKey && event.buttons===1 && event.target.matches(selector) &&
+    let drag;
+    function stopDrag(){drag=null;}
+    document.addEventListener('pointerdown',event=>{
+      stopDrag();
+      if(event.isTrusted && event.button===0 && event.pointerType==='mouse' && event.target.matches(selector) &&
           allowed() && boxes().includes(event.target)){
-        event.target.checked=true;
-        review();
+        drag={start:event.target,value:!event.target.checked};
       }
     },{signal});
+    document.addEventListener('pointerover',event=>{
+      if(!drag || !event.isTrusted || event.buttons!==1) return;
+      const target=event.target.closest('tr,.cmt_nickbox')?.querySelector(selector);
+      if(!target || target===drag.end || target===drag.start && !drag.end) return;
+      if(!allowed()) return stopDrag();
+      const all=boxes().filter(box=>box.closest('table,.cmt_list')===drag.start.closest('table,.cmt_list'));
+      const a=all.indexOf(drag.start),b=all.indexOf(target);
+      if(a<0 || b<0) return;
+      drag.before ||= new Map(all.map(box=>[box,box.checked]));
+      all.forEach((box,i)=>{
+        if(drag.before.has(box)) box.checked=i>=Math.min(a,b) && i<=Math.max(a,b)?drag.value:drag.before.get(box);
+      });
+      drag.end=last=target;
+    },{signal});
+    function finishDrag(){
+      if(drag?.end) review();
+      stopDrag();
+    }
+    for(const type of ['pointerup','pointercancel','blur']) window.addEventListener(type,finishDrag,{signal});
     document.addEventListener('keydown',event=>{
       if(!conf.managerKey || !event.isTrusted || event.defaultPrevented || event.repeat || event.isComposing ||
         !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.code!=='Key'+conf.managerKey.toUpperCase() ||

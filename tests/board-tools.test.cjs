@@ -34,14 +34,25 @@ for(const engine of [chromium,firefox]) test(engine.name()+' loaded rows, bookma
   await page.evaluate(()=>{
     document.body.insertAdjacentHTML('afterbegin','<div class="useradmin_btnbox"><button>manage</button></div>');
     document.body.insertAdjacentHTML('beforeend','<ul class="cmt_list"><li id="comment_li_7"><span class="cmt_nickbox"><input type="checkbox" class="article_chkbox"></span></li><li><ul id="reply_list_7"><li><span class="cmt_nickbox"><input type="checkbox" class="article_chkbox"></span></li></ul></li></ul>');
-    update({managerTools:true,managerKey:'q',managerLog:true});
+    update({managerTools:true,managerKey:'q',managerLog:true,managerReasons:'반복 게시@72시간'});
   });
   await tools.locator('summary').last().click();
-  await page.locator('.article_chkbox').first().check();
+  const boxes=page.locator('table .article_chkbox');
+  await boxes.first().hover();
+  await page.mouse.down();
+  await page.locator('.gall_writer').last().hover();
+  await page.mouse.up();
+  assert.equal(await page.locator('table :checked').count(),3);
+  await boxes.evaluateAll(nodes=>nodes.forEach(box=>box.checked=false));
+  await boxes.first().check();
   await tools.getByText('같은 회원 ID').click();
   assert.equal(await page.locator('.article_chkbox:checked').count(),2);
   await page.evaluate(()=>document.body.insertAdjacentHTML('beforeend','<div class="useradmin_layer"><textarea name="reason"></textarea><select name="ban_time"><option>1시간</option><option>6시간</option></select></div>'));
-  await tools.locator('details').last().locator('select').first().selectOption({label:'도배'});
+  const presets=tools.locator('details').last().locator('select');
+  await presets.first().selectOption({label:'반복 게시@72시간'});
+  assert.equal(await presets.last().locator('option:checked').textContent(),'72시간');
+  assert.equal(await tools.locator('details').last().locator('input').inputValue(),'반복 게시');
+  await presets.first().selectOption({label:'도배'});
   await tools.locator('details').last().locator('select').last().selectOption({label:'6시간'});
   await tools.getByText('사이트 양식에 채우기').click();
   assert.equal(await page.locator('[name=reason]').inputValue(),'도배');
@@ -62,7 +73,7 @@ for(const engine of [chromium,firefox]) test(engine.name()+' loaded rows, bookma
   assert.deepEqual(await page.evaluate(()=>Object.keys(data['dcbReview:/mini/test'][0]).sort()),['action','n','time']);
   assert.equal(await page.evaluate(()=>DCBSettingsSchema.valid('managerKey','b')),false);
   await page.locator('.useradmin_btnbox').evaluate(el=>el.remove());
-  await tools.getByText('주딱·파딱 도구').waitFor({state:'detached'});
+  await tools.getByText('주딱 파딱을 위한 도구').waitFor({state:'detached'});
   await page.evaluate(()=>update({managerTools:false,boardBookmarks:false,boardSearch:false,screenImages:false}));
   assert.equal(await tools.count(),0);
   assert.equal(await page.locator('img').isVisible(),true);

@@ -92,7 +92,7 @@ While enabled, the extension automatically keeps **DC's own external-link warnin
 
 The existing options index and popup layout remain in place. Under **글꼴 · 다크모드**, turn off **설정 화면 모션** to disable transitions. The system reduced-motion preference takes priority. Other new switches start off. Expand the existing cards for list changes and search paging, split preview, comment filters, conditional rules, gallery display preferences, bookmarks and writing tools. Find favorites and device-local records under **설정 백업 · 복원**.
 
-**주딱·파딱 도구** helps gallery owners and deputies review selections in minor, mini and person galleries when native moderation controls are present. Review targets, reason and duration before completing any action on DCInside. Gallery profiles and experimental switches live under **화면 표시 · 읽은 글**. Under **설정 백업 · 복원**, view activity and blocking statistics or opt in to polling one public gallery list per minute, even with no gallery tab open.
+**주딱 파딱을 위한 도구** helps gallery owners and deputies review selections in minor, mini and person galleries when native moderation controls are present. Review targets, reason and duration before completing any action on DCInside. Gallery profiles and experimental switches live under **화면 표시 · 읽은 글**. Under **설정 백업 · 복원**, view activity and blocking statistics or opt in to polling one public gallery list per minute, even with no gallery tab open.
 
 Continuous reading, prefetching, search paging, draft formatting and media controls are optional. Alt-click media for pause, DCCon details and local similarity matching. Automatic comparison requires readable pixels. A separate confirmation is required to reread an eligible cross-origin DCInside image.
 
