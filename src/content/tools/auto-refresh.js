@@ -34,6 +34,10 @@
   let lastHref = location.href;
   let lastStatus = "대기 중";
   let consecutiveFailures = 0;
+  let temporaryPauseUntil = 0;
+  let temporaryPauseReason = "";
+  let resumeCheckPending = false;
+  let resumingAfterPause = false;
 
   const {min:MIN_INTERVAL,max:MAX_INTERVAL} = globalThis.DCBSettingsSchema?.ranges.autoRefreshInterval || {min:10,max:600};
   const MAX_IMPORT_ROWS = 50;
@@ -43,6 +47,9 @@
   const PERMIT_FRESHNESS_MS = 1_000;
   const FAILURE_LIMIT = 3;
   const THROTTLE_STATUSES = new Set([403, 429, 503]);
+  const AUTO_PAUSE_MAX_MS = 30 * 60_000;
+  const MAX_RETRY_AFTER_MS = 24 * 60 * 60_000;
+  const TEMP_PAUSE_SESSION_KEY = "dcb-auto-refresh-temporary-pause-v1";
   const COUNTDOWN_ID = "dcb-auto-refresh-countdown";
 
   function notifyCountdownChanged() {
@@ -122,7 +129,15 @@
     return min > 0 ? `${min}분 ${sec}초` : `${sec}초`;
   }
 
+  function isTemporarilyPaused(){
+    return temporaryPauseUntil > Date.now() || resumeCheckPending;
+  }
+
   function statusText(){
+    if (temporaryPauseUntil > Date.now()) {
+      return `${temporaryPauseReason} · 요청을 줄이기 위해 잠시 대기합니다.`;
+    }
+    if (resumeCheckPending) return "대기 시간이 끝났습니다. 화면이 활성화되면 서버 상태를 다시 확인합니다.";
     if (!isListView()) return "목록 페이지에서만 작동";
     if (isPreviewActive()) return "미리보기 사용 중 일시중지";
     if (document.hidden) return "백그라운드 일시중지";
@@ -132,21 +147,27 @@
 
   function updateCountdown(){
     if (!countdownElement) return;
+    const pausedSeconds = temporaryPauseUntil > Date.now()
+      ? Math.ceil((temporaryPauseUntil - Date.now()) / 1000)
+      : 0;
+    const headline = pausedSeconds > 0
+      ? `일시 대기 · ${timeLabel(pausedSeconds)} 후 자동 재개`
+      : (resumeCheckPending ? "재개 대기 중" : (refreshing ? "갱신 중" : timeLabel(remainingSeconds)));
     const small = statusText();
     countdownElement.innerHTML = `
       <div style="display: flex; align-items: center; gap: 8px;">
         <div style="
           width: 8px;
           height: 8px;
-          background: #4f7cff;
+          background: ${pausedSeconds > 0 || resumeCheckPending ? "#f0ad4e" : "#4f7cff"};
           border-radius: 50%;
           animation: pulse 2s infinite;
         "></div>
-        <span>자동 새로고침: <strong>${refreshing ? "갱신 중" : timeLabel(remainingSeconds)}</strong></span>
+        <span>자동 새로고침: <strong>${headline}</strong></span>
       </div>
       <div style="margin-top:6px;color:#9ca3af;font-size:11px;line-height:1.35;"></div>
     `;
-    countdownElement.lastElementChild.textContent = small + " · " + currentInterval() + "초 주기";
+    countdownElement.lastElementChild.textContent = small + (isTemporarilyPaused() ? "" : " · " + currentInterval() + "초 주기");
     notifyCountdownChanged();
   }
 
@@ -175,6 +196,73 @@
   function resetCountdown(){
     remainingSeconds = currentInterval();
     updateCountdown();
+  }
+
+  function clearTemporaryPause(){
+    temporaryPauseUntil = 0;
+    temporaryPauseReason = "";
+    resumeCheckPending = false;
+    resumingAfterPause = false;
+    try { sessionStorage.removeItem(TEMP_PAUSE_SESSION_KEY); } catch (_) {}
+  }
+
+  function restoreTemporaryPause(){
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(TEMP_PAUSE_SESSION_KEY) || "null");
+      const until = Number(saved?.until);
+      if (Number.isFinite(until) && until > Date.now()) {
+        temporaryPauseUntil = Math.min(until, Date.now() + MAX_RETRY_AFTER_MS);
+        temporaryPauseReason = typeof saved.reason === "string" ? saved.reason.slice(0, 120) : "서버 응답 오류";
+        lastStatus = `${temporaryPauseReason} · ${timeLabel(Math.ceil((temporaryPauseUntil - Date.now()) / 1000))} 후 자동 재개`;
+      } else {
+        sessionStorage.removeItem(TEMP_PAUSE_SESSION_KEY);
+      }
+    } catch (_) {}
+  }
+
+  function pauseAutoRefresh(reason, durationMs){
+    const duration = Math.max(1_000, Math.min(MAX_RETRY_AFTER_MS, Math.round(durationMs)));
+    temporaryPauseUntil = Date.now() + duration;
+    temporaryPauseReason = reason;
+    resumeCheckPending = false;
+    resumingAfterPause = false;
+    try {
+      sessionStorage.setItem(TEMP_PAUSE_SESSION_KEY, JSON.stringify({until:temporaryPauseUntil, reason}));
+    } catch (_) {}
+    lastStatus = `${reason} · ${timeLabel(Math.ceil(duration / 1000))} 후 자동 재개`;
+    updateCountdown();
+    console.warn(`[DCB] ${lastStatus}`);
+  }
+
+  function getBackoffMs(baseMs, exponent = 0, capMs = AUTO_PAUSE_MAX_MS){
+    return Math.min(capMs, baseMs * (2 ** Math.max(0, Math.min(8, exponent))));
+  }
+
+  function getRetryAfterMs(error){
+    const value = Number(error?.retryAfterMs);
+    return Number.isFinite(value) && value > 0 ? Math.min(MAX_RETRY_AFTER_MS, value) : 0;
+  }
+
+  function getFailurePause(error){
+    const status = Number(error?.status);
+    const exponent = Math.max(0, consecutiveFailures - 1);
+    if (status === 429) return getRetryAfterMs(error) || getBackoffMs(2 * 60_000, exponent);
+    if (status === 403) return getBackoffMs(5 * 60_000, exponent);
+    if (status === 503) return getBackoffMs(2 * 60_000, exponent, 15 * 60_000);
+    if (error?.code === "INVALID_LIST_RESPONSE") return getBackoffMs(60_000, exponent, 10 * 60_000);
+    if (consecutiveFailures >= FAILURE_LIMIT) {
+      return getBackoffMs(60_000, consecutiveFailures - FAILURE_LIMIT, 15 * 60_000);
+    }
+    return 0;
+  }
+
+  function retryAfterHeaderMs(response){
+    const raw = response?.headers?.get?.("Retry-After")?.trim();
+    if (!raw) return 0;
+    const seconds = Number(raw);
+    if (Number.isFinite(seconds) && seconds > 0) return Math.min(MAX_RETRY_AFTER_MS, seconds * 1000);
+    const date = Date.parse(raw);
+    return Number.isFinite(date) ? Math.max(0, Math.min(MAX_RETRY_AFTER_MS, date - Date.now())) : 0;
   }
 
   function postNo(row){
@@ -524,20 +612,18 @@
   }
 
   async function performAutoRefresh(pageUrl = null){
-    if (refreshing || !autoRefreshEnabled) return;
+    if (refreshing || !autoRefreshEnabled || isTemporarilyPaused()) return;
     if (shouldPause()) {
       resetCountdown();
       return;
     }
     if (!$(".gall_list tbody")) {
-      lastStatus = "목록 테이블을 찾지 못해 자동 중지";
-      autoRefreshEnabled = false;
-      console.warn(`[DCB] ${lastStatus}`);
-      await chrome.storage.sync.set({ autoRefreshEnabled: false });
-      stopCountdown();
+      pauseAutoRefresh("목록 영역을 찾지 못했습니다", 30_000);
       return;
     }
 
+    const wasResuming = resumingAfterPause;
+    resumingAfterPause = false;
     refreshing = true;
     lastStatus = "자동 실행 중";
     updateCountdown();
@@ -571,6 +657,7 @@
       if (!response.ok) {
         const error = new Error(`HTTP ${response.status}`);
         error.status = response.status;
+        error.retryAfterMs = retryAfterHeaderMs(response);
         throw error;
       }
       if (!isExpectedListResponse(response.url, requestUrl)) {
@@ -591,31 +678,34 @@
       if (pageUrl) {
         swapPage(fetchedDoc,pageUrl);
         quietRounds=consecutiveFailures=0;
-        lastStatus='페이지 이동 완료';
+        lastStatus = wasResuming ? "자동 재개 완료 · 페이지 이동" : "페이지 이동 완료";
         return;
       }
       const result = mergeFreshRows(fetchedDoc);
       quietRounds = adaptive && !result.added ? Math.min(quietRounds + 1, quietFactors.length - 1) : 0;
       consecutiveFailures = 0;
-      lastStatus = result.message;
+      lastStatus = wasResuming ? `자동 재개 완료 · ${result.message}` : result.message;
     } catch (error) {
       if (interrupted() && !THROTTLE_STATUSES.has(Number(error?.status))) { lastStatus = "일시중지"; return; }
       consecutiveFailures += 1;
-      const throttled = THROTTLE_STATUSES.has(Number(error?.status));
+      const status = Number(error?.status);
       const invalidResponse = error?.code === "INVALID_LIST_RESPONSE";
       const timedOut = error?.name === "AbortError";
-      const shouldStop = throttled || invalidResponse || consecutiveFailures >= FAILURE_LIMIT;
+      const pauseMs = getFailurePause(error);
 
-      if (shouldStop) {
-        lastStatus = invalidResponse
-          ? "목록이 아닌 응답 감지 · 안전을 위해 자동 중지"
-          : (throttled
-            ? `HTTP ${error.status} 감지 · 안전을 위해 자동 중지`
-            : `${consecutiveFailures}회 연속 실패 · 안전을 위해 자동 중지`);
-        autoRefreshEnabled = false;
-        watchMarkers();
-        console.warn(`[DCB] ${lastStatus}`);
-        await chrome.storage.sync.set({ autoRefreshEnabled: false });
+      if (pauseMs > 0) {
+        const reason = invalidResponse
+          ? "목록이 아닌 응답을 감지했습니다"
+          : status === 429
+            ? "HTTP 429 요청 제한을 감지했습니다"
+            : status === 403
+              ? "HTTP 403 접근 제한 응답을 받았습니다"
+              : status === 503
+                ? "HTTP 503 서버 일시 오류를 감지했습니다"
+                : timedOut
+                  ? `${consecutiveFailures}회 연속 응답 시간 초과`
+                  : `${consecutiveFailures}회 연속 갱신 실패`;
+        pauseAutoRefresh(reason, pauseMs);
       } else {
         lastStatus = timedOut
           ? `갱신 시간 초과 (${consecutiveFailures}/${FAILURE_LIMIT})`
@@ -640,6 +730,33 @@
     countdownInterval = setInterval(() => {
       if (!autoRefreshEnabled) return;
 
+      if (temporaryPauseUntil > 0) {
+        const pauseRemainingMs = temporaryPauseUntil - Date.now();
+        if (pauseRemainingMs > 0) {
+          remainingSeconds = Math.ceil(pauseRemainingMs / 1000);
+          updateCountdown();
+          return;
+        }
+        temporaryPauseUntil = 0;
+        try { sessionStorage.removeItem(TEMP_PAUSE_SESSION_KEY); } catch (_) {}
+        resumeCheckPending = true;
+      }
+
+      if (resumeCheckPending) {
+        if (shouldPause()) {
+          lastStatus = "대기 종료 · 화면이 활성화되면 자동 재개합니다";
+          updateCountdown();
+          return;
+        }
+        resumeCheckPending = false;
+        resumingAfterPause = true;
+        lastStatus = "대기 시간 종료 · 서버 상태를 확인하며 자동 재개합니다";
+        remainingSeconds = 0;
+        updateCountdown();
+        void performAutoRefresh();
+        return;
+      }
+
       if (shouldPause()) {
         resetCountdown();
         showCountdown();
@@ -655,14 +772,22 @@
     }, 1000);
   }
 
+  restoreTemporaryPause();
+
   const defaults = {autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false, autoRefreshPartialPaging:false};
   let configured = false;
   function applySettings(values){
+    const wasConfigured = configured;
     configured = true;
     previewPauseGeneration++;
     refreshController?.abort();
-    if (!autoRefreshEnabled) consecutiveFailures = 0;
-    autoRefreshEnabled = values.autoRefreshEnabled === true;
+    const wasEnabled = autoRefreshEnabled;
+    const nextEnabled = values.autoRefreshEnabled === true;
+    if (!nextEnabled || (wasConfigured && !wasEnabled)) {
+      clearTemporaryPause();
+      consecutiveFailures = 0;
+    }
+    autoRefreshEnabled = nextEnabled;
     refreshInterval = clampInterval(values.autoRefreshInterval);
     partialPaging = values.autoRefreshPartialPaging === true;
     adaptive = values.autoRefreshAdaptive === true;
@@ -670,10 +795,13 @@
     showNewPosts = values.autoRefreshNewPosts === true;
     watchMarkers();
     quietRounds = 0;
-    lastStatus = autoRefreshEnabled ? "대기 중" : "OFF";
-
-    if (autoRefreshEnabled) startAutoRefresh();
-    else stopCountdown();
+    if (autoRefreshEnabled) {
+      if (!isTemporarilyPaused()) lastStatus = "대기 중";
+      startAutoRefresh();
+    } else {
+      lastStatus = "OFF";
+      stopCountdown();
+    }
   }
 
   globalThis.DCBRuntimeSettingsCache.get(defaults, values => {
@@ -744,7 +872,7 @@
   });
 
   document.addEventListener('click',event=>{
-    if (!partialPaging || !autoRefreshEnabled || refreshing || shouldPause() || !event.isTrusted ||
+    if (!partialPaging || !autoRefreshEnabled || refreshing || isTemporarilyPaused() || shouldPause() || !event.isTrusted ||
         event.button!==0 || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link=event.target.closest?.('a[href]');
     if (!link || link.hasAttribute('download') || link.target && link.target!=='_self' ||
