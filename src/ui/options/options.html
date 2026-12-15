@@ -1070,7 +1070,18 @@
   html.dcb-no-motion,html.dcb-no-motion *,html.dcb-no-motion *::before,html.dcb-no-motion *::after{
     transition:none!important;animation:none!important;scroll-behavior:auto!important;
   }
-  #ruleEditor .row{flex-wrap:wrap} #ruleEditor input[type=text]{min-width:120px}
+  .extra-settings summary{cursor:pointer;font-size:14px}
+  .extra-settings > .setting-row,.extra-settings > .row,.extra-settings > .stack{margin-top:12px}
+  .extra-settings :is(.row,li){flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+  .extra-settings :is(input[type=text],select){min-width:0;max-width:100%}
+  .extra-settings :is(input[type=datetime-local],textarea,select){font:inherit;color:var(--fg);background:#010409;border:1px solid #30363d;border-radius:8px;padding:10px}
+  .extra-settings textarea{min-height:100px;resize:vertical}
+  .extra-settings .switch{flex-shrink:0}
+  #ruleEditor input[type=text]{min-width:120px}
+  @media(max-width:560px){
+    .extra-settings .setting-row:has(input[type=text]){flex-direction:column;align-items:stretch}
+    .extra-settings .row input[type=text]{flex-basis:100%}
+  }
 </style>
 <link rel="stylesheet" href="../shared/reading-settings.css">
 <link rel="stylesheet" href="../shared/preview-lite-delay.css">
@@ -1203,7 +1214,7 @@
       </div>
       <label class="switch"><input type="checkbox" id="settingsMotion" checked><span class="slider"></span></label>
     </div>
-    <details><summary>게시판 단축키</summary>
+    <details class="extra-settings"><summary>게시판 단축키</summary>
       <div class="setting-row">
         <div class="setting-copy"><label for="boardKeys">목록·미리보기 단축키</label><p class="note">J/K 또는 PageDown/PageUp으로 이동하고 Enter로 엽니다. R은 갱신, P는 일시정지, M은 미디어 임시 표시입니다.</p></div>
         <label class="switch"><input type="checkbox" id="boardKeys"><span class="slider"></span></label>
@@ -1239,7 +1250,7 @@
         </div>
       </form>
     </dialog>
-    <details><summary>로컬 기록 및 모니터링</summary>
+    <details class="extra-settings"><summary>로컬 기록 및 모니터링</summary>
       <div class="setting-row">
         <div class="setting-copy"><label for="galleryMonitor">열어 둔 갤러리 활동량 모니터링</label><p class="note">자동 새로고침의 새 글 수를 이 기기에 모읍니다. 추가 요청은 없습니다. 끄면 저장한 집계를 지웁니다.</p></div>
         <label class="switch"><input type="checkbox" id="galleryMonitor"><span class="slider"></span></label>
@@ -1390,7 +1401,11 @@
       </div>
       <label class="switch"><input type="checkbox" id="autoRefreshPartialPaging"><span class="slider"></span></label>
     </div>
-    <details><summary>목록 변경 및 알림</summary>
+    <details class="extra-settings"><summary>목록 변경 및 알림</summary>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="appendSearch">검색 결과 이어 붙이기</label><p class="note">자동 갱신과 부분 페이지 이동을 켜고 같은 검색의 다음 페이지를 누르면 이전 결과도 유지합니다. 최대 5페이지까지 모읍니다.</p></div>
+        <label class="switch"><input type="checkbox" id="appendSearch"><span class="slider"></span></label>
+      </div>
       <div class="setting-row">
         <div class="setting-copy"><label for="refreshDeltas">댓글·추천 증가와 급상승 표시</label><p class="note">지난 갱신보다 5개 이상 늘면 강조합니다. 이번 응답에 없는 행에는 점선을 표시합니다.</p></div>
         <label class="switch"><input type="checkbox" id="refreshDeltas"><span class="slider"></span></label>
@@ -1563,7 +1578,7 @@
           <button type="button" data-qm-reset>퀵 메뉴 기본값 복원</button><p class="note" data-qm-status role="status"></p>
         </details>
       </div>
-    <details><summary>화면 및 갤러리 프로필</summary>
+    <details class="extra-settings"><summary>화면 및 갤러리 프로필</summary>
       <div class="setting-row">
         <div class="setting-copy"><label for="screenImages">본문·댓글 이미지 숨기기</label><p class="note">화면에서만 숨기며 네트워크 요청은 유지됩니다.</p></div>
         <label class="switch"><input type="checkbox" id="screenImages"><span class="slider"></span></label>
@@ -1601,7 +1616,7 @@
         <label class="switch"><input type="checkbox" id="badgeFirst"><span class="slider"></span></label>
       </div>
     </details>
-    <details><summary>글쓰기 및 업로드 준비</summary>
+    <details class="extra-settings"><summary>글쓰기 및 업로드 준비</summary>
       <div class="setting-row">
         <div class="setting-copy"><label for="writeGuard">작성 중 이탈 확인</label></div>
         <label class="switch"><input type="checkbox" id="writeGuard"><span class="slider"></span></label>
@@ -1691,7 +1706,7 @@
       </div>
       <label class="switch"><input type="checkbox" id="previewRelativeTime"><span class="slider"></span></label>
     </div>
-    <details><summary>게시글 탐색 및 댓글</summary>
+    <details class="extra-settings"><summary>게시글 탐색 및 댓글</summary>
       <div class="setting-row">
         <div class="setting-copy"><label for="previewHistory">주소창·뒤로 가기 연동</label><p class="note">미리보기에서 새로고침하면 원문이 열립니다. 방문 기록에 글 주소가 남습니다.</p></div>
         <label class="switch"><input type="checkbox" id="previewHistory"><span class="slider"></span></label>
@@ -1807,7 +1822,7 @@
       <ul id="optionKeywordList" class="keyword-list"></ul>
       <p id="optionKeywordStatus" class="keyword-status"></p>
     </div>
-    <details><summary>조건부 차단 규칙</summary>
+    <details class="extra-settings"><summary>조건부 차단 규칙</summary>
       <div class="setting-row">
         <div class="setting-copy"><label for="conditionalEnabled">조건부 규칙 적용</label><p class="note">목록, 본문, 댓글 및 일반 미리보기에서 확인 가능한 정보만 사용합니다.</p></div>
         <label class="switch"><input type="checkbox" id="conditionalEnabled"><span class="slider"></span></label>
@@ -1955,7 +1970,7 @@
     <p class="note">* UID는 작성자 요소의 <code>data-uid</code> 값 또는 갤로그 주소의 사용자 ID입니다. 한글/특수문자 닉네임은 <code>무갤러</code>처럼 입력해도 <code>nick:무갤러</code>로 저장됩니다.</p>
     <p class="note">* 비회원은 IP 앞부분(예: <code>39.7</code>), 닉네임은 포함 매칭으로 일괄 차단됩니다. 예: <code>무갤러</code> 등록 시 <code>무갤러123</code>도 차단됩니다.</p>
     <p class="note">* 사용자 차단 목록은 대량 차단 사용자를 위해 Chrome 로컬 저장소에만 저장되며, 외부 서버로 전송되지 않습니다.</p>
-    <details><summary>목록 검색과 갤러리 관리</summary>
+    <details class="extra-settings"><summary>목록 검색과 갤러리 관리</summary>
       <div class="setting-row">
         <div class="setting-copy"><label for="boardSearch">불러온 목록에서 검색</label><p class="note">제목·UID·공개 IP·닉네임 검색 및 정렬, 작성자 Alt+클릭을 지원합니다.</p></div>
         <label class="switch"><input type="checkbox" id="boardSearch"><span class="slider"></span></label>

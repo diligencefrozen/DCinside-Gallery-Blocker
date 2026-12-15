@@ -24,6 +24,7 @@
     fontSizes: "",
     badgeColor: "",
     badgeFirst: false,
+    appendSearch: false,
     boardSearch: false,
     boardBookmarks: false,
     mediaTools: false,

@@ -31,7 +31,7 @@
   const conditionalSelector='[data-dcb-policy]';
   let expiryTimer;
   let bypass=false;
-  const currentRules=()=>settings.conditionalEnabled && !bypass && settings.conditionalRules?.length;
+  const currentRules=()=>settings.conditionalEnabled && !bypass && settings.conditionalRules?.length && location.hostname==='gall.dcinside.com';
   function clearPolicy(node){
     if (!node?.hasAttribute('data-dcb-policy')) return;
     delete node.dataset.dcbPolicy;

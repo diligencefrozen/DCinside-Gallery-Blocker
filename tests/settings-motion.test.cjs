@@ -18,7 +18,7 @@ test('settings motion preserves smooth anchor navigation, live inputs and reduce
   await page.waitForFunction(()=>document.querySelector('#settingsDisplay').getAnimations().length);
   const delays = await page.evaluate(()=>{
     const card = document.querySelector('#settingsDisplay');
-    const delays = [...card.children].flatMap(row=>row.getAnimations().map(a=>a.effect.getTiming().delay));
+    const delays = card.getAnimations({subtree:true}).map(a=>a.effect.getTiming().delay);
     document.getElementById('compactListEnabled').click();
     return delays;
   });

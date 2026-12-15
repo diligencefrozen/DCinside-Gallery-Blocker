@@ -63,6 +63,29 @@ for (const engine of [chromium,firefox]) {
     await page.locator('[data-no="4"]').waitFor();
     assert.equal(page.url(),url);
   });
+  test(engine.name()+' search paging appends only new IDs on the next page',async t=>{
+    const browser=await engine.launch();
+    t.after(()=>browser.close());
+    const page=await browser.newPage();
+    page.setDefaultTimeout(5000);
+    const url='https://gall.dcinside.com/board/lists/?id=fixture&s_keyword=test';
+    const row=n=>'<tr class="ub-content" data-no="'+n+'"><td class="gall_num">'+n+'</td><td class="gall_tit"><a href="/board/view/?id=fixture&no='+n+'">test</a></td></tr>';
+    const list=n=>'<table class="gall_list"><tbody>'+row(5-n)+row(4-n)+'</tbody></table><div class="bottom_paging_box"><strong>'+n+'</strong><a href="'+url+'&page='+(n+1)+'">next</a></div>';
+    await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:list(Number(new URL(r.request().url()).searchParams.get('page')||1))}));
+    await page.goto(url);
+    await page.evaluate(()=>{
+      window.permits=0;
+      window.chrome={runtime:{sendMessage:async()=>{permits++;return {ok:true,granted:true,grantedAt:Date.now()};}}};
+      window.DCBRuntimeSettingsCache={get:(d,cb)=>cb({...d,autoRefreshEnabled:true,autoRefreshPartialPaging:true,appendSearch:true}),onChanged:{addListener(){}}};
+      window.DCBStartupScheduler={schedule:(_,run)=>run()};
+    });
+    await page.addScriptTag({path:'src/content/tools/auto-refresh.js'});
+    await page.getByText('next').click();
+    await page.waitForURL(url+'&page=2');
+    assert.deepEqual(await page.locator('.gall_num').allTextContents(),['4','3','2']);
+    assert.equal(await page.evaluate(()=>permits),1);
+  });
+
   test(engine.name()+' refresh keeps live rows, adjusts quiet intervals and respects independent pauses',async t=>{
     const browser = await engine.launch({executablePath:engine.executablePath()});
     t.after(()=>browser.close());

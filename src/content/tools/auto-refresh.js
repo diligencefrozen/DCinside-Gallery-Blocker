@@ -476,20 +476,39 @@
     }
     const bodyCopy=cleanCopy(next), pagerCopy=cleanCopy(nextPager);
     if (shouldPause()) return;
+    const requestedFrom=location.href;
     history.pushState({dcbListPage:true},'',url);
     browsingPages=true;
     clearActivity();
     lastHref=location.href;
     additions=new WeakMap();
-    live.replaceChildren(...bodyCopy.children);
+    const before=new URL(requestedFrom);
+    const append=features.appendSearch && !!before.searchParams.get('s_keyword')?.trim() &&
+      Number(page)===Number(before.searchParams.get('page')||1)+1;
+    let imported;
+    if (append) {
+      const existing=new Set();
+      const source=Number(before.searchParams.get('page')||1);
+      for (const row of $$('tr.ub-content',live).filter(isNormalPost)){
+        row.dataset.dcbResultPage ||= String(source);
+        if (Number(row.dataset.dcbResultPage)<Number(page)-4) row.remove();
+        else existing.add(postNo(row));
+      }
+      imported=$$('tr.ub-content',bodyCopy).filter(row=>isNormalPost(row) && !existing.has(postNo(row)));
+      for (const row of imported) row.dataset.dcbResultPage=page;
+      live.append(...imported);
+    } else {
+      live.replaceChildren(...bodyCopy.children);
+      imported=[...live.rows];
+    }
     pager.replaceWith(pagerCopy);
     watchMarkers();
     const table=live.closest('table');
-    table?.scrollIntoView({block:'start',behavior:'instant'});
+    (append && imported.length?imported[0]:table)?.scrollIntoView({block:'start',behavior:'instant'});
     const heading=pagerCopy.querySelector('[aria-current="page"],strong,em.on');
     heading.tabIndex=-1;
-    heading.focus({preventScroll:true});
-    document.dispatchEvent(new CustomEvent('dcb-soft-refresh',{detail:{added:0,rows:[...live.rows],navigated:true}}));
+    if (!append) heading.focus({preventScroll:true});
+    document.dispatchEvent(new CustomEvent('dcb-soft-refresh',{detail:{added:0,rows:imported,navigated:true,appended:append}}));
   }
 
   function cloneRow(row){
@@ -520,8 +539,10 @@
       if (id) byId.set(id,(byId.get(id)||0)+1);
     }
     if (features.refreshDeltas) {
+      const currentPage=new URL(location.href).searchParams.get('page')||'1';
       for (const [id,row] of existing) {
-        row.toggleAttribute('data-dcb-absent', !byId.has(id));
+        const onPage=!row.dataset.dcbResultPage || row.dataset.dcbResultPage===currentPage;
+        row.toggleAttribute('data-dcb-absent', onPage && !byId.has(id));
         for (const cell of row.querySelectorAll('[data-dcb-delta]')) {
           delete cell.dataset.dcbDelta;
           delete cell.dataset.dcbRising;
@@ -848,7 +869,7 @@
     }
   }
 
-  const defaults = {galleryMonitor:false, refreshDeltas:false, refreshRate:false, refreshKeywords:'', boardKeys:false, boardKeyMap:'jkrpm', autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false, autoRefreshPartialPaging:false};
+  const defaults = {appendSearch:false, galleryMonitor:false, refreshDeltas:false, refreshRate:false, refreshKeywords:'', boardKeys:false, boardKeyMap:'jkrpm', autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false, autoRefreshPartialPaging:false};
   let configured = false;
   function applySettings(values){
     const wasConfigured = configured;

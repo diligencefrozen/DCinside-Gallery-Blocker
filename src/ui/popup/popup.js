@@ -163,6 +163,7 @@ const BLOCK_STATS_LABELS = Object.freeze({
   users: "이용자",
   anonymous: "비회원",
   keywords: "키워드",
+  conditional: "조건부 차단",
   images: "이미지",
   lowActivity: "활동 적은 회원",
   ads: "댓글돌이",

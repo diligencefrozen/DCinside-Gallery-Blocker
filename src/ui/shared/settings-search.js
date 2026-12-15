@@ -4,6 +4,7 @@
   const popup = root.hasAttribute('data-open-options');
   // Index labels only. Never scan editable text, saved rules or memo lists.
   const entries = [
+    ['appendSearch','검색 결과 이어 붙이기','부분 페이지'],
     ['writeGuard','작성 중 이탈 확인','글쓰기 및 업로드 준비'],
     ['writeDrafts','게시글 임시 저장','글쓰기 및 업로드 준비'],
     ['writeCount','글자 수 표시','글쓰기 및 업로드 준비'],

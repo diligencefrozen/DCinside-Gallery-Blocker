@@ -461,7 +461,7 @@ function updateBlockModeHint(mode) {
   }
 
   if (delaySectionEl) {
-    delaySectionEl.style.display = mode === "redirect" ? "flex" : "none";
+    DCBSettingsMotion.show(delaySectionEl, mode === "redirect" ? "flex" : "none");
   }
 
   lockDelay(mode !== "redirect");
@@ -1350,7 +1350,7 @@ function applyOptionUserBlockHoverHintControl() {
   const disabled = !userBlockEnabledState;
 
   if (userBlockHoverHintRow) {
-    userBlockHoverHintRow.style.display = isInstantMode ? "" : "none";
+    DCBSettingsMotion.show(userBlockHoverHintRow, isInstantMode ? "" : "none");
   }
 
   userBlockHoverHintEl.checked = isInstantMode && userBlockHoverHintEnabledState !== false;
@@ -2104,7 +2104,7 @@ const optionalControls = [
   'screenImages', 'screenVideos', 'screenFocus', 'screenText', 'screenStealth', 'galleryProfiles', 'fontSizes', 'badgeColor', 'badgeFirst', 'boardSearch', 'boardBookmarks', 'mediaTools', 'managerTools', 'galleryMonitor', 'settingsHistory',
   'conditionalEnabled', 'conditionalPeek',
   'previewHistory', 'previewLeft', 'previewRow', 'previewNoMedia', 'previewWide', 'previewRemember', 'previewSplit', 'previewTabs', 'commentTools', 'commentAuto',
-  'refreshDeltas', 'refreshRate', 'refreshKeywords', 'boardKeys', 'boardKeyMap',
+  'appendSearch', 'refreshDeltas', 'refreshRate', 'refreshKeywords', 'boardKeys', 'boardKeyMap',
   'settingsMotion', 'repeatCommentsEnabled', 'repeatCommentsCount', 'repeatCommentsLength',
   'autoRefreshAdaptive', 'autoRefreshPauseOnInteraction', 'autoRefreshNewPosts', 'autoRefreshPartialPaging', 'previewCommentBadges', 'previewRelativeTime']
   .map(id => document.getElementById(id)).filter(Boolean);

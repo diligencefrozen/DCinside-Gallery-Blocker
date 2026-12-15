@@ -5456,7 +5456,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
     const commentRows = [...(addedRows || overlay.querySelectorAll(".dcbpv-comment-item"))];
     const read = commentReads.get(data);
-    if (read) read.badges = conf.previewCommentBadges === true || reading.commentTools;
+    if (read) {
+      read.badges = conf.previewCommentBadges === true || reading.commentTools;
+      if (!addedRows && reading.commentAuto && !commentTimer) scheduleCommentRead(overlay,data);
+    }
     const needsCommentText = (conf.keywordBlockEnabled && blockTargets.comments) || (conf.keywordHideEnabled && hideTargets.comments);
     // innerText can flush layout. Read every row before hiding any of them.
     const commentTexts = needsCommentText ? commentRows.map(commentText) : [];
@@ -6421,13 +6424,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (!reading.boardKeys) forgetSelection();
     if (!reading.previewRemember) positions.clear();
     if (!reading.previewTabs) recent.clear();
-    if (!reading.commentAuto) clearTimeout(commentTimer);
+    if (!reading.commentAuto) {clearTimeout(commentTimer);commentTimer=0;}
     if (!reading.previewHistory && history.state?.dcbPreview === listSession) return closePreview();
     const overlay = document.getElementById(OVERLAY_ID);
     if (overlay && currentPreviewData) setupReading(overlay,currentPreviewData);
   }
   function rememberScroll(){
     clearTimeout(commentTimer);
+    commentTimer=0;
     if (!reading.previewRemember || !currentPreviewData) return;
     const node = document.querySelector('#'+OVERLAY_ID+' .dcbpv-scroll');
     if (!node) return;
@@ -6552,6 +6556,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
   }
   document.addEventListener('keydown',navigateWithKeys,true);
+  document.addEventListener('dcb-soft-refresh',()=>{if(!selectedLink?.isConnected) forgetSelection();});
+  document.addEventListener('pointerdown',forgetSelection,true);
   document.addEventListener('click',event=>{
     if (!previewEnabled || event.button || !event.isTrusted || event.defaultPrevented ||
         event.shiftKey || event.metaKey || event.altKey || event.ctrlKey ||
@@ -6568,6 +6574,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   },true);
   function scheduleCommentRead(overlay,data){
     clearTimeout(commentTimer);
+    commentTimer=0;
     const read=commentReads.get(data);
     if (!overlay || !reading.commentAuto || !read || document.hidden || ARTICLE_READ_NOTICES.has(data.commentStatus) ||
         Date.now()+45000>=read.expires) return;
@@ -6641,7 +6648,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const gallery = galleryIdFrom(location.href);
     const type = previewGalleryTypeFromUrl(location.href);
     for (const link of previewOriginList.querySelectorAll('.gall_tit a[href*="board/view"]')) {
-      if (link.closest('.reply_numbox,.reply_num,[hidden],[data-dcb-hidden="1"],[data-dcb-list-hidden],[data-dcb-list-placeholder-hidden],[data-dcb-keyword-hidden],[data-dcb-keyword-soft-hidden],.dcb-account-activity-hidden,.dcb-account-activity-pending,.dcb-userblock-hidden')) continue;
+      if (link.closest('.reply_numbox,.reply_num,[hidden],[data-dcb-policy],[data-dcb-hidden="1"],[data-dcb-list-hidden],[data-dcb-list-placeholder-hidden],[data-dcb-keyword-hidden],[data-dcb-keyword-soft-hidden],.dcb-account-activity-hidden,.dcb-account-activity-pending,.dcb-userblock-hidden')) continue;
       if (!link.getClientRects().length || getComputedStyle(link).visibility !== 'visible') continue;
       const url = previewUrlFromTarget(link);
       if (!url || link.origin !== location.origin || !/^\d+$/.test(articleNumberFrom(url))) continue;

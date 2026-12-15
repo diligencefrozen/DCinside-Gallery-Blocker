@@ -1,0 +1,54 @@
+const {chromium}=require('playwright');
+const test=require('node:test');
+const assert=require('node:assert/strict');
+test('installed rule editor, old backups, snapshots and v8 settings round trip',async t=>{
+  const root=process.cwd();
+  const context=await chromium.launchPersistentContext('',{executablePath:chromium.executablePath(),
+    args:['--load-extension='+root,'--disable-extensions-except='+root]});
+  t.after(()=>context.close());
+  const worker=context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  const page=await context.newPage();
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('dialog',d=>d.accept());
+  await page.route('https://**/*',r=>r.abort());
+  page.setDefaultTimeout(6500);
+  await page.goto('chrome-extension://'+new URL(worker.url()).host+'/src/ui/options/options.html');
+  await page.locator('#settingsKeywords details summary').click();
+  await page.locator('#ruleName').fill('sample');
+  await page.locator('#ruleConditions input').fill('fixture');
+  await page.locator('#ruleSample').fill('제목=fixture');
+  await page.locator('#ruleTest').click();
+  assert.match(await page.locator('#ruleStatus').textContent(),/조건 일치/);
+  await page.locator('#ruleSave').click();
+  await page.locator('#ruleList li').waitFor();
+  await page.evaluate(()=>chrome.storage.sync.set({settingsMotion:false,settingsHistory:true,boardKeyMap:'zxvnm',writeCount:true}));
+  await page.locator('#settingsBackup details summary').first().click();
+  await page.locator('#saveSnapshot').click();
+  await page.waitForFunction(async()=>!!(await chrome.storage.local.get('dcbToggleSnapshot')).dcbToggleSnapshot);
+  const download=page.waitForEvent('download');
+  await page.locator('#exportBtn').click();
+  const path=await (await download).path();
+  const sync=JSON.parse(require('node:fs').readFileSync(path,'utf8')).storage.sync;
+  assert.equal(sync.settingsMotion,false);
+  assert.equal(sync.conditionalRules[0].name,'sample');
+  await page.evaluate(()=>chrome.storage.sync.set({settingsMotion:true,boardKeyMap:'jkrpm',conditionalRules:[],writeCount:false}));
+  async function restore(){
+    await page.locator('#backupReview [value=replace]').check();
+    await page.locator('#applyBackup').click();
+    await page.waitForFunction(()=>!document.querySelector('#backupReview').open && !document.querySelector('#importBtn').disabled);
+  }
+  await page.locator('#loadSnapshot').click();
+  await restore();
+  await page.waitForFunction(()=>document.getElementById('writeCount').checked);
+  await page.locator('#importFile').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:require('node:fs').readFileSync(path)});
+  await restore();
+  await page.waitForFunction(()=>document.querySelector('#ruleList li') && document.getElementById('boardKeyMap').value==='zxvnm');
+  await page.locator('#importFile').setInputFiles({name:'old.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({version:8,storage:{sync:{previewRelativeTime:true}}}))});
+  await restore();
+  assert.equal(await page.locator('#settingsMotion').isChecked(),false);
+  assert.equal(await page.locator('#ruleList li').count(),1);
+  const changes=await page.evaluate(async()=>(await chrome.storage.local.get('dcbChanges')).dcbChanges);
+  assert.ok(changes?.length && !JSON.stringify(changes).includes('fixture'));
+  assert.deepEqual(errors,[]);
+});
