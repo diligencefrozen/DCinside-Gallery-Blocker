@@ -1223,6 +1223,10 @@
         <div class="setting-copy"><label for="boardKeyMap">다음·이전·갱신·정지·미디어 키</label><p class="note">서로 다른 영문 소문자 5개를 순서대로 입력하세요.</p></div>
         <input type="text" id="boardKeyMap" maxlength="200" autocomplete="off">
       </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="managerKey">주딱·파딱 도구 열기</label><p class="note">Alt + Shift와 함께 쓸 영문 소문자 하나를 입력하세요. T·B·R·L·C는 빠른 이동 키입니다. 빈칸이면 꺼집니다.</p></div>
+        <input type="text" id="managerKey" maxlength="400" autocomplete="off">
+      </div>
     </details>
   </section>
 
@@ -1984,8 +1988,16 @@
         <label class="switch"><input type="checkbox" id="mediaTools"><span class="slider"></span></label>
       </div>
       <div class="setting-row">
-        <div class="setting-copy"><label for="managerTools">관리자 선택 도구</label><p class="note">사이트 관리 버튼과 선택란이 있는 화면에서 Shift 범위 선택과 같은 작성자 선택을 지원합니다.</p></div>
+        <div class="setting-copy"><label for="managerTools">주딱·파딱 도구</label><p class="note">마이너·미니·인물 갤러리에서 사이트의 운영 버튼과 선택란이 있을 때만 표시합니다. 선택·미리보기와 작업 전 확인을 지원합니다.</p></div>
         <label class="switch"><input type="checkbox" id="managerTools"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="managerReasons">주딱·파딱 사유 양식</label><p class="note">여러 사유는 | 기호로 구분하세요. 개인정보는 입력하지 마세요.</p></div>
+        <input type="text" id="managerReasons" maxlength="400" autocomplete="off">
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="managerLog">주딱·파딱 확인 기록</label><p class="note">기기에 최근 50건의 확인 시각·종류·개수만 저장합니다. 실제 처리 결과는 사이트에서 확인하세요.</p></div>
+        <label class="switch"><input type="checkbox" id="managerLog"><span class="slider"></span></label>
       </div>
     </details>
   </section>

@@ -2100,6 +2100,9 @@ if (hideCommentEl) {
 }
 
 const optionalControls = [
+  'managerKey',
+  'managerReasons',
+  'managerLog',
   'writeGuard', 'writeDrafts', 'writeCount', 'writeTemplate', 'writeImages', 'imageRandom', 'imageQuality', 'imageEdge',
   'screenImages', 'screenVideos', 'screenFocus', 'screenText', 'screenStealth', 'galleryProfiles', 'fontSizes', 'badgeColor', 'badgeFirst', 'boardSearch', 'boardBookmarks', 'mediaTools', 'managerTools', 'galleryMonitor', 'settingsHistory',
   'conditionalEnabled', 'conditionalPeek',
@@ -2130,7 +2133,7 @@ for (const input of optionalControls) {
     const value = input.type === 'checkbox' ? input.checked : input.type === 'text' ? input.value.trim() : input.valueAsNumber;
     input.setCustomValidity('');
     if (!validOptionalValue(input,value)) {
-      if (input.type === 'text') input.setCustomValidity(input.id === 'boardKeyMap' ? '중복 없이 영문 소문자 5개를 입력해 주세요.' : '입력 예시의 형식을 확인해 주세요.');
+      if (input.type === 'text') input.setCustomValidity(input.id === 'managerKey' ? '빠른 이동과 겹치지 않는 영문 소문자 하나를 입력하세요.' : input.id === 'boardKeyMap' ? '중복 없이 영문 소문자 5개를 입력해 주세요.' : '입력 예시의 형식을 확인해 주세요.');
       input.reportValidity();
       return;
     }

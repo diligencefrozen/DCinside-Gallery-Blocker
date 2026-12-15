@@ -32,12 +32,26 @@ for(const engine of [chromium,firefox]) test(engine.name()+' loaded rows, bookma
   assert.equal(await page.evaluate(()=>Object.values(data)[0].title),'item 0');
   await page.evaluate(()=>{
     document.body.insertAdjacentHTML('afterbegin','<div class="useradmin_btnbox"><button>manage</button></div>');
-    update({managerTools:true});
+    document.body.insertAdjacentHTML('beforeend','<ul class="cmt_list"><li id="comment_li_7"><span class="cmt_nickbox"><input type="checkbox" class="article_chkbox"></span></li><li><ul id="reply_list_7"><li><span class="cmt_nickbox"><input type="checkbox" class="article_chkbox"></span></li></ul></li></ul>');
+    update({managerTools:true,managerKey:'q',managerLog:true});
   });
   await tools.locator('summary').last().click();
   await page.locator('.article_chkbox').first().check();
   await tools.getByText('같은 회원 ID').click();
   assert.equal(await page.locator('.article_chkbox:checked').count(),2);
+  await page.locator('#comment_li_7 input').check();
+  await tools.getByText('대댓글 함께 선택').click();
+  assert.equal(await page.locator('#reply_list_7 input').isChecked(),true);
+  await page.keyboard.press('Alt+Shift+q');
+  assert.equal(await tools.locator('details').last().evaluate(el=>el.open),false);
+  await page.evaluate(()=>document.querySelector('.useradmin_btnbox button').onclick=()=>window.called=true);
+  page.once('dialog',d=>d.dismiss());
+  await page.getByText('manage',{exact:true}).click();
+  assert.equal(await page.evaluate(()=>window.called),undefined);
+  page.once('dialog',d=>d.accept());
+  await page.getByText('manage',{exact:true}).click();
+  assert.deepEqual(await page.evaluate(()=>Object.keys(data['dcbReview:/mini/test'][0]).sort()),['action','n','time']);
+  assert.equal(await page.evaluate(()=>DCBSettingsSchema.valid('managerKey','b')),false);
   await page.evaluate(()=>update({managerTools:false,boardBookmarks:false,boardSearch:false,screenImages:false}));
   assert.equal(await tools.count(),0);
   assert.equal(await page.locator('img').isVisible(),true);

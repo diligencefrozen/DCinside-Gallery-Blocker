@@ -10,7 +10,7 @@
   const scope=location.pathname.split('board/')[0]+gallery;
   const prefix='dcbProfile:'+scope;
   const keys=['screenImages','screenVideos','screenText','screenFocus','screenStealth','boardKeys','boardKeyMap',
-    'galleryProfiles','fontSizes','badgeColor','badgeFirst','boardSearch','boardBookmarks','mediaTools','managerTools'];
+    'galleryProfiles','fontSizes','badgeColor','badgeFirst','boardSearch','boardBookmarks','mediaTools','managerTools','managerLog','managerReasons','managerKey'];
   const defaults=Object.fromEntries(keys.map(k=>[k,schema.defaults[k]]));
   let lifetime;
   let generation=0;
@@ -138,52 +138,145 @@
     },{types:['attributes'],attributes:['data-dcb-policy','data-dcb-list-hidden','data-dcb-keyword-hidden','class','hidden']});
     signal.addEventListener('abort',()=>unsubscribe?.());
   }
-  function managerPanel(panel,signal){
-    const boxes=()=>[...document.querySelectorAll('.gall_list tbody input.article_chkbox[type=checkbox]:enabled')].filter(visible);
-    const allowed=()=>visible(document.querySelector('.useradmin_btnbox button:enabled')) &&
-      visible(document.querySelector('.gall_list .chkbox_th')) && boxes().length>0;
-    if(!allowed()) return;
-    const bar=element('details');
-    const count=element('span');
+  function managerPanel(panel,signal,conf){
+    if(!/^\/(mgallery|mini|person)\/board\//.test(location.pathname)) return;
+    const controls='.useradmin_btnbox button:enabled,.useradmin_btnbox a[href],.useradmin_btnbox input[type=button]:enabled';
+    const selector='.gall_list tbody input.article_chkbox,.cmt_nickbox input.article_chkbox';
+    const boxes=()=>[...document.querySelectorAll(selector)].filter(box=>
+      box.type==='checkbox' && !box.disabled && visible(box) && !box.closest('.write_div,.usertxt') &&
+      (box.closest('.cmt_nickbox') || visible(box.closest('table')?.querySelector('.chkbox_th'))));
+    const allowed=()=>!signal.aborted && [...document.querySelectorAll(controls)].some(el=>
+      !el.closest('.write_div,.usertxt,[aria-disabled=true]') && visible(el)) && boxes().length>0;
+    const bar=element('details'),count=element('span'),preview=element('div'),history=element('div');
+    preview.className=history.className='dcb-tools-scroll';
+    const logKey='dcbReview:'+scope;
+    const row=box=>box.closest('tr,.cmt_nickbox');
+    const item=box=>row(box)?.matches('tr')?post(row(box)):null;
+    const title=box=>item(box)?.title;
+    const author=box=>row(box)?.querySelector('.gall_writer,.ub-writer')?.dataset.uid;
+    const checked=()=>boxes().filter(b=>b.checked);
     let last;
-    const row=box=>box.closest('tr');
-    const title=box=>post(row(box))?.title;
-    const author=box=>row(box).querySelector('.gall_writer,.ub-writer')?.dataset.uid;
     function review(){
-      const selected=boxes().filter(b=>b.checked);
-      count.textContent=' 선택 '+selected.length+'개 · '+selected.map(title).filter(Boolean).join(' / ');
-    }
-    const choose=fn=>{
+      preview.replaceChildren();
       if(!allowed()) return bar.remove();
-      const selected=boxes().find(b=>b.checked);
-      if (!selected || !fn(selected)) return;
-      for(const box of boxes()) if(fn(box)===fn(selected)) box.checked=true;
+      const selected=checked();
+      count.textContent=' 선택 '+selected.length+'개';
+      for(const box of selected){
+        const data=item(box);
+        const line=element('div');
+        if(data){
+          const link=element('a',data.title);
+          link.href=data.url;
+          line.append(link,action('미리보기',()=>{
+            if(!allowed() || !checked().includes(box) || item(box)?.url!==data.url) return review();
+            if(!globalThis.DCBReviewPreview?.(box.closest('tr'))) count.textContent='페이지 미리보기를 켜고 다시 시도하세요.';
+          }));
+        }else{
+          const text=box.closest('li')?.querySelector('.usertxt');
+          line.textContent=visible(text)?text.innerText.slice(0,180):'댓글';
+        }
+        preview.append(line);
+      }
+    }
+    function choose(fn){
+      const selected=checked()[0];
+      if(!allowed() || !selected || !fn(selected)) return;
+      const key=fn(selected);
+      for(const box of boxes()) if(fn(box)===key) box.checked=true;
       review();
-    };
-    bar.append(element('summary','관리 대상 선택'),action('같은 회원 ID',()=>choose(author)),action('같은 제목',()=>choose(title)),
-      action('중복 제목 확인',()=>{
+    }
+    const reason=input('주딱·파딱 사유','text');
+    reason.maxLength=100;
+    const templates=choice(['사유 선택','도배','광고','게시판 규칙 위반',...conf.managerReasons.split('|').filter(Boolean)]);
+    templates.onchange=()=>{reason.value=templates.selectedIndex?templates.selectedOptions[0].text:'';};
+    const duration=choice(['기간 선택','1시간','6시간','24시간','72시간','7일','30일']);
+    async function log(record){
+      if(!allowed() || !conf.managerLog) return;
+      let entries=(await local.get(logKey))[logKey]||[];
+      if(!allowed()) return;
+      if(record){
+        entries=[record,...entries].slice(0,50);
+        await local.set({[logKey]:entries});
+      }
+      history.replaceChildren(...entries.map(e=>element('div',new Date(e.time).toLocaleString()+' · '+e.action+' 요청 확인 · '+e.n+'개')));
+    }
+    bar.append(element('summary','주딱·파딱 도구'),action('같은 회원 ID',()=>choose(author)),action('같은 제목',()=>choose(title)),
+      action('대댓글 함께 선택',()=>{
+        if(!allowed()) return;
+        const children=new Set(checked().map(box=>box.closest('li')?.id.match(/^comment_li_(\d+)$/)?.[1]).filter(Boolean));
+        for(const box of boxes()) if(children.has(box.closest('ul')?.id.match(/^reply_list_(\d+)$/)?.[1])) box.checked=true;
+        review();
+      }),action('중복 제목 확인',()=>{
+        if(!allowed()) return;
         const counts=new Map();
         for(const box of boxes()) if(title(box)) counts.set(title(box),(counts.get(title(box))||0)+1);
         count.textContent=[...counts].filter(([,n])=>n>1).map(([text,n])=>text+' ('+n+')').join(' / ') || '중복 후보 없음';
-      }),action('선택 대상 확인',review),count);
-    panel.append(bar);
+      }),action('선택 대상 확인',review),count,preview,templates,reason,duration,
+      action('사이트 양식에 채우기',()=>{
+        if(!allowed()) return;
+        const root=document.querySelector('.useradmin_layer:not([hidden]),.useradmin_btnbox:has(select),.user_ban_layer');
+        const text=root?.querySelector('textarea[name=reason],input[name=reason],textarea[name=ban_reason]');
+        const select=root?.querySelector('select[name=duration],select[name=ban_time]');
+        const option=duration.selectedIndex && [...(select?.options||[])].find(o=>o.text.trim()===duration.selectedOptions[0].text);
+        if(visible(text) && !text.disabled && !text.readOnly && reason.value) text.value=reason.value;
+        if(visible(select) && !select.disabled && option) select.value=option.value;
+        count.textContent='사이트에서 사유와 기간을 확인하세요. 일치하지 않는 항목은 직접 입력하세요.';
+        if(!visible(text)) reason.select();
+      }));
+    if(conf.managerLog) bar.append(action('확인 기록',()=>log()),action('기록 지우기',async()=>{
+      await local.remove(logKey); history.replaceChildren();
+    }),history);
+    bar.ontoggle=()=>{if(bar.open) review();};
+    function mount(){
+      if(allowed()){
+        if(!bar.isConnected) panel.append(bar);
+      }else bar.remove();
+    }
+    mount();
+    const unsubscribe=globalThis.DCBDomMutationBus?.subscribe('board-role',records=>{
+      if(records.some(r=>!panel.contains(r.target) && (r.target.closest?.('.useradmin_btnbox,.gall_list,.cmt_list,.cmt_nickbox') ||
+        [...r.addedNodes,...r.removedNodes].some(n=>n.matches?.('.useradmin_btnbox,.gall_list,.cmt_list') || n.querySelector?.('.useradmin_btnbox,.article_chkbox'))))) mount();
+    },{types:['childList','attributes'],attributes:['hidden','disabled','style','class']});
+    signal.addEventListener('abort',()=>unsubscribe?.());
     document.addEventListener('click',event=>{
-      if(!event.isTrusted || !event.target.matches('input.article_chkbox') || !allowed()) return;
+      if(!event.isTrusted) return;
+      const button=event.target.closest(controls);
+      if(button && allowed()){
+        const targets=checked();
+        if(!targets.length) return;
+        review();
+        const name=(button.textContent||button.value||'').match(/삭제|차단|이용 제한|이동|공지|해제/)?.[0]||'선택 작업';
+        if(!confirm('주딱·파딱 · '+name+' 대상 '+targets.length+'개를 확인했나요?\n'+
+           [...preview.children].slice(0,10).map(line=>line.firstChild?.textContent.slice(0,80)).join('\n')+
+           (targets.length>10?'\n외 '+(targets.length-10)+'개':''))){
+          event.preventDefault();
+          event.stopImmediatePropagation();
+        }else if(conf.managerLog) void log({time:Date.now(),action:name,n:targets.length});
+        return;
+      }
+      if(!event.target.matches(selector) || !allowed()) return;
       const all=boxes(),a=all.indexOf(last),b=all.indexOf(event.target);
-      if (b<0) return;
-      if (event.shiftKey && a>=0) for(const box of all.slice(Math.min(a,b),Math.max(a,b)+1)) box.checked=event.target.checked;
+      if(b<0) return;
+      if(event.shiftKey && a>=0) for(const box of all.slice(Math.min(a,b),Math.max(a,b)+1)) box.checked=event.target.checked;
       last=event.target;
       review();
-    },{signal});
+    },{capture:true,signal});
     document.addEventListener('pointerover',event=>{
-      if (event.isTrusted && event.shiftKey && event.buttons===1 && event.target.matches('input.article_chkbox') &&
-          allowed() && boxes().includes(event.target)) {
+      if(event.isTrusted && event.shiftKey && event.buttons===1 && event.target.matches(selector) &&
+          allowed() && boxes().includes(event.target)){
         event.target.checked=true;
         review();
       }
     },{signal});
+    document.addEventListener('keydown',event=>{
+      if(!conf.managerKey || !event.isTrusted || event.defaultPrevented || event.repeat || event.isComposing ||
+        !event.altKey || !event.shiftKey || event.ctrlKey || event.metaKey || event.code!=='Key'+conf.managerKey.toUpperCase() ||
+        event.target.closest('input,select,textarea,[contenteditable],[role=textbox]') || !allowed()) return;
+      event.preventDefault();
+      bar.open=!bar.open;
+      if(bar.open) bar.scrollIntoView({block:'nearest'});
+    },{signal});
   }
-
   function mediaPanel(panel){
     const details=element('details');
     const gallery=element('div');
@@ -231,7 +324,7 @@
     if(hideAll || conf.screenImages) media.push('img','picture');
     if(hideAll || conf.screenVideos) media.push('video','iframe','embed');
     const sizes=conf.fontSizes.split(',').map(Number);
-    const css=['#dcb-board-tools{padding:8px 0;line-height:2;font:13px/2 system-ui;clear:both}',
+    const css=['#dcb-board-tools:empty{display:none}#dcb-board-tools{padding:8px 0;line-height:2;font:13px/2 system-ui;clear:both}',
       '#dcb-board-tools :is(summary,button){cursor:pointer}#dcb-board-tools :is(input,select,button){margin:3px;padding:4px;border:1px solid #939db2;border-radius:4px;background:inherit;color:inherit}',
       '#dcb-board-tools .dcb-tools-scroll{max-height:36vh;overflow:auto}'];
     if(media.length) css.push('html:not([data-dcb-show-media]) :is(.write_div,.cmt_list,.dcbpv-article,.dcbpv-comment-body,#dcb-preview-lite) :is('+media.join(',')+'){display:none!important}');
@@ -266,9 +359,9 @@
     const list=document.querySelector('.gall_list');
     const body=document.querySelector('.write_div');
     if (list && (conf.boardSearch || conf.boardBookmarks)) searchPanel(panel,conf,signal);
-    if (list && conf.managerTools) managerPanel(panel,signal);
+    if (conf.managerTools) managerPanel(panel,signal,conf);
     if (body && conf.mediaTools && !hideAll && !conf.screenImages) mediaPanel(panel);
-    if(panel.childElementCount) (body||list)?.before(panel);
+    if(panel.childElementCount || conf.managerTools) (body||list)?.before(panel);
   }
   const refresh=()=>cache.get(defaults,apply);
   cache.onChanged.addListener((changes,area)=>{

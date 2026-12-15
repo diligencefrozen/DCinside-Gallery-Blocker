@@ -8,6 +8,9 @@
   const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
   const defaults = {
     settingsMotion: true,
+    managerKey: "",
+    managerReasons: "",
+    managerLog: false,
     imageQuality: 85, imageEdge: 2048,
     writeGuard: false,
     writeDrafts: false,
@@ -225,6 +228,8 @@
       return key === 'delay' || Number.isInteger(value);
     }
     if (key === 'conditionalRules') return validRules(value);
+    if (key === 'managerReasons') return typeof value==='string' && value.length<=400 && value.split('|').every(v=>v.length<=100);
+    if (key === 'managerKey') return typeof value==='string' && (!value || /^[a-z]$/.test(value) && !'tbrlc'.includes(value));
     if (key === 'boardKeyMap') return typeof value === 'string' && /^[a-z]{5}$/.test(value) && new Set(value).size === 5;
     if (key === 'fontSizes') return typeof value==='string' && (!value || /^(1[0-9]|2[0-9]|3[0-2])(,(1[0-9]|2[0-9]|3[0-2])){2}$/.test(value));
     if (key === 'badgeColor') return typeof value==='string' && (!value || /^#[a-f0-9]{6}$/i.test(value));

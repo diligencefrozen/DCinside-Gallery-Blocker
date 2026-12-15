@@ -6455,6 +6455,16 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       else history.back();
     } else if (reading.previewHistory && (previewScrollLock || previewActivationTimer || activeOpenPromise)) closePreview();
   });
+  globalThis.DCBReviewPreview = row=>{
+    if (!previewEnabled || previewScrollLock || !row?.isConnected || !row.matches('.gall_list tbody tr')) return false;
+    const link=row.querySelector('.gall_tit a[href*="board/view"]:not(.reply_numbox)');
+    if (!link) return false;
+    previewOriginList=row.closest('.gall_list');
+    const url=visiblePreviewPosts().find(item=>previewCacheKey(item)===previewCacheKey(link.href));
+    if (!url) return false;
+    navigateReading(url);
+    return true;
+  };
   function navigateReading(url){
     if (!previewComposer?.submitting && !activeOpenPromise && !previewActivationTimer) schedulePreviewOpen(url,'article');
   }
