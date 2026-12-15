@@ -576,7 +576,7 @@
       const title = row.querySelector('.gall_tit a')?.textContent.toLowerCase() || '';
       return keywords.some(k=>title.includes(k));
     }).length : 0;
-    if (features.refreshRate) {
+    if (features.refreshRate || features.galleryMonitor) {
       samples.push({count:importedRows.length, at:Date.now()});
       samples = samples.filter(sample=>Date.now()-sample.at<600000).slice(-120);
     }
@@ -736,6 +736,15 @@
         return;
       }
       const result = mergeFreshRows(fetchedDoc);
+      if (features.galleryMonitor && chrome.storage?.local) {
+        const id = new URL(requestUrl,location.href).searchParams.get('id');
+        if (/^[a-z0-9_-]+$/i.test(id)) {
+          const key = 'dcbMonitor:'+location.pathname.split('board/')[0]+id;
+          const at=Date.now();
+          const counts=samples.filter(sample=>at-sample.at<600000).reduce((sum,sample)=>sum+sample.count,0);
+          chrome.storage.local.set({[key]:{at,counts,minutes:Math.max(1,Math.min(10,(at-started)/60000))}}).catch(()=>{});
+        }
+      }
       quietRounds = adaptive && !result.added ? Math.min(quietRounds + 1, quietFactors.length - 1) : 0;
       consecutiveFailures = 0;
       lastStatus = wasResuming ? `자동 재개 완료 · ${result.message}` : result.message;
@@ -839,7 +848,7 @@
     }
   }
 
-  const defaults = {refreshDeltas:false, refreshRate:false, refreshKeywords:'', boardKeys:false, boardKeyMap:'jkrpm', autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false, autoRefreshPartialPaging:false};
+  const defaults = {galleryMonitor:false, refreshDeltas:false, refreshRate:false, refreshKeywords:'', boardKeys:false, boardKeyMap:'jkrpm', autoRefreshEnabled:false, autoRefreshInterval:60, autoRefreshAdaptive:false, autoRefreshPauseOnInteraction:false, autoRefreshNewPosts:false, autoRefreshPartialPaging:false};
   let configured = false;
   function applySettings(values){
     const wasConfigured = configured;
@@ -855,7 +864,7 @@
     document.removeEventListener('keydown',shortcut);
     if (nextEnabled && values.boardKeys) document.addEventListener('keydown',shortcut);
     else manualPause = false;
-    if (features.refreshDeltas || features.refreshRate || !wasEnabled) clearActivity();
+    if (features.refreshDeltas || features.refreshRate || features.galleryMonitor || !wasEnabled) clearActivity();
     features = values;
     autoRefreshEnabled = nextEnabled;
     refreshInterval = clampInterval(values.autoRefreshInterval);

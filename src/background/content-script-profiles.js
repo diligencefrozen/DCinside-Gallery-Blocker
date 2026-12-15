@@ -13,7 +13,7 @@
   if (globalThis.DCBContentScriptProfiles) return;
 
   globalThis.DCBContentScriptProfiles = Object.freeze({
-    version: 18,
+    version: 19,
     chrome: Object.freeze([
     {
         "id": "dcb-profile-chrome-00",
@@ -158,6 +158,7 @@
         "js": [
             "src/shared/keyword-matcher.js",
             "src/content/cleaner/repeat-comments.js",
+            "src/content/tools/board-tools.js",
             "src/content/core/preview-photo-viewer.js",
             "src/content/core/content_script.js"
         ],

@@ -1239,6 +1239,30 @@
         </div>
       </form>
     </dialog>
+    <details><summary>로컬 기록 및 모니터링</summary>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="galleryMonitor">열어 둔 갤러리 활동량 모니터링</label><p class="note">자동 새로고침의 새 글 수를 이 기기에 모읍니다. 추가 요청은 없습니다. 끄면 저장한 집계를 지웁니다.</p></div>
+        <label class="switch"><input type="checkbox" id="galleryMonitor"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="settingsHistory">설정 변경 이력 기록</label><p class="note">설정 이름과 변경 시각만 최대 50건 저장합니다.</p></div>
+        <label class="switch"><input type="checkbox" id="settingsHistory"><span class="slider"></span></label>
+      </div>
+      <div class="stack" id="localLibrary">
+        <p class="note">이 기기의 새 글 집계는 탭별로 최근 10분 이내에 관측한 값입니다. 같은 갤러리는 마지막 갱신 기준입니다.</p>
+        <ul id="monitorList"></ul>
+        <div class="row"><select id="favoriteChoice" aria-label="즐겨찾을 설정"></select><button id="favoriteAdd">즐겨찾기 추가</button></div>
+        <ul id="favoriteList"></ul>
+        <div class="row"><button id="saveSnapshot">켜기·끄기 스냅샷 저장</button><button id="loadSnapshot">스냅샷 복원</button><button id="deleteSnapshot">삭제</button></div>
+        <p class="note">이 기기에 한 개만 저장합니다. 복원 창에서 교체를 선택하면 기존 값도 바뀝니다.</p>
+        <div class="row"><input id="libraryQuery" type="text" placeholder="갤러리 ID, 글 번호, 북마크 제목·분류"><button id="findLibrary">기록 검색</button></div>
+        <ul id="libraryResults"></ul>
+        <div class="row"><button id="showChanges">변경 이력 보기</button><button id="clearChanges">이력 삭제</button><button id="showPerformance">성능 진단</button></div>
+        <p role="status" id="libraryStatus" class="note"></p>
+        <ul id="changeList"></ul>
+        <details><summary>7.3.60.2026 변경사항</summary><p class="note">설정 모션, 목록 변화 표시, 글 탐색, 댓글 검색, 조건부 차단, 집중·스텔스 모드와 로컬 기록 관리를 추가했습니다.</p></details>
+      </div>
+    </details>
   </section>
 
   <section class="card stack" id="settingsGallery">
@@ -1539,6 +1563,44 @@
           <button type="button" data-qm-reset>퀵 메뉴 기본값 복원</button><p class="note" data-qm-status role="status"></p>
         </details>
       </div>
+    <details><summary>화면 및 갤러리 프로필</summary>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="screenImages">본문·댓글 이미지 숨기기</label><p class="note">화면에서만 숨기며 네트워크 요청은 유지됩니다.</p></div>
+        <label class="switch"><input type="checkbox" id="screenImages"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="screenVideos">본문·댓글 동영상 숨기기</label></div>
+        <label class="switch"><input type="checkbox" id="screenVideos"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="screenFocus">집중 모드</label><p class="note">오른쪽 사이드바와 추천 영역을 숨깁니다.</p></div>
+        <label class="switch"><input type="checkbox" id="screenFocus"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="screenText">텍스트 전용 모드</label></div>
+        <label class="switch"><input type="checkbox" id="screenText"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="screenStealth">스텔스 모드</label><p class="note">미디어와 작성자 이름을 화면에서 가립니다.</p></div>
+        <label class="switch"><input type="checkbox" id="screenStealth"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="galleryProfiles">갤러리별 화면 설정 사용</label><p class="note">게시판 상단에서 일반·집중·스텔스 또는 야간 읽기 모드를 선택합니다.</p></div>
+        <label class="switch"><input type="checkbox" id="galleryProfiles"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="fontSizes">제목·본문·댓글 크기</label><p class="note">예시 18,16,14 (10~32px), 비우면 기존 크기를 유지합니다.</p></div>
+        <input type="text" id="fontSizes" maxlength="200" autocomplete="off">
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="badgeColor">아이디 배지 색상</label><p class="note">예시 #6085ed</p></div>
+        <input type="text" id="badgeColor" maxlength="200" autocomplete="off">
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="badgeFirst">도구 맨 앞에 아이디 배지 표시</label></div>
+        <label class="switch"><input type="checkbox" id="badgeFirst"><span class="slider"></span></label>
+      </div>
+    </details>
   </section>
 
   <section class="card stack">
@@ -1860,6 +1922,24 @@
     <p class="note">* UID는 작성자 요소의 <code>data-uid</code> 값 또는 갤로그 주소의 사용자 ID입니다. 한글/특수문자 닉네임은 <code>무갤러</code>처럼 입력해도 <code>nick:무갤러</code>로 저장됩니다.</p>
     <p class="note">* 비회원은 IP 앞부분(예: <code>39.7</code>), 닉네임은 포함 매칭으로 일괄 차단됩니다. 예: <code>무갤러</code> 등록 시 <code>무갤러123</code>도 차단됩니다.</p>
     <p class="note">* 사용자 차단 목록은 대량 차단 사용자를 위해 Chrome 로컬 저장소에만 저장되며, 외부 서버로 전송되지 않습니다.</p>
+    <details><summary>목록 검색과 갤러리 관리</summary>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="boardSearch">불러온 목록에서 검색</label><p class="note">제목·UID·공개 IP·닉네임 검색 및 정렬, 작성자 Alt+클릭을 지원합니다.</p></div>
+        <label class="switch"><input type="checkbox" id="boardSearch"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="boardBookmarks">분류별 북마크</label><p class="note">목록에서 별표를 누르면 글 주소, 제목과 분류가 이 기기에 저장됩니다.</p></div>
+        <label class="switch"><input type="checkbox" id="boardBookmarks"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="mediaTools">이미지 모아 보기와 출처 확인</label><p class="note">본문에 표시된 이미지에서 직접 선택하면 외부 이미지 검색 서비스로 연결됩니다.</p></div>
+        <label class="switch"><input type="checkbox" id="mediaTools"><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="managerTools">관리자 선택 도구</label><p class="note">사이트 관리 버튼과 선택란이 있는 화면에서 Shift 범위 선택과 같은 작성자 선택을 지원합니다.</p></div>
+        <label class="switch"><input type="checkbox" id="managerTools"><span class="slider"></span></label>
+      </div>
+    </details>
   </section>
 
   <section class="card">
@@ -2255,6 +2335,7 @@
 <script src="rule-editor.js"></script>
 <script src="settings-motion.js"></script>
 <script src="options.js"></script>
+<script src="local-library.js"></script>
 <script src="../shared/settings-search.js"></script>
 <script src="diagnostics.js"></script>
 <script src="dc-records-import.js"></script>

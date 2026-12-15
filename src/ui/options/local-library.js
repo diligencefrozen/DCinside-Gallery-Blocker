@@ -1,0 +1,111 @@
+(() => {
+  const local=chrome.storage.local;
+  const el=id=>document.getElementById(id);
+  const root=el('localLibrary');
+  const status=el('libraryStatus');
+  const defaults=DCBSettingsSchema.defaults;
+  const keys=async()=>local.getKeys?local.getKeys():Object.keys(await local.get(null));
+  const show=text=>{status.textContent=text;};
+  const button=(text,run)=>{
+    const b=document.createElement('button');
+    b.textContent=text;
+    b.onclick=run;
+    return b;
+  };
+  function row(...children){
+    const li=document.createElement('li');
+    li.append(...children);
+    return li;
+  }
+  const flags=Object.keys(defaults).filter(key=>typeof defaults[key]==='boolean');
+  const favorites=new Map();
+  for(const input of document.querySelectorAll('input[type=checkbox][id]')){
+    if (!flags.includes(input.id)) continue;
+    const title=document.querySelector('label[for="'+input.id+'"]')?.textContent || input.closest('.setting-row')?.querySelector('strong')?.textContent;
+    if (!title) continue;
+    favorites.set(input.id,{title,input});
+    el('favoriteChoice').add(new Option(title,input.id));
+  }
+  async function renderFavorites(){
+    const list=(await local.get('dcbFavorites')).dcbFavorites || [];
+    el('favoriteList').replaceChildren(...list.filter(id=>favorites.has(id)).map(id=>{
+      const {title,input}=favorites.get(id);
+      return row(button(title,()=>{
+        for(let p=input.parentElement;p;p=p.parentElement) if(p.matches('details')) p.open=true;
+        input.focus();
+        input.scrollIntoView({block:'center'});
+      }),button(input.checked?'끄기':'켜기',()=>input.click()),
+      button('삭제',()=>local.set({dcbFavorites:list.filter(k=>k!==id)})));
+    }));
+  }
+  el('favoriteAdd').onclick=async()=>{
+    const list=(await local.get('dcbFavorites')).dcbFavorites || [];
+    await local.set({dcbFavorites:[...new Set([...list,el('favoriteChoice').value])]});
+  };
+  el('saveSnapshot').onclick=async()=>{
+    const sync=await chrome.storage.sync.get(flags);
+    const snapshot=Object.fromEntries(flags.map(key=>[key,sync[key]??defaults[key]]));
+    if ((await local.get('dcbToggleSnapshot')).dcbToggleSnapshot && !confirm('이전 스냅샷을 교체할까요?')) return;
+    await local.set({dcbToggleSnapshot:snapshot});
+    show('켜기·끄기 설정 '+flags.length+'개를 저장했습니다.');
+  };
+  el('loadSnapshot').onclick=async()=>{
+    const sync=(await local.get('dcbToggleSnapshot')).dcbToggleSnapshot;
+    if (!sync) return show('저장된 스냅샷이 없습니다.');
+    const plan=await reviewBackup({sync:DCBSettingsSchema.normalizePatch(sync,true),local:{},blockedUids:null});
+    if (plan) await applyRestore(plan,false);
+  };
+  el('deleteSnapshot').onclick=async()=>{await local.remove('dcbToggleSnapshot');show('스냅샷을 삭제했습니다.');};
+  el('findLibrary').onclick=async()=>{
+    const query=el('libraryQuery').value.trim().toLowerCase();
+    const bookmarks=(await keys()).filter(k=>k.startsWith('dcbBookmark:'));
+    const values=await local.get([...bookmarks,'dcbReadPosts']);
+    const hits=bookmarks.map(key=>({...values[key],key}));
+    for(const [id,time] of Object.entries(values.dcbReadPosts || {})){
+      const match=/^(gallery|mini|mgallery|person):([a-z0-9_-]+):(\d+)$/i.exec(id);
+      if (!match) continue;
+      const prefix=match[1]==='gallery'?'':match[1]+'/';
+      hits.push({time,url:'https://gall.dcinside.com/'+prefix+'board/view/?id='+match[2]+'&no='+match[3],title:id});
+    }
+    const results=hits.filter(item=>[item.url,item.title,item.category].join(' ').toLowerCase().includes(query) &&
+      /^https?:\/\/gall\.dcinside\.com\/(?:mini\/|person\/|mgallery\/)?board\/view\/?\?id=[a-z0-9_-]+&no=\d+$/i.test(item.url)).sort((a,b)=>b.time-a.time);
+    show('검색 결과 '+results.length+'개 중 최근 100개까지 표시합니다.');
+    el('libraryResults').replaceChildren(...results.slice(0,100).map(item=>{
+      const a=document.createElement('a');
+      a.textContent=(item.key?'★ '+item.category+' · ':'')+item.title;
+      a.href=item.url;
+      a.target='_blank';
+      a.rel='noreferrer noopener';
+      const li=row(a,new Date(item.time).toLocaleDateString());
+      if(item.key) li.append(button('삭제',async()=>{await local.remove(item.key);li.remove();}));
+      return li;
+    }));
+  };
+  async function monitor(){
+    const ids=(await keys()).filter(k=>k.startsWith('dcbMonitor:'));
+    const data=await local.get(ids);
+    el('monitorList').replaceChildren(...ids.filter(k=>data[k] && Date.now()-data[k].at<600000).map(k=>
+      row(k.slice(11)+' · 새 글 '+data[k].counts+'개 · 분당 '+(data[k].counts/data[k].minutes).toFixed(1)+'개 · '+new Date(data[k].at).toLocaleTimeString())));
+  }
+  el('showChanges').onclick=async()=>{
+    const records=(await local.get('dcbChanges')).dcbChanges || [];
+    el('changeList').replaceChildren(...records.map(record=>row(new Date(record.at).toLocaleString(),record.keys.map(key=>favorites.get(key)?.title || key).join(', '))));
+    show('변경 이력 '+records.length+'건');
+  };
+  el('clearChanges').onclick=async()=>{await local.remove('dcbChanges');el('changeList').replaceChildren();show('이력을 삭제했습니다.');};
+  el('showPerformance').onclick=async()=>{
+    const start=performance.now();
+    const size=await local.getBytesInUse?.(null);
+    const elapsed=performance.now()-start;
+    const nav=performance.getEntriesByType('navigation')[0];
+    show('설정 화면 DOM 준비 '+Math.round(nav.domContentLoadedEventEnd)+'ms · 로컬 저장소 '+(size==null?'측정 미지원':Math.round(size/1024)+'KB · 조회 '+elapsed.toFixed(1)+'ms'));
+  };
+  root.parentElement.addEventListener('toggle',()=>{
+    if(root.parentElement.open){renderFavorites();monitor();}
+  });
+  chrome.storage.onChanged.addListener((changes,area)=>{
+    if(!root.parentElement.open) return;
+    if(area==='sync' || changes.dcbFavorites) renderFavorites();
+    if(Object.keys(changes).some(k=>k.startsWith('dcbMonitor:'))) monitor();
+  });
+})();

@@ -21,7 +21,9 @@
   // These switches decide which scripts to load. Changes to the contents
   // of block lists, memos and other data are handled by the loaded scripts.
   const configKeys = new Set(["dcbImageBlockConfig", "dcbImageAccountRules"]);
+  const boardTools = ["screenImages","screenVideos","screenFocus","screenText","screenStealth","galleryProfiles","fontSizes","badgeColor","badgeFirst","boardSearch","boardBookmarks","mediaTools","managerTools"];
   const planKeys = [
+    ...boardTools,
     "conditionalEnabled", "enabled", "galleryBlockEnabled", "keywordBlockEnabled", "keywordHideEnabled",
     "showMemberIpInfo", "hideForeignIpEnabled", "hideAnonymousEnabled", "showUidBadge",
     "userMemoEnabled", "noticeBlockEnabled", "userBlockEnabled", "gamemecaBlockEnabled",
@@ -70,6 +72,7 @@
       add("comment-cleaner", isView && settings.hideComment === true, "normal");
       add("img-comment-cleaner", isView && settings.hideImgComment === true, "normal");
       add("repeat-comments", settings.repeatCommentsEnabled === true, "normal");
+      add("board-tools", boardTools.some(key => !!settings[key]), "idle");
       add("auto-refresh", isList && settings.autoRefreshEnabled === true, "idle");
       add("image-blocker", settings.dcbImageBlockConfig?.enabled === true, "critical");
       add("image-tools", !globalThis.__DCB_ACCOUNT_ACTIVITY_BLOCKER__ && (settings.dcbShowWriterActivity === true || settings.dcbImageAccountRules?.enabled === true), settings.dcbImageAccountRules?.enabled === true ? "critical" : "idle");

@@ -9,5 +9,6 @@ import "./content-script-profiles.js";
 import "./preview-comment.js";
 import "./preview-vote.js";
 import "./background.js";
+import "./settings-history.js";
 import "./activity-queue.js";
 import "./activity-navigation.js";
