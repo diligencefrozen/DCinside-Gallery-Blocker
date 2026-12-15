@@ -4,6 +4,16 @@
   const popup = root.hasAttribute('data-open-options');
   // Index labels only. Never scan editable text, saved rules or memo lists.
   const entries = [
+    ['previewHistory','주소창·뒤로 가기 연동','게시글 탐색 및 댓글'],
+    ['previewLeft','제목 좌클릭으로 미리보기','게시글 탐색 및 댓글'],
+    ['previewRow','행의 빈 곳을 눌러 열기','게시글 탐색 및 댓글'],
+    ['previewNoMedia','미리보기 본문의 미디어 숨기기','게시글 탐색 및 댓글'],
+    ['previewWide','넓은 미리보기','게시글 탐색 및 댓글'],
+    ['previewRemember','탭 안에서 글별 스크롤 위치 기억','게시글 탐색 및 댓글'],
+    ['previewSplit','분할 화면과 무작위 탐색','게시글 탐색 및 댓글'],
+    ['previewTabs','최근 글 탭 표시','게시글 탐색 및 댓글'],
+    ['commentTools','댓글 검색·필터와 긴 댓글 접기','게시글 탐색 및 댓글'],
+    ['commentAuto','댓글 자동 갱신','게시글 탐색 및 댓글'],
     ['refreshDeltas','댓글·추천 증가와 급상승 표시','목록 변경 및 알림'],
     ['refreshRate','최근 분당 새 글 수','목록 변경 및 알림'],
     ['refreshKeywords','관심 키워드 알림','목록 변경 및 알림'],

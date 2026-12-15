@@ -8,6 +8,16 @@
   const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
   const defaults = {
     settingsMotion: true,
+    previewHistory: false,
+    previewLeft: false,
+    previewRow: false,
+    previewNoMedia: false,
+    previewWide: false,
+    previewRemember: false,
+    previewSplit: false,
+    previewTabs: false,
+    commentTools: false,
+    commentAuto: false,
     refreshDeltas: false,
     refreshRate: false,
     refreshKeywords: "",

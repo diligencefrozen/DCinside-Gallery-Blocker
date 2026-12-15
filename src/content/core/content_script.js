@@ -336,6 +336,19 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     style.textContent = `
       #${OVERLAY_ID}{--dcbpv-page:#fbfcfe;--dcbpv-surface:#f1f5f9;--dcbpv-line:#d8e0ea;--dcbpv-text:#253047;--dcbpv-muted:#526176;--dcbpv-link:#3158a6}
       #${OVERLAY_ID}{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(2,6,23,.46);backdrop-filter:blur(5px);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light}
+      .gall_list a[data-dcb-selected]{outline:2px solid #6085ed;outline-offset:2px}
+      #${OVERLAY_ID}[data-no-media] .dcbpv-article :is(img,video,iframe,picture){display:none!important}
+      #${OVERLAY_ID} .dcbpv-tab-bar,#${OVERLAY_ID} .dcbpv-tools{display:flex;align-items:center;gap:6px;padding:8px;overflow:auto;flex-shrink:0}
+      #${OVERLAY_ID} .dcbpv-tools{flex-wrap:wrap}
+      #${OVERLAY_ID} .dcbpv-list-pane{width:min(26vw,320px);flex:none;height:92dvh;overflow:auto;background:#fbfcfe;color:#1f2937;padding:10px;border-radius:8px;margin-right:10px}
+      #${OVERLAY_ID} .dcbpv-list-pane button,#${OVERLAY_ID} .dcbpv-tab-bar button{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex-shrink:0;margin-bottom:4px;text-align:left}
+      #${OVERLAY_ID} :is(.dcbpv-tab-bar,.dcbpv-list-pane) button:disabled{outline:2px solid #6085ed}
+      #${OVERLAY_ID} :is(.dcbpv-list-pane,.dcbpv-tools) :is(input,select){padding:6px;max-width:100%;border:1px solid #94a3b8;border-radius:5px}
+      #${OVERLAY_ID} .dcbpv-list-pane [hidden],#${OVERLAY_ID} [data-dcb-filtered]{display:none!important}
+      #${OVERLAY_ID} [data-dcb-new]{box-shadow:inset 3px 0 #6085ed}
+      #${OVERLAY_ID} [data-dcb-popular] .dcbpv-comment-meta{font-weight:800}
+      #${OVERLAY_ID} .dcbpv-short{max-height:6em;overflow:hidden}
+      @media(max-width:760px){#${OVERLAY_ID} .dcbpv-list-pane{display:none}}
       /* Use a larger reading surface; the existing board-wide style is mounted
          only while contentCenteringEnabled is active. No extra storage read. */
       :root:has(> head > #dcb-board-wide-style, > #dcb-board-wide-style) > #${OVERLAY_ID}{--dcbpv-panel-max-width:1440px}
@@ -1083,6 +1096,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
 
   function closePreview({ preserveSession = false } = {}){
+    rememberScroll();
+    if (!preserveSession && history.state?.dcbPreview === listSession) history.back();
     resumeCommentsUrl = "";
     newCommentIds.delete(currentPreviewData);
     suspendPreviewComposer();
@@ -5441,7 +5456,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
     const commentRows = [...(addedRows || overlay.querySelectorAll(".dcbpv-comment-item"))];
     const read = commentReads.get(data);
-    if (read) read.badges = conf.previewCommentBadges === true;
+    if (read) read.badges = conf.previewCommentBadges === true || reading.commentTools;
     const needsCommentText = (conf.keywordBlockEnabled && blockTargets.comments) || (conf.keywordHideEnabled && hideTargets.comments);
     // innerText can flush layout. Read every row before hiding any of them.
     const commentTexts = needsCommentText ? commentRows.map(commentText) : [];
@@ -5487,6 +5502,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     summarizeHiddenComments(overlay);
     updatePreviewThreadDesign(overlay);
     refreshCommentOrder(commentsSection);
+    commentToolbar(commentsSection,data,authorMeta.uid);
     addPreviewPhase("processMs", processStartedAt, trace);
     if (lastPreviewTrace?.key === trace?.key) lastPreviewTrace = { ...trace };
     reveal();
@@ -6385,6 +6401,240 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return true;
   }
 
+  // Keep the list document alive. Only revisit entries opened in this document.
+  const reading = {
+    boardKeys:false, boardKeyMap:'jkrpm', previewHistory:false, previewLeft:false,
+    previewRow:false, previewNoMedia:false, previewRemember:false, previewSplit:false,
+    previewWide:false, previewTabs:false, commentTools:false, commentAuto:false
+  };
+  const positions = new Map();
+  const recent = new Map();
+  const listSession = Date.now().toString(36)+Math.random().toString(36).slice(2);
+  let commentTimer = 0;
+  let selectedLink = null;
+  function forgetSelection(){
+    selectedLink?.removeAttribute('data-dcb-selected');
+    selectedLink = null;
+  }
+  function syncReading(values){
+    Object.assign(reading,values);
+    if (!reading.boardKeys) forgetSelection();
+    if (!reading.previewRemember) positions.clear();
+    if (!reading.previewTabs) recent.clear();
+    if (!reading.commentAuto) clearTimeout(commentTimer);
+    if (!reading.previewHistory && history.state?.dcbPreview === listSession) return closePreview();
+    const overlay = document.getElementById(OVERLAY_ID);
+    if (overlay && currentPreviewData) setupReading(overlay,currentPreviewData);
+  }
+  function rememberScroll(){
+    clearTimeout(commentTimer);
+    if (!reading.previewRemember || !currentPreviewData) return;
+    const node = document.querySelector('#'+OVERLAY_ID+' .dcbpv-scroll');
+    if (!node) return;
+    positions.set(previewCacheKey(currentPreviewData.url)+fullPreviewMode,node.scrollTop);
+    if (positions.size>32) positions.delete(positions.keys().next().value);
+  }
+  function recordHistory(url,mode){
+    if (!reading.previewHistory || !previewOriginList || new URL(url).origin !== location.origin ||
+        galleryIdFrom(url)!==galleryIdFrom(location.href) || previewGalleryTypeFromUrl(url)!==previewGalleryTypeFromUrl(location.href)) return;
+    const replace = history.state?.dcbPreview === listSession;
+    if (!replace && !location.pathname.includes('/board/lists')) return;
+    const state = {dcbPreview:listSession,mode};
+    history[replace?'replaceState':'pushState'](state,'',url);
+  }
+  window.addEventListener('popstate',()=>{
+    if (history.state?.dcbPreview === listSession) {
+      if (!reading.previewHistory || !previewEnabled) return history.back();
+      previewOriginList = document.querySelector('.gall_list');
+      const url = visiblePreviewPosts().find(item=>previewCacheKey(item)===previewCacheKey(location.href));
+      if (url) schedulePreviewOpen(url,history.state.mode);
+      else history.back();
+    } else if (reading.previewHistory && (previewScrollLock || previewActivationTimer || activeOpenPromise)) closePreview();
+  });
+  function navigateReading(url){
+    if (!previewComposer?.submitting && !activeOpenPromise && !previewActivationTimer) schedulePreviewOpen(url,'article');
+  }
+  function readingButton(label,action){
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.className = 'dcbpv-btn';
+    button.onclick = event=>{ if(event.isTrusted) action(); };
+    return button;
+  }
+  function setupReading(overlay,data){
+    const panel=overlay.querySelector('.dcbpv-panel');
+    if (!panel || !panel.querySelector('.dcbpv-scroll')) return;
+    overlay.toggleAttribute('data-no-media',reading.previewNoMedia);
+    overlay.style.setProperty('--dcbpv-panel-max-width',reading.previewWide?'1600px':'');
+    overlay.querySelectorAll('.dcbpv-list-pane,.dcbpv-tab-bar').forEach(node=>node.remove());
+    if (reading.previewSplit || reading.previewTabs) {
+      const posts = visiblePreviewPosts();
+      const current=previewCacheKey(data.url);
+      const allowed = new Map(posts.map(url=>[previewCacheKey(url),url]));
+      const titles = new Map();
+      for (const link of previewOriginList?.querySelectorAll('.gall_tit a[href*="board/view"]') || []) {
+        const key = previewCacheKey(link.href);
+        if (allowed.has(key) && !titles.has(key) && link.getClientRects().length) titles.set(key,link.textContent.trim().slice(0,100));
+      }
+      function item(key) {
+        const button = readingButton(titles.get(key) || '게시글',()=>navigateReading(allowed.get(key)));
+        button.disabled = key===current;
+        return button;
+      }
+      if (reading.previewSplit && posts.length>1) {
+        const side = document.createElement('aside');
+        side.className = 'dcbpv-list-pane';
+        const input = document.createElement('input');
+        input.type='search';
+        input.placeholder='목록에서 검색';
+        const list=document.createElement('div');
+        for(const key of allowed.keys()) list.append(item(key));
+        input.oninput=()=>{
+          for(const button of list.children) button.hidden=!button.textContent.toLowerCase().includes(input.value.toLowerCase());
+        };
+        side.append(input,readingButton('무작위',()=>{
+          const others=posts.filter(url=>previewCacheKey(url)!==current);
+          if (others.length) navigateReading(others[Math.floor(Math.random()*others.length)]);
+        }),list);
+        panel.before(side);
+      }
+      if (reading.previewTabs && allowed.has(current)) {
+        recent.set(current,true);
+        if (recent.size>8) recent.delete(recent.keys().next().value);
+        const bar = document.createElement('nav');
+        bar.className='dcbpv-tab-bar';
+        for(const key of recent.keys()) if(allowed.has(key)){
+          const tab=item(key);
+          bar.append(tab);
+          if (key!==current) {
+            const close=readingButton('×',()=>{recent.delete(key);tab.remove();close.remove();});
+            close.title='탭 닫기';
+            bar.append(close);
+          }
+        }
+        panel.prepend(bar);
+      }
+    }
+    scheduleCommentRead(overlay,data);
+  }
+  function navigateWithKeys(event){
+    if (!reading.boardKeys || !previewEnabled || document.getElementById(SHARE_ID) ||
+        previewComposer?.submitting || document.querySelector('[data-dcbpv-user-menu]')) return;
+    const overlay=document.getElementById(OVERLAY_ID);
+    const code=globalThis.DCBSettingsSchema?.boardKey(event,reading,!!overlay);
+    if (code==null || event.defaultPrevented || event.isComposing || event.repeat || event.altKey || event.shiftKey ||
+        event.ctrlKey || event.metaKey || event.target.closest?.('input,textarea,select,[contenteditable],iframe,video,audio,[role=textbox]')) return;
+    if (!overlay && event.target.closest?.('a,button')) return;
+    if (!overlay && event.key==='Enter' && selectedLink?.isConnected && selectedLink.getClientRects().length){
+      event.preventDefault();
+      navigateReading(selectedLink.href);
+      forgetSelection();
+      return;
+    }
+    const step=code===0 || event.key==='PageDown'?1:code===1 || event.key==='PageUp'?-1:0;
+    if (!step) return;
+    if (!overlay) previewOriginList=document.querySelector('.gall_list');
+    const posts=visiblePreviewPosts();
+    if (!posts.length) return;
+    const key=previewCacheKey(currentPreviewData?.url || selectedLink?.href || '');
+    const index=posts.findIndex(url=>previewCacheKey(url)===key);
+    const url=posts[index<0?(step>0?0:posts.length-1):index+step];
+    event.preventDefault();
+    if (!url) return;
+    if (overlay) return navigateReading(url);
+    forgetSelection();
+    selectedLink=[...previewOriginList.querySelectorAll('.gall_tit a[href]')].find(a=>a.href===url);
+    if (selectedLink) {
+      installPreviewCss();
+      selectedLink.dataset.dcbSelected='';
+      selectedLink.scrollIntoView({block:'nearest'});
+    }
+  }
+  document.addEventListener('keydown',navigateWithKeys,true);
+  document.addEventListener('click',event=>{
+    if (!previewEnabled || event.button || !event.isTrusted || event.defaultPrevented ||
+        event.shiftKey || event.metaKey || event.altKey || event.ctrlKey ||
+        !event.target.closest('.gall_list tr.ub-content') ||
+        event.target.closest('button,input,select,label,textarea,[contenteditable],[data-dcb-owned],'+PREVIEW_CONTEXT_AUTHOR_SELECTOR)) return;
+    const target=liteHoverTarget(event.target);
+    if (target ? !reading.previewLeft : !reading.previewRow || event.target.closest('a')) return;
+    const url=target?.url || previewUrlFromTarget(event.target);
+    if (!url || new URL(url).origin!==location.origin || window.getSelection()?.toString()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    previewOriginList=event.target.closest('.gall_list');
+    schedulePreviewOpen(url,target?.mode || 'article');
+  },true);
+  function scheduleCommentRead(overlay,data){
+    clearTimeout(commentTimer);
+    const read=commentReads.get(data);
+    if (!overlay || !reading.commentAuto || !read || document.hidden || ARTICLE_READ_NOTICES.has(data.commentStatus) ||
+        Date.now()+45000>=read.expires) return;
+    commentTimer=setTimeout(async()=>{
+      if (!overlay.isConnected || currentPreviewData!==data || document.hidden || !reading.commentAuto) return;
+      const button=overlay.querySelector('.dcbpv-comments-actions [data-act=reload]');
+      if (button && !previewComposer?.submitting && !previewComposer?.draft && !activeOpenPromise && !read.busy) {
+        await refreshPreviewComments(data,button);
+      }
+      if (currentPreviewData===data && !data.commentStatus) scheduleCommentRead(overlay,data);
+    },45000);
+  }
+  function commentToolbar(section,data,author){
+    if (!section || !reading.commentTools) return;
+    let tools=section.querySelector('.dcbpv-tools');
+    if (!tools) {
+      tools=document.createElement('div');
+      tools.className='dcbpv-tools';
+      const search=document.createElement('input');
+      search.type='search';
+      search.placeholder='불러온 댓글 검색';
+      const select=document.createElement('select');
+      for (const label of ['전체','글쓴이','이미지','디시콘','새 댓글']) select.add(new Option(label));
+      const fold=document.createElement('input');
+      fold.type='checkbox';
+      const label=document.createElement('label');
+      label.append(fold,' 답글 접기');
+      tools.append(search,select,label,readingButton('첫 새 댓글',()=>{
+        const row=[...section.querySelectorAll('[data-dcb-new]')].find(node=>node.getClientRects().length);
+        row?.scrollIntoView({block:'center'});
+      }));
+      section.querySelector('.dcbpv-comments-header').after(tools);
+    }
+    const filter=()=>{
+      const query=tools.querySelector('input').value.trim().toLowerCase();
+      const mode=tools.querySelector('select').selectedIndex;
+      const fold=tools.querySelector('[type=checkbox]').checked;
+      const rows=[...section.querySelectorAll('.dcbpv-comment-item')];
+      const counts=new Map();
+      for (const row of rows) {
+        const parent=row.dataset.dcbpvNativeParent;
+        if (parent) counts.set(parent,(counts.get(parent)||0)+1);
+      }
+      for (const row of rows){
+        const body=row.querySelector('.dcbpv-comment-body');
+        const fresh=newCommentIds.get(data)?.has(row.dataset.dcbpvNativeId);
+        const icon=!!body?.querySelector('.dcbpv-dccon,.dccon,.coment_dccon_img,.coment_dccon_txt');
+        const match=!mode || (mode===1 && author && previewUidToken(row.dataset.uid)===author) ||
+          (mode===2 && !icon && body?.querySelector('img')) || (mode===3 && icon) || (mode===4 && fresh);
+        row.toggleAttribute('data-dcb-new',!!fresh);
+        row.toggleAttribute('data-dcb-popular',counts.get(row.dataset.dcbpvNativeId)>=5);
+        row.toggleAttribute('data-dcb-filtered',!match || (fold && previewCommentIsReplyRow(row)) ||
+          (!!query && !body?.textContent.toLowerCase().includes(query)));
+        if (body && body.textContent.length>300 && !body.nextElementSibling?.matches('.dcbpv-expand')) {
+          body.classList.add('dcbpv-short');
+          const button=readingButton('더 보기',()=>{
+            button.textContent=body.classList.toggle('dcbpv-short')?'더 보기':'접기';
+          });
+          button.classList.add('dcbpv-expand');
+          body.after(button);
+        }
+      }
+    };
+    tools.oninput=filter;
+    filter();
+  }
+
   function visiblePreviewPosts(){
     const posts = new Map();
     if (!previewOriginList?.isConnected) return [];
@@ -6580,6 +6830,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
     addPreviewNeighbors(overlay,data);
     mountPreview(overlay);
+    setupReading(overlay,data);
+    const saved = positions.get(previewCacheKey(data.url)+fullPreviewMode);
+    if (saved) overlay.querySelector('.dcbpv-scroll').scrollTop=saved;
     if (deferRows) {
       commentsObserver = new IntersectionObserver(entries => {
         if (!entries.some(entry => entry.isIntersecting) || currentPreviewData !== data) return;
@@ -6709,7 +6962,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (currentPreviewData && previewCacheKey(currentPreviewData.url) !== previewCacheKey(url)) newCommentIds.delete(currentPreviewData);
     const nextMode = options.mode === "comments" ? "comments" : options.mode === "article" ? "article" : fullPreviewMode;
     const modeChanged = nextMode !== fullPreviewMode;
+    rememberScroll();
     fullPreviewMode = nextMode;
+    recordHistory(url,nextMode);
     const requestKey = previewCacheKey(url);
     if(previewVote&&previewVote.article!==requestKey)disposePreviewVote();
     if(previewComposer && previewComposer.key!==requestKey)suspendPreviewComposer();
@@ -6808,6 +7063,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   document.addEventListener("visibilitychange", () => {
     if (clockRoot) updateCommentClock();
+    if (currentPreviewData && reading.commentAuto) scheduleCommentRead(document.getElementById(OVERLAY_ID),currentPreviewData);
     const data = currentPreviewData;
     const overlay = document.getElementById(OVERLAY_ID);
     overlay?.toggleAttribute("data-motion-paused", document.hidden);
@@ -7725,11 +7981,33 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
   });
 
+  const readingDefaults={...reading};
+  globalThis.DCBRuntimeSettingsCache?.get?.(readingDefaults,syncReading);
+  globalThis.DCBRuntimeSettingsCache?.onChanged?.addListener((changes,area)=>{
+    if (area!=='sync') return;
+    if (changes.previewEnabled?.newValue===false && previewScrollLock) closePreview();
+    if (Object.keys(readingDefaults).some(key=>changes[key])) {
+      globalThis.DCBRuntimeSettingsCache.get(readingDefaults,values=>{
+        syncReading(values);
+        if (changes.commentTools && currentPreviewData) {
+          document.querySelector('#'+OVERLAY_ID+' .dcbpv-tools')?.remove();
+          updatePreviewComments(currentPreviewData);
+        }
+      });
+    }
+  });
   document.addEventListener("contextmenu", (event) => {
     cancelLitePreview();
     if (!previewEnabled) return;
     const target = liteHoverTarget(event.target);
     if (target && event.shiftKey) return;
+    if (reading.previewLeft && target && event.isTrusted && event.target.closest('.gall_list') &&
+        new URL(target.url).origin===location.origin) {
+      event.preventDefault();
+      event.stopPropagation();
+      location.assign(target.url);
+      return;
+    }
     const url = target?.url || previewUrlFromTarget(event.target);
     if (!url) return;
     event.preventDefault();
