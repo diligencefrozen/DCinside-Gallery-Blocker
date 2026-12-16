@@ -94,9 +94,13 @@ The existing options index and popup layout remain in place. Under **글꼴 · �
 
 **주딱 파딱을 위한 도구** helps gallery owners and deputies review selections in minor, mini and person galleries when native moderation controls are present. Review targets, reason and duration before completing any action on DCInside. Gallery profiles and experimental switches live under **화면 표시 · 읽은 글**. Under **설정 백업 · 복원**, view activity and blocking statistics or opt in to polling one public gallery list per minute, even with no gallery tab open.
 
+The split list and local search exclude pinned notices. Filter titles in the sidebar or close a tab using its own × button. Advanced search filters and saved criteria are under **상세 필터**. The writing toolbar above the editor shows the enabled draft, template, character count and image controls.
+
 Continuous reading, prefetching, search paging, draft formatting and media controls are optional. Alt-click media for pause, DCCon details and local similarity matching. Automatic comparison requires readable pixels. A separate confirmation is required to reread an eligible cross-origin DCInside image.
 
-[Feature guide in Korean](docs/release-7.3.60.2026.md) · [Test coverage and limitations](docs/development-7.3.60.2026.md) · [Privacy](PRIVACY.md)
+Use **주딱 파딱을 위한 사유 양식** to pair a reason with a duration, for example `광고@6시간|도배@1시간`. Drag from a checkbox to select a range. Other additions include per-thread folding, a jump to the next unread reply, separate one-line and warning actions, badge order and colors, and opt-in detailed local snapshots. The image picker can keep the JPEG or PNG format while removing metadata, or rename a file without changing its bytes.
+
+[Item-by-item review in Korean](docs/audit-7.3.60.2026.md) · [Feature guide in Korean](docs/release-7.3.60.2026.md) · [Test coverage and limitations](docs/development-7.3.60.2026.md) · [Privacy](PRIVACY.md)
 
 ## Project Snapshot
 
