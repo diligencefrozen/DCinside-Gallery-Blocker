@@ -26,6 +26,9 @@
          :not([data-dcb-gallery-theme]):is([data-theme=dark], :has(> body.dark),
          :has(> head > #css-darkmode:not([disabled], [media="not all"])))) {
   --dcb-ice-scheme: dark;
+  --dcb-lite-dark-pane: var(--dcb-ice-pane);
+  --dcb-lite-dark-shine: var(--dcb-ice-shine);
+  --dcb-lite-dark-blur: var(--dcb-ice-blur);
   --dcb-ice-ink: #eef5ff;
   --dcb-ice-muted: #b3c6df;
   --dcb-ice-link: #a5caff;
@@ -156,6 +159,10 @@
   backdrop-filter: var(--dcb-ice-blur);
 }
 :root #dcb-preview-lite {
+  /* Lite uses opaque white in light mode, including while loading. */
+  --dcb-ice-pane: var(--dcb-lite-dark-pane, #fff);
+  --dcb-ice-shine: var(--dcb-lite-dark-shine, none);
+  --dcb-ice-blur: var(--dcb-lite-dark-blur, none);
   --lite-bg: var(--dcb-ice-pane);
   --lite-fg: var(--dcb-ice-ink);
   --lite-border: var(--dcb-ice-line);

@@ -57,8 +57,12 @@ test('installed popup and options share the Lite delay, including zero, backup a
   const card = list.locator('#dcb-preview-lite');
   await list.locator('#post').hover();
   assert.equal(await card.evaluate(el=>el.style.getPropertyValue('--dcb-lite-delay')),'500000ms');
-  const liteTheme=()=>card.evaluate(el=>[getComputedStyle(el).colorScheme,getComputedStyle(el).borderRadius]);
-  assert.deepEqual(await liteTheme(),['light','18px']);
+  const liteTheme=()=>card.evaluate(el=>{
+    const style=getComputedStyle(el);
+    return [style.colorScheme,style.borderRadius,style.backgroundColor,style.backgroundImage!=='none',style.backdropFilter!=='none'];
+  });
+  const whiteCard=['light','18px','rgb(255, 255, 255)',false,false];
+  assert.deepEqual(await liteTheme(),whiteCard);
   await list.evaluate(()=>{
     document.documentElement.classList.add('darkmode');
     document.body.classList.add('darkmode');
@@ -68,10 +72,10 @@ test('installed popup and options share the Lite delay, including zero, backup a
     document.head.append(sheet);
   });
   await list.waitForFunction(()=>document.documentElement.dataset.dcbGalleryTheme==='light');
-  assert.deepEqual(await liteTheme(),['light','18px']);
+  assert.deepEqual(await liteTheme(),whiteCard);
   await list.evaluate(()=>document.body.style.backgroundColor='#202328');
   await list.waitForFunction(()=>document.documentElement.dataset.dcbGalleryTheme==='dark');
-  assert.deepEqual(await liteTheme(),['dark','18px']);
+  assert.deepEqual(await liteTheme(),['dark','18px','rgba(23, 36, 55, 0.937)',true,true]);
   const cdp=await context.newCDPSession(list);
   await cdp.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
   assert.deepEqual(await card.evaluate(el=>{
@@ -82,7 +86,7 @@ test('installed popup and options share the Lite delay, including zero, backup a
   await cdp.detach();
   await list.evaluate(()=>document.body.style.backgroundColor='white');
   await list.waitForFunction(()=>document.documentElement.dataset.dcbGalleryTheme==='light');
-  assert.deepEqual(await liteTheme(),['light','18px']);
+  assert.deepEqual(await liteTheme(),whiteCard);
   await slider(options).press('Home');
   await synced(0);
   assert.equal(await stored(),0);
@@ -110,6 +114,7 @@ test('installed popup and options share the Lite delay, including zero, backup a
     await list.locator('#post').evaluate((link,no)=>{link.href='/board/view/?id=codex_fixture&no='+no;},no);
     await list.locator('#post').hover();
     await card.locator('.dcb-lite-article').filter({hasText:'Article '+no}).waitFor();
+    assert.deepEqual(await liteTheme(),whiteCard);
   }
   const reads=await worker.evaluate(()=>articleReads);
   assert.deepEqual(reads.map(entry=>entry.no),['1','2','3']);
