@@ -1087,6 +1087,7 @@
 </style>
 <link rel="stylesheet" href="../shared/reading-settings.css">
 <link rel="stylesheet" href="../shared/preview-lite-delay.css">
+<link rel="stylesheet" href="feature-discovery.css">
 </head>
 <body>
 <main class="options-shell">
@@ -1113,6 +1114,91 @@
   <section class="card" id="settingsIntro" style="align-items:center;text-align:center">
     <h1>디시갤 차단기 설정</h1>
     <div class="settings-search" role="search"></div>
+    <div id="discover" role="region" aria-labelledby="discoverTitle">
+      <div class="discover-head">
+        <h2 id="discoverTitle">새 기능 둘러보기</h2>
+        <button type="button" id="discoverMore" aria-expanded="false" aria-controls="discoverIndex">모두 보기</button>
+      </div>
+      <div class="discover-grid">
+        <div class="discover-item">
+          <button type="button" data-jump="previewSplit" aria-label="분할 미리보기 상세 설정">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM10 4v16M6 9h1m-1 4h1"/></svg>
+            <span><span class="discover-name">분할 미리보기</span><small id="previewSplitHint" data-on="글 목록에서 제목을 우클릭하세요">넓은 화면에서 목록과 본문을 나란히</small></span>
+          </button>
+          <label class="switch"><input type="checkbox" data-quick="previewSplit" aria-label="분할 미리보기 빠른 설정" aria-describedby="previewSplitHint"><span class="slider"></span></label>
+        </div>
+        <div class="discover-item">
+          <button type="button" data-jump="commentTools" aria-label="댓글 검색 상세 설정">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 18l-4 3V7q0-3 3-3h12q3 0 3 3v8q0 3-3 3H7ZM8 9h8m-8 4h5"/></svg>
+            <span><span class="discover-name">댓글 검색</span><small id="commentToolsHint" data-on="미리보기 댓글 위에서 검색하세요">미리보기에서 글쓴이·이미지별로 찾기</small></span>
+          </button>
+          <label class="switch"><input type="checkbox" data-quick="commentTools" aria-label="댓글 검색 빠른 설정" aria-describedby="commentToolsHint"><span class="slider"></span></label>
+        </div>
+        <div class="discover-item">
+          <button type="button" data-jump="boardSearch" aria-label="목록 검색 상세 설정">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6"/></svg>
+            <span><span class="discover-name">목록 검색</span><small id="boardSearchHint" data-on="목록 위의 ‘검색 · 정렬’을 펼치세요">불러온 글을 제목·닉네임·IP로 찾기</small></span>
+          </button>
+          <label class="switch"><input type="checkbox" data-quick="boardSearch" aria-label="목록 검색 빠른 설정" aria-describedby="boardSearchHint"><span class="slider"></span></label>
+        </div>
+        <div class="discover-item">
+          <button type="button" data-jump="writeDrafts" aria-label="글 임시 저장 상세 설정">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1 1-5Zm10-10 4 4M13 21h8"/></svg>
+            <span><span class="discover-name">글 임시 저장</span><small id="writeDraftsHint" data-on="글쓰기의 ‘임시 글 관리’에서 복원·삭제">기기에 자동 저장 · 등록 후에도 유지</small></span>
+          </button>
+          <label class="switch"><input type="checkbox" data-quick="writeDrafts" aria-label="글 임시 저장 빠른 설정" aria-describedby="writeDraftsHint"><span class="slider"></span></label>
+        </div>
+      </div>
+      <button type="button" id="discoverPreview" data-jump="previewEnabled" hidden>분할 보기·댓글 검색은 페이지 미리보기를 켜야 쓸 수 있어요 →</button>
+      <div id="discoverIndex" style="display:none">
+        <div>
+          <h3>글 읽기와 탐색</h3>
+          <div class="discover-links">
+            <button type="button" data-jump="previewTabs">최근 글 탭</button>
+            <button type="button" data-jump="previewContinuous">연속 읽기</button>
+            <button type="button" data-jump="boardBookmarks">북마크</button>
+            <button type="button" data-jump="boardKeys">단축키</button>
+            <button type="button" data-jump="automaticSearch">검색 결과 더 읽기</button>
+            <button type="button" data-jump="commentAuto">댓글 자동 갱신</button>
+            <button type="button" data-jump="libraryQuery">기록 검색</button>
+          </div>
+        </div>
+        <div>
+          <h3>목록과 차단</h3>
+          <div class="discover-links">
+            <button type="button" data-jump="refreshDeltas">댓글·추천 변화</button>
+            <button type="button" data-jump="refreshKeywords">키워드 알림</button>
+            <button type="button" data-jump="conditionalEnabled">조건부 차단</button>
+            <button type="button" data-jump="similarImages">유사 이미지 차단</button>
+            <button type="button" data-jump="managerTools">주딱 파딱을 위한 도구</button>
+          </div>
+        </div>
+        <div>
+          <h3>글쓰기와 미디어</h3>
+          <div class="discover-links">
+            <button type="button" data-jump="writeTemplate">글 양식</button>
+            <button type="button" data-jump="writeGuard">작성 중 이탈 확인</button>
+            <button type="button" data-jump="writeImages">WebP 변환</button>
+            <button type="button" data-jump="mediaTools">이미지 모아 보기</button>
+            <button type="button" data-jump="gifControl">GIF 재생</button>
+            <button type="button" data-jump="dcconInfo">디시콘 정보</button>
+          </div>
+        </div>
+        <div>
+          <h3>내 화면과 기록</h3>
+          <div class="discover-links">
+            <button type="button" data-jump="screenFocus">집중 모드</button>
+            <button type="button" data-jump="profileId">갤러리별 설정</button>
+            <button type="button" data-jump="favoriteChoice">설정 즐겨찾기</button>
+            <button type="button" data-jump="historyDays">활동량·차단 통계</button>
+            <button type="button" data-jump="backgroundMonitor">백그라운드 모니터링</button>
+            <button type="button" data-jump="saveSnapshot">설정 스냅샷</button>
+            <button type="button" data-jump="settingsMotion">모션</button>
+            <button type="button" data-jump="labControls">실험 기능</button>
+          </div>
+        </div>
+      </div>
+    </div>
   </section>
 
 
@@ -2475,6 +2561,7 @@
 <script src="backup-review.js"></script>
 <script src="rule-editor.js"></script>
 <script src="settings-motion.js"></script>
+<script src="feature-discovery.js"></script>
 <script src="options.js"></script>
 <script src="gallery-profiles.js"></script>
 <script src="../../shared/block-stats-history.js"></script>

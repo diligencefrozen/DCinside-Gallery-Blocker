@@ -4,14 +4,18 @@
   const popup = root.hasAttribute('data-open-options');
   // Index labels only. Never scan editable text, saved rules or memo lists.
   const entries = [
+    ['discover','새 기능 둘러보기','빠른 설정 신규 기능 모음'],
+    ['ruleName','차단 규칙 만들기','조건부 차단 조합 예외 테스트'],
+    ['imageQuality','이미지 변환 품질','WebP 사진 압축'],
+    ['savePreferences','상세 설정까지 저장','스냅샷 백업 복원'],
     ['searchCache','검색 페이지 임시 저장','같은 탭에서 다시 여는 검색 결과를 최대 5페이지, 1분간 재사용합니다.'],
     ['automaticSearch','스크롤로 검색 결과 더 읽기','자동 새로고침·부분 이동·이어 붙이기를 켜면 목록 끝에서 다음 페이지를 불러옵니다.'],
     ['appendSearch','검색 결과 이어 붙이기','부분 페이지'],
     ['writeGuard','작성 중 이탈 확인','글쓰기 및 업로드 준비'],
     ['draftFormat','임시 글 기본 서식 복원','게시글 임시 저장을 켜면 글자 강조·목록·문단도 보관합니다. 파일·링크 주소·스타일은 제외합니다.'],
-    ['writeDrafts','게시글 임시 저장','글쓰기 및 업로드 준비'],
+    ['writeDrafts','게시글 임시 저장','글쓰기 자동 저장 초안 임시저장 업로드 준비'],
     ['writeCount','글자 수 표시','글쓰기 및 업로드 준비'],
-    ['writeTemplate','글 양식 및 문구 사용','글쓰기 및 업로드 준비'],
+    ['writeTemplate','글 양식 및 문구 사용','글쓰기 및 업로드 준비 템플릿'],
     ['writeImages','이미지 WebP 변환 도구','글쓰기 및 업로드 준비'],
     ['imageRandom','변환 파일명 무작위 변경','글쓰기 및 업로드 준비'],
     ['libraryQuery','북마크와 열람 기록 검색','분류 로컬'],
@@ -32,7 +36,7 @@
     ['providerColor','통신사 배지 색상','예시 #6085ed'],
     ['badgeOrder','사용자 배지 순서','아이디,통신사,메모를 원하는 순서로 입력하세요. 비우면 기본 순서를 사용합니다.'],
     ['badgeFirst','도구 맨 앞에 아이디 배지 표시','화면 및 갤러리 프로필'],
-    ['boardSearch','불러온 목록에서 검색','목록 검색과 갤러리 관리'],
+    ['boardSearch','불러온 목록에서 검색','목록 검색과 갤러리 관리 제목 닉네임 IP UID 정렬'],
     ['boardBookmarks','분류별 북마크','목록 검색과 갤러리 관리'],
     ['similarImages','유사 이미지 차단','Alt+클릭으로 등록합니다. 이 갤러리에서 브라우저가 픽셀을 읽을 수 있는 이미지끼리 자동으로 비교합니다.'],
     ['dcconInfo','디시콘 정보 표시','디시콘을 Alt+클릭하면 확인할 수 있는 패키지 번호와 출처를 표시합니다.'],
@@ -54,11 +58,11 @@
     ['previewNoMedia','미리보기 본문의 미디어 숨기기','게시글 탐색 및 댓글'],
     ['previewWide','넓은 미리보기','게시글 탐색 및 댓글'],
     ['previewRemember','탭 안에서 글별 스크롤 위치 기억','게시글 탐색 및 댓글'],
-    ['previewSplit','분할 화면과 무작위 탐색','게시글 탐색 및 댓글'],
+    ['previewSplit','분할 화면과 무작위 탐색','분할 미리보기 목록과 본문 나란히 게시글 탐색 및 댓글'],
     ['previewPrefetch','다음 글 본문 미리 읽기','글 끝에 가까워지면 다음 글 1개를 라이트 요청 제한 안에서 읽습니다.'],
     ['previewContinuous','연속 읽기','글 끝에서 잠시 멈춘 뒤 아래로 한 번 더 스크롤하면 다음 글을 엽니다.'],
     ['previewTabs','최근 글 탭 표시','게시글 탐색 및 댓글'],
-    ['commentTools','댓글 검색·필터와 긴 댓글 접기','게시글 탐색 및 댓글'],
+    ['commentTools','댓글 검색·필터와 긴 댓글 접기','미리보기 글쓴이 이미지 디시콘 스레드 답글 접기 읽지 않은 새 댓글 게시글 탐색 및 댓글'],
     ['commentAuto','댓글 자동 갱신','게시글 탐색 및 댓글'],
     ['refreshDeltas','댓글·추천 증가와 급상승 표시','목록 변경 및 알림'],
     ['refreshRate','최근 분당 새 글 수','목록 변경 및 알림'],
@@ -117,14 +121,21 @@
   const input = document.createElement('input');
   input.type = 'search';
   input.autocomplete = 'off';
-  input.placeholder = '설정 검색';
+  input.placeholder = popup ? '설정 검색' : '설정 검색   예) 분할 미리보기, 키워드 알림';
   input.setAttribute('aria-label', '설정 검색');
   const results = document.createElement('div');
   const status = document.createElement('span');
   status.setAttribute('role','status');
   root.append(input, status, results);
 
+  if (!popup) {
+    document.getElementById('discover')?.addEventListener('click', event => {
+      const button = event.target.closest('[data-jump]');
+      if (button) choose(button.dataset.jump);
+    });
+  }
   function focusSetting(id) {
+    if (id === 'discover') DCBFeatureDiscovery.expand(true);
     const target = document.getElementById(id);
     if (!target) return;
     for (let parent = target.parentElement; parent; parent = parent.parentElement) {

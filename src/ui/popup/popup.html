@@ -1143,6 +1143,9 @@
   .media-risk-status{min-height:14px;color:#9dd6a5;font-size:9.8px;line-height:1.35;text-align:right}
 
 #dcbestStatus:empty { display:none; }
+  .popup-heading{display:flex;align-items:center;justify-content:space-between}
+  .popup-heading a{font-size:13px;color:#a4c5ff;text-decoration:none;line-height:26px}
+  .popup-heading a:is(:hover,:focus-visible){color:var(--light);text-decoration:underline;text-underline-offset:3px}
 </style>
 <link rel="stylesheet" href="../shared/reading-settings.css">
 <style>
@@ -1182,7 +1185,10 @@
 </head>
 <body>
 <main class="popup-main">
-  <h1>디시갤 차단기</h1>
+  <div class="popup-heading">
+    <h1>디시갤 차단기</h1>
+    <a href="../options/options.html#discover" target="_blank" rel="noopener">새 기능 둘러보기 <span aria-hidden="true">↗</span></a>
+  </div>
 
   <section class="block-summary-card" aria-label="차단 현황">
     <div class="block-summary-head">

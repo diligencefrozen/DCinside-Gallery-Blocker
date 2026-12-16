@@ -2136,6 +2136,7 @@ function displayOptionalControl(input, value) {
   }
   if (input.type === 'checkbox') {
     input.checked = value === true;
+    DCBFeatureDiscovery.sync(input);
   } else {
     input.value = validOptionalValue(input,value) ? value : BACKUP_DEFAULTS[input.id];
   }
@@ -2422,7 +2423,10 @@ function applyOptionsSettings(conf = {}, { refreshAsync = true } = {}) {
   if (hideImgCommentEl) hideImgCommentEl.checked = !!hideImgComment;
   if (hideDcconEl) hideDcconEl.checked = !!hideDccon;
   if (hideTextConEl) hideTextConEl.checked = !!hideTextCon;
-  if (previewEnabledEl) previewEnabledEl.checked = !!previewEnabled;
+  if (previewEnabledEl) {
+    previewEnabledEl.checked = !!previewEnabled;
+    DCBFeatureDiscovery.sync(previewEnabledEl);
+  }
   if (previewLiteEnabledEl) {
     previewLiteEnabledEl.checked = previewLiteEnabled !== false;
     previewLiteEnabledEl.disabled = previewEnabled === false;
@@ -2593,6 +2597,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     if (changes.previewEnabled && previewLiteEnabledEl) previewLiteEnabledEl.disabled = changes.previewEnabled.newValue === false;
     if (changes.previewEnabled && previewEnabledEl) {
       previewEnabledEl.checked = changes.previewEnabled.newValue !== false;
+      DCBFeatureDiscovery.sync(previewEnabledEl);
     }
 
     if (changes.readPostsHighlightEnabled) {
