@@ -7,7 +7,7 @@ const sourceRoot=process.env.DCB_EXTENSION_ROOT||path.join(__dirname,'..');
 const source = fs.readFileSync(path.join(sourceRoot, 'src/content/core/content_script.js'), 'utf8');
 const previewSource = source.slice(source.indexOf('(function dcBlockPostPreview(){')).replace(/\}\)\(\);\s*$/, `
   window.previewPerfTest = { openPreview, closePreview, previewPerformanceSnapshot, previewCacheKey,
-    writePreviewCache, schedulePreviewOpen, cancelScheduledPreview };
+    writePreviewCache, expirePreviewCaches, liteCache, cache, schedulePreviewOpen, cancelScheduledPreview };
 })();`);
 
 function articleUrl(id, no, suffix = '') {
@@ -291,6 +291,19 @@ function articleUrl(id, no, suffix = '') {
       return window.previewPerfTest.previewPerformanceSnapshot().cacheSize;
     });
     assert.equal(cappedSize, 32, 'preview cache remains bounded');
+    const budget = await page.evaluate(() => {
+      const {cache,liteCache,writePreviewCache,expirePreviewCaches}=window.previewPerfTest;
+      for(let i=0;i<24;i++){
+        const url='https://gall.dcinside.com/board/view/?id=cap&no='+i;
+        writePreviewCache(url,{url, articleHTML:'x'.repeat(256*1024)});
+      }
+      const bytes=Array.from(cache.values()).reduce((n,entry)=>n+entry.bytes,0);
+      for(const entry of cache.values())entry.time=0;
+      liteCache.set('expired',{time:0});
+      expirePreviewCaches();
+      return [bytes,cache.size,liteCache.size];
+    });
+    assert.deepEqual(budget,[8*1024*1024,0,0],'large previews stay within budget and idle entries expire');
 
     console.log('Preview performance checks passed: canonical LRU cache, shared in-flight request, stale guard, delegated activation coalescing, OFF/dynamic/close lifecycle.');
   } finally {

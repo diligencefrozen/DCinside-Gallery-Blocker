@@ -12,15 +12,19 @@
   --dcb-ice-field: #ffffffb8;
   --dcb-ice-line: #789acc4d;
   --dcb-ice-selected: #d5e6ff;
-  --dcb-ice-dim: #12244066;
+  --dcb-ice-dim: #748298eb;
   --dcb-ice-shine: linear-gradient(123deg, #ffffffb8, transparent 58%, #b3d5ff24);
   --dcb-ice-edge: inset 0 1px #fff, inset 1px 0 #ffffffa8, inset 0 -1px #ffffff75, 0 5px 16px #233e6712;
   --dcb-ice-cap: inset 0 1px #fff, 0 1px 4px #29497414;
   --dcb-ice-blue: linear-gradient(145deg, #3572dc, #3154d9);
-  --dcb-ice-blur: blur(18px) saturate(135%);
+  --dcb-ice-blur: blur(8px);
 }
 
-:root:is(.darkmode, [data-theme="dark"], :has(> body:is(.dark, .darkmode)), :has(#css-darkmode, style[data-dcb-night])) {
+/* DC sometimes leaves .darkmode on a light page. Prefer the bridge's rendered
+   theme. Only use explicit page markers while the bridge is starting. */
+:root:is([data-dcb-gallery-theme=dark], :has(> head > style[data-dcb-night]),
+         :not([data-dcb-gallery-theme]):is([data-theme=dark], :has(> body.dark),
+         :has(> head > #css-darkmode:not([disabled], [media="not all"])))) {
   --dcb-ice-scheme: dark;
   --dcb-ice-ink: #eef5ff;
   --dcb-ice-muted: #b3c6df;
@@ -32,7 +36,7 @@
   --dcb-ice-field: #b4d9ff14;
   --dcb-ice-line: #b3d4ff38;
   --dcb-ice-selected: #304d79;
-  --dcb-ice-dim: #03091599;
+  --dcb-ice-dim: #182336eb;
   --dcb-ice-shine: linear-gradient(128deg, #d4ebff12, transparent 50%, #739fff08);
   --dcb-ice-edge: inset 0 1px #dfefff59, inset 1px 0 #c0dfff25, inset -1px 0 #aacfff20, inset 0 -1px #d6e7ff18, 0 6px 18px #02071338;
   --dcb-ice-cap: inset 0 1px #ebf7ff40, inset 1px 0 #def1ff1a, inset 0 -1px #c8e3ff14, 0 3px 8px #06112426;
@@ -57,8 +61,9 @@
   --dcbpv-link: var(--dcb-ice-link) !important;
   --dcbpv-line: var(--dcb-ice-line) !important;
   --dcbpv-danger: var(--dcb-ice-danger) !important;
+  /* A solid scrim avoids repainting a viewport-sized blur while scrolling. */
   background: var(--dcb-ice-dim);
-  backdrop-filter: var(--dcb-ice-blur);
+  backdrop-filter: none;
 }
 
 :root #dcb-preview-overlay :is(.dcbpv-panel, .dcbpv-list-pane) {

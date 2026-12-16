@@ -59,7 +59,18 @@ test('installed popup and options share the Lite delay, including zero, backup a
   assert.equal(await card.evaluate(el=>el.style.getPropertyValue('--dcb-lite-delay')),'500000ms');
   const liteTheme=()=>card.evaluate(el=>[getComputedStyle(el).colorScheme,getComputedStyle(el).borderRadius]);
   assert.deepEqual(await liteTheme(),['light','18px']);
-  await list.evaluate(()=>document.body.classList.add('darkmode'));
+  await list.evaluate(()=>{
+    document.documentElement.classList.add('darkmode');
+    document.body.classList.add('darkmode');
+    document.body.style.backgroundColor='#fff';
+    const sheet=document.createElement('style');
+    sheet.id='css-darkmode';sheet.media='not all';sheet.textContent='body{background:black}';
+    document.head.append(sheet);
+  });
+  await list.waitForFunction(()=>document.documentElement.dataset.dcbGalleryTheme==='light');
+  assert.deepEqual(await liteTheme(),['light','18px']);
+  await list.evaluate(()=>document.body.style.backgroundColor='#202328');
+  await list.waitForFunction(()=>document.documentElement.dataset.dcbGalleryTheme==='dark');
   assert.deepEqual(await liteTheme(),['dark','18px']);
   const cdp=await context.newCDPSession(list);
   await cdp.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
@@ -69,7 +80,9 @@ test('installed popup and options share the Lite delay, including zero, backup a
   }),['none','none','rgb(35, 53, 79)']);
   await cdp.send('Emulation.setEmulatedMedia',{features:[]});
   await cdp.detach();
-  await list.evaluate(()=>document.body.classList.remove('darkmode'));
+  await list.evaluate(()=>document.body.style.backgroundColor='white');
+  await list.waitForFunction(()=>document.documentElement.dataset.dcbGalleryTheme==='light');
+  assert.deepEqual(await liteTheme(),['light','18px']);
   await slider(options).press('Home');
   await synced(0);
   assert.equal(await stored(),0);

@@ -34,7 +34,11 @@ for(const [engine,type] of Object.entries({chromium,firefox}))test(engine+' prev
   await page.getByRole('button',{name:'닫기',exact:true}).click();
   assert.equal(await page.locator('#dcb-preview-overlay').count(),0);
   for(const theme of ['light','dark']){
-    await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;ux.renderPreview(post,{commentsPending:true})},theme);
+    await page.evaluate(theme=>{
+      document.documentElement.classList.add('darkmode'); // Also present on light DC pages.
+      document.documentElement.dataset.theme=theme;
+      ux.renderPreview(post,{commentsPending:true});
+    },theme);
     await page.waitForSelector('.dcbpv-status-card');
     assert.equal(await page.locator('iframe').count(),0,'loading presentation must not wake the composer');
     const surface=await page.locator('.dcbpv-panel').evaluate(panel=>({

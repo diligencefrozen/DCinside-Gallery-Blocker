@@ -56,7 +56,7 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
       await page.clock.runFor(1400);
       assert.equal(await card.getAttribute('data-mode'), mode);
       assert.equal(await card.getAttribute('data-ready'), '1');
-      assert.equal(await card.locator('.dcb-lite-expand').count(),1);
+      assert.equal(await card.locator('.dcb-lite-expand').count(),0);
       assert.deepEqual(await card.locator('.dcbpv-comment-badge').allTextContents(),['글쓴이']);
       const text = await card.innerText();
       assert.match(text, /Article fixture/);
@@ -116,12 +116,10 @@ for (const engine of [chromium,firefox]) test(engine.name()+' full and Lite prev
     const overlay = page.locator('#dcb-preview-overlay');
     await page.mouse.move(1,1);
     await hover('#nestedtitle b','article');
-    await card.locator('.dcb-lite-expand').click();
-    await page.clock.runFor(2000);
-    assert.equal(await overlay.getAttribute('data-mode'),'article');
-    assert.match(await overlay.innerText(),/Article text/);
-    assert.equal(await card.count(),0);
+    assert.doesNotMatch(await card.innerText(),/전체 미리보기/);
     await page.keyboard.press('Escape');
+    assert.equal(await overlay.count(),0);
+    assert.equal(await card.count(),0);
     for(const selector of ['#title','#comments .reply_num','#nestedcomment']){
       assert.equal(await page.locator(selector).evaluate(el=>el.dispatchEvent(new MouseEvent('contextmenu',
         {button:2,bubbles:true,cancelable:true,shiftKey:true}))),true,'Shift preserves the browser menu');

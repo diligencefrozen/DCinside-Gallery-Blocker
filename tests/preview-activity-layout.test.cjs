@@ -47,6 +47,7 @@ async function fixture(type, token = true, heavy = false) {
     window.DCBRuntimeSettingsCache = {get:get(sync),onChanged:chrome.storage.onChanged};
   }, {token,heavy});
   await page.addStyleTag({content:read('src/content/appearance/writer-layout.css')});
+  if (!baseline) await page.addStyleTag({content:read('src/content/appearance/ice-glass.css')});
   if (!baseline || execFileSync('git',['ls-tree','--name-only',baseline,'src/shared/settings-schema.js']).length) {
     await page.addScriptTag({content:read('src/shared/settings-schema.js')});
   }

@@ -102,8 +102,7 @@
       document.querySelector(".view_content"),
       document.querySelector(".gall_listwrap"),
       document.querySelector(".wrap_inner"),
-      document.querySelector(".dcwrap"),
-      document.querySelector("#top")
+      document.querySelector(".dcwrap")
     ].filter(Boolean);
 
     let darkVotes = 0;
@@ -125,25 +124,26 @@
       return true;
     }
 
+    const rootColor = luminance(parseRgb(window.getComputedStyle(document.documentElement).backgroundColor));
+    if (rootColor !== null && (rootColor <= 90 || rootColor >= 180)) return rootColor <= 90;
     return null;
   }
 
-  function readCurrentThemeState() {
-    // The visible page colors are the most reliable signal after toggling.
-    // Some pages keep the theme button text as
-    // "야간모드" even after the page has visibly switched to Dark.
-    const byVisibleColor = getVisibleThemeState();
-    if (typeof byVisibleColor === "boolean") return byVisibleColor;
-
-    const byToggle = getToggleHintState();
-    if (typeof byToggle === "boolean") return byToggle;
-
-    // Do not trust html.darkmode by itself. On some DC pages it exists while the page is visibly Light.
-    return false;
+  function readGalleryTheme() {
+    // DC can retain html.darkmode and a disabled stylesheet on a light page.
+    const visible = getVisibleThemeState();
+    if (visible !== null) return { isDark: visible, source: "visible-color" };
+    const toggle = getToggleHintState();
+    if (toggle !== null) return { isDark: toggle, source: "page-toggle" };
+    const marker = document.documentElement.dataset.theme;
+    if (marker === "dark" || marker === "light" || document.body?.classList.contains("dark")) {
+      return { isDark: marker !== "light", source: "page-marker" };
+    }
+    return { isDark: false, source: "fallback-light" };
   }
 
   function isDark() {
-    return readCurrentThemeState();
+    return readGalleryTheme().isDark;
   }
 
   function canAttemptPageThemeToggle() {
@@ -168,47 +168,37 @@
     return true;
   }
 
-  function detectSource() {
-    if (typeof getVisibleThemeState() === "boolean") return "visible-color";
-    if (typeof getToggleHintState() === "boolean") return "page-toggle";
-    return "fallback-light";
-  }
-
-  function statePayload() {
+  function statePayload(theme = readGalleryTheme()) {
     return {
       available: !!getPageThemeToggle() || canAttemptPageThemeToggle(),
-      isDark: isDark(),
+      ...theme,
       isApplying: applying,
-      source: detectSource(),
       url: location.href
     };
   }
 
-  function rememberState() {
-    chrome.storage.local.set({
-      [LAST_STATE_KEY]: {
-        isDark: isDark(),
-        source: detectSource(),
-        url: location.href,
-        updatedAt: Date.now()
-      }
-    });
+  let lastSignal;
+  function rememberState(force = true) {
+    const theme = readGalleryTheme();
+    const root = document.documentElement;
+    const signal = theme.isDark ? "dark" : "light";
+    if (root.dataset.dcbGalleryTheme !== signal) root.dataset.dcbGalleryTheme = signal;
+    if (force || lastSignal !== signal) {
+      lastSignal = signal;
+      chrome.storage.local.set({
+        [LAST_STATE_KEY]: { ...theme, url: location.href, updatedAt: Date.now() }
+      });
+    }
+    return theme;
   }
 
   async function waitForDesiredState(desired, timeout = 1800) {
     const started = Date.now();
     while (Date.now() - started < timeout) {
-      // Re-check actual rendered colors first. This prevents the popup toggle
-      // from bouncing back when the page button text lags behind.
-      const byVisibleColor = getVisibleThemeState();
-      if (typeof byVisibleColor === "boolean" && byVisibleColor === desired) return true;
-
       if (isDark() === desired) return true;
       await sleep(50);
     }
 
-    const byVisibleColor = getVisibleThemeState();
-    if (typeof byVisibleColor === "boolean") return byVisibleColor === desired;
     return isDark() === desired;
   }
 
@@ -232,9 +222,7 @@
         await waitForDesiredState(desired);
       }
 
-      rememberState();
-
-      const payload = statePayload();
+      const payload = statePayload(rememberState());
       payload.requestedState = desired;
       payload.clicked = clicked;
 
@@ -254,12 +242,22 @@
 
   function syncManualThemeToggle() {
     window.clearTimeout(manualSyncTimer);
-    manualSyncTimer = window.setTimeout(rememberState, 120);
+    manualSyncTimer = window.setTimeout(() => rememberState(false), 60);
   }
 
   function observeThemeSignals() {
     const observer = new MutationObserver(syncManualThemeToggle);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style"] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+    if (document.head) {
+      const sheets = new MutationObserver(records => {
+        if (records.some(r => r.target.id === "css-darkmode" ||
+          [...r.addedNodes, ...r.removedNodes].some(n => n.id === "css-darkmode"))) rememberState(false);
+      });
+      sheets.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ["media", "disabled", "href", "id"] });
+      document.head.addEventListener("load", e => {
+        if (e.target.tagName === "LINK" && e.target.rel === "stylesheet") syncManualThemeToggle();
+      }, true);
+    }
 
     if (document.body) {
       observer.observe(document.body, { attributes: true, attributeFilter: ["class", "style"] });
@@ -270,8 +268,7 @@
     if (!message || (message.type !== MESSAGE_GET && message.type !== MESSAGE_SET)) return false;
 
     if (message.type === MESSAGE_GET) {
-      rememberState();
-      sendResponse(statePayload());
+      sendResponse(statePayload(rememberState()));
       return true;
     }
 

@@ -192,16 +192,42 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const key = previewCacheKey(url);
     cache.delete(key);
     const bytes = 2 * ((data.articleHTML?.length || 0) + (data.commentsHTML?.length || 0) + (data.writerHTML?.length || 0));
-    if (bytes > 16 * 1024 * 1024) return;
+    const byteLimit = 8 * 1024 * 1024;
+    if (bytes > byteLimit) return;
     cache.set(key, { time, data, bytes });
-    while (cache.size > CACHE_MAX_ENTRIES) cache.delete(cache.keys().next().value);
-    let size = 0;
-    for (const entry of cache.values()) size += entry.bytes || 0;
-    while (size > 16 * 1024 * 1024) {
-      const oldest = cache.keys().next().value;
-      size -= cache.get(oldest).bytes || 0;
-      cache.delete(oldest);
+    trimPreviewCache(cache, CACHE_MAX_ENTRIES, byteLimit);
+  }
+
+  // Both readers share one expiry timer. An idle gallery must release old
+  // snapshots even if the user never opens those particular posts again.
+  let cacheExpiryTimer = 0;
+  function expirePreviewCaches() {
+    cacheExpiryTimer = 0;
+    const now = Date.now();
+    let next = Infinity;
+    for (const store of [cache, liteCache]) {
+      for (const [key, entry] of store) {
+        const expires = entry.time + CACHE_TTL;
+        if (expires <= now) store.delete(key);
+        else next = Math.min(next, expires);
+      }
     }
+    if (next !== Infinity) cacheExpiryTimer = setTimeout(expirePreviewCaches, next - now);
+    else {
+      commentRowIndexes.clear();
+      commentIndexBytes = 0;
+    }
+  }
+
+  function trimPreviewCache(store, limit, byteLimit) {
+    let size = 0;
+    for (const entry of store.values()) size += entry.bytes;
+    while (store.size && (size > byteLimit || store.size > limit)) {
+      const oldest = store.keys().next().value;
+      size -= store.get(oldest).bytes;
+      store.delete(oldest);
+    }
+    if (!cacheExpiryTimer) cacheExpiryTimer = setTimeout(expirePreviewCaches, CACHE_TTL);
   }
 
   function clearPreviewLoadingTimer(){
@@ -334,6 +360,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (document.getElementById(STYLE_ID)) return;
     const style = document.createElement("style");
     style.id = STYLE_ID;
+    const galleryDark = 'html:is([data-dcb-gallery-theme=dark], :has(> head > style[data-dcb-night]), :not([data-dcb-gallery-theme]):is([data-theme=dark], :has(> body.dark), :has(> head > #css-darkmode:not([disabled], [media="not all"]))))';
     style.textContent = `
       #${OVERLAY_ID}{--dcbpv-page:#fbfcfe;--dcbpv-surface:#f1f5f9;--dcbpv-line:#d8e0ea;--dcbpv-text:#253047;--dcbpv-muted:#526176;--dcbpv-link:#3158a6}
       #${OVERLAY_ID}{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(2,6,23,.46);backdrop-filter:blur(5px);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light}
@@ -487,7 +514,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${OVERLAY_ID} .dcbpv-quick .dcbpv-nav-count{max-width:calc(var(--qm-launch) - 6px);font-size:10px}
       #${OVERLAY_ID} .dcbpv-navigator:not(.dcbpv-quick) .dcbpv-qm-icon,#${OVERLAY_ID} .dcbpv-quick .dcbpv-nav-legacy{display:none!important}
       #${OVERLAY_ID} .dcbpv-quick:hover,#${OVERLAY_ID} .dcbpv-quick:focus-within{opacity:1!important}
-      html:is(.darkmode,:has(>body.darkmode),:has(#css-darkmode),[data-theme=dark],:has(>body.dark)) #${OVERLAY_ID} .dcbpv-quick{--qm-bg:#202226;--qm-fg:#e2e5e9;--qm-border:#3a3d44;--qm-hover:#30343b;--qm-active:#263b59;--qm-accent:#a3c4ff;--qm-shadow:0 4px 18px #0005}
+      ${galleryDark} #${OVERLAY_ID} .dcbpv-quick{--qm-bg:#202226;--qm-fg:#e2e5e9;--qm-border:#3a3d44;--qm-hover:#30343b;--qm-active:#263b59;--qm-accent:#a3c4ff;--qm-shadow:0 4px 18px #0005}
 
       #${OVERLAY_ID} .dcbpv-html img,#${OVERLAY_ID} .dcbpv-html video,#${OVERLAY_ID} .dcbpv-html iframe{max-width:100%!important;width:auto!important;height:auto!important;border:0;vertical-align:top;object-fit:contain}
       #${OVERLAY_ID} .dcbpv-html img,#${OVERLAY_ID} .dcbpv-html video{display:block;margin:10px auto;border-radius:10px}
@@ -638,7 +665,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       @keyframes dcbpv-load-orbit{to{transform:rotate(360deg)}}
       @keyframes dcbpv-load-halo{0%,100%{transform:scale(.94);opacity:.6}50%{transform:scale(1.04);opacity:1}}
       @keyframes dcbpv-load-shimmer{0%{transform:translateX(-100%)}75%,100%{transform:translateX(100%)}}
-      html:is(.darkmode, [data-theme="dark"], :has(> body:is(.dark, .darkmode)), :has(#css-darkmode, style[data-dcb-night])) #${OVERLAY_ID} .dcbpv-loading-panel{--dcbpv-load-a:#818cf8;--dcbpv-load-b:#22d3ee;--dcbpv-load-c:#c084fc;--dcbpv-load-shine:#ffffff16}
+      ${galleryDark} #${OVERLAY_ID} .dcbpv-loading-panel{--dcbpv-load-a:#818cf8;--dcbpv-load-b:#22d3ee;--dcbpv-load-c:#c084fc;--dcbpv-load-shine:#ffffff16}
       #${OVERLAY_ID}[data-motion-paused] :is(.dcbpv-load-ring,.dcbpv-load-halo),#${OVERLAY_ID}[data-motion-paused] :is(.dcbpv-load-track,.dcbpv-load-skeleton i)::after{animation-play-state:paused!important}
       @media(prefers-reduced-motion:reduce){#${OVERLAY_ID} :is(.dcbpv-load-ring,.dcbpv-load-halo),#${OVERLAY_ID} :is(.dcbpv-load-track,.dcbpv-load-skeleton i)::after{animation:none!important}#${OVERLAY_ID} .dcbpv-load-track::after{transform:translateX(70%)}#${OVERLAY_ID} .dcbpv-load-skeleton i::after{display:none}}
       @media(max-height:420px){#${OVERLAY_ID} .dcbpv-load-stage{gap:12px;padding:14px}#${OVERLAY_ID} .dcbpv-load-mark{width:52px;height:52px}#${OVERLAY_ID} .dcbpv-load-skeleton{display:none}}
@@ -669,7 +696,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       @media(max-width:540px){#${OVERLAY_ID}{padding:8px}#${OVERLAY_ID} .dcbpv-panel{--dcbpv-thread-indent:20px;height:min(96dvh,100%);border-radius:8px}#${OVERLAY_ID} .dcbpv-header{padding:18px 14px}#${OVERLAY_ID} .dcbpv-title{font-size:18px}#${OVERLAY_ID} .dcbpv-scroll{padding:20px 14px 8px}#${OVERLAY_ID} .dcbpv-actions{padding:10px 14px}#${OVERLAY_ID} .dcbpv-thread-count,#${OVERLAY_ID} .dcbpv-writer > .dcbpv-chip:nth-child(n+3){display:none}#${OVERLAY_ID} .dcbpv-comments-header{align-items:flex-start!important;gap:6px 10px!important}#${OVERLAY_ID} .dcbpv-comments-actions{margin-left:auto!important;gap:10px!important}#${OVERLAY_ID} .dcbpv-comments-actions :is(button,a){padding:4px 0!important}#${OVERLAY_ID} .dcbpv-comment-item{margin-left:calc(min(var(--dcb-thread-depth),2) * var(--dcbpv-thread-indent))}#${OVERLAY_ID} .dcbpv-comment-item[data-dcb-thread-depth="3"]::before{box-shadow:calc(-1 * var(--dcbpv-thread-indent)) 0 var(--dcbpv-line,#ced9eb)}#${OVERLAY_ID} .dcbpv-comment-item::before,#${OVERLAY_ID} .dcbpv-comment-item::after{left:-12px!important}#${OVERLAY_ID} .dcbpv-comment-item::after{width:8px!important}#${OVERLAY_ID} .dcbpv-movie-wrap iframe{height:360px!important}}
       @media(prefers-reduced-motion:reduce){#${OVERLAY_ID}.dcbpv-enter,#${OVERLAY_ID}.dcbpv-enter .dcbpv-panel,#${OVERLAY_ID} .dcbpv-panel.dcbpv-content-reveal > :is(.dcbpv-header,.dcbpv-scroll,.dcbpv-actions){animation:none!important}#${OVERLAY_ID} button{transition:none!important}#${OVERLAY_ID} .dcbpv-scroll{scroll-behavior:auto!important}#${OVERLAY_ID} :is(.dcbpv-status-dots i,.dcbpv-spinner,.dcbpv-inline-spinner){animation:none!important;transform:none!important;opacity:1}}
 
-      html:is(.darkmode, [data-theme="dark"], :has(> body:is(.dark, .darkmode)), :has(#css-darkmode, style[data-dcb-night])) #${OVERLAY_ID}{
+      ${galleryDark} #${OVERLAY_ID}{
         color-scheme:dark;
         --dcbpv-page:#202328;
         --dcbpv-surface:#292d34;
@@ -750,7 +777,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     previewNavigator = null;
     if (state.frame) cancelAnimationFrame(state.frame);
     state.frame = 0;
-    state.scroll.removeEventListener("scroll",state.schedule);
+    state.scroll.removeEventListener("scroll",state.onScroll);
     window.removeEventListener("resize",state.invalidateBounds);
     state.resize?.disconnect(); state.mutations.disconnect(); state.disposeQuick?.(); state.nav.remove();
   }
@@ -860,22 +887,21 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     let placement;
     scroll.id ||= "dcbpv-reading-scroll";
     top.setAttribute("aria-controls",scroll.id);
-    const update = () => {
-      state.frame = 0;
-      if (previewNavigator !== state) return;
-      if (!overlay.isConnected || !scroll.isConnected) return disposePreviewNavigator();
+    let controlsDirty = true;
+    const syncControls = quick => {
       const target = overlay.querySelector(".dcbpv-comments");
       const total = currentPreviewData?.commentTotal;
       const known = Number.isSafeInteger(total) && total >= 0;
       const text = known ? total.toLocaleString("ko-KR") : "";
-      count.hidden = !known;
+      if (count.hidden === known) count.hidden = !known;
       if (count.textContent !== text) count.textContent = text;
       const label = known ? `미리보기 댓글로 이동 · 전체 ${text}개` : "미리보기 댓글로 이동";
-      comments.setAttribute("aria-label",label); comments.title = label;
+      if (comments.title !== label) {comments.setAttribute("aria-label",label); comments.title = label;}
       comments.hidden = !target;
-      if (target) {target.id ||= "dcbpv-comments-section";comments.setAttribute("aria-controls",target.id);}
-      top.hidden = scroll.scrollTop < 120;
-      const quick=qmEnabled();
+      if (target) {
+        target.id ||= "dcbpv-comments-section";
+        if (comments.getAttribute("aria-controls") !== target.id) comments.setAttribute("aria-controls",target.id);
+      }
       nav.classList.toggle("dcbpv-quick",quick);group.hidden=!quick;
       if(quick){
         const size={small:30,medium:36,large:44}[qmPrefs.size];
@@ -885,9 +911,22 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         qmButtons.get("back").disabled=qmPrevious===null;
         for(const id of qmFeatureIds){const b=qmButtons.get(id);b.disabled=qmPending.has(id);b.setAttribute("aria-pressed",String(qmConfig.isOn(id,qmSettings)));}
       }else{nav.style.opacity="";setExpanded(false);}
+    };
+    const update = () => {
+      state.frame = 0;
+      if (previewNavigator !== state) return;
+      if (!overlay.isConnected || !scroll.isConnected) return disposePreviewNavigator();
+      const quick=qmEnabled();
+      if (controlsDirty) {
+        controlsDirty = false;
+        syncControls(quick);
+      }
+      const hideTop = scroll.scrollTop < 120;
+      if (top.hidden !== hideTop) top.hidden = hideTop;
       // Scrolling moves the contents inside this fixed panel, not the viewport
       // itself. Re-measure when its layout changes or a dock needs collision checks.
       const blockers = overlay.querySelectorAll(".dcbpv-composer:not([hidden])");
+      state.inlineEditor = Array.from(blockers).some(el => !el.classList.contains('dcbpv-docked'));
       if (!placement || !state.resize) {
         // The scroll and navigation elements share the positioned panel.
         // Local offsets are stable even during the panel's entrance animation.
@@ -932,7 +971,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         nav.style.bottom = bottom + "px";
       }
     };
-    state.schedule = () => {if (!state.frame && !state.suspended) state.frame = requestAnimationFrame(update);};
+    const scheduleLayout = () => {
+      if (!state.frame && !state.suspended) state.frame = requestAnimationFrame(update);
+    };
+    state.schedule = () => { controlsDirty = true; scheduleLayout(); };
     state.invalidateBounds = () => {placement = null; state.schedule();};
     const move = (position,focus,save=true) => {
       if(qmEnabled() && save)qmPrevious=scroll.scrollTop;
@@ -965,7 +1007,12 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       state.frame = 0;
     };
     state.observe();
-    scroll.addEventListener("scroll",state.schedule,{passive:true});
+    // Only an inline editor moves relative to the floating shortcuts. Other
+    // scroll events only matter when the back-to-top button changes state.
+    state.onScroll = () => {
+      if (!placement || state.inlineEditor || top.hidden !== (scroll.scrollTop < 120)) scheduleLayout();
+    };
+    scroll.addEventListener("scroll",state.onScroll,{passive:true});
     window.addEventListener("resize",state.invalidateBounds,{passive:true});
     previewNavigator = state; state.schedule();
     if(qmConfig && qmStorage?.sync){
@@ -4735,13 +4782,15 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if (images.size === 8) break;
     }
     for (const img of candidates) {
-      park(img, 4_000_000);
+      park(img, 2_000_000);
       if (images.size === 24) break;
     }
     if (!images.size) return;
     clearTimeout(parkedImageTimer);
-    parkedImages = {data, images, expiresAt: Date.now() + CACHE_TTL};
-    parkedImageTimer = setTimeout(() => { parkedImages = null; }, CACHE_TTL);
+    // Keep decoded images briefly for back/forward, without pinning post HTML.
+    const lifetime = 30_000;
+    parkedImages = {post: new WeakRef(data), key:previewCacheKey(data.url), images, expiresAt: Date.now() + lifetime};
+    parkedImageTimer = setTimeout(() => { parkedImages = null; }, lifetime);
   }
 
   function restorePreviewImages(root) {
@@ -4758,9 +4807,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       return img.getClientRects().length && box.top < bounds.bottom && box.bottom >= bounds.top;
     }));
     const snapshot = parkedImages?.expiresAt > Date.now() ? parkedImages : null;
-    const samePost = snapshot?.data === currentPreviewData;
+    const samePost = snapshot?.post.deref() === currentPreviewData;
     const differentPost = snapshot && currentPreviewData &&
-      previewCacheKey(snapshot.data.url) !== previewCacheKey(currentPreviewData.url);
+      snapshot.key !== previewCacheKey(currentPreviewData.url);
     let checked = 0, eager = 0;
     for (const img of candidates) {
       if (checked++ < 8 && eager < 3) {
@@ -7481,6 +7530,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   let liteMovieLastRequestAt = -Infinity;
   let liteMovieCooldownUntil = 0;
   const liteCache = new Map();
+  const LITE_CACHE_BYTE_LIMIT = 3 * 1024 * 1024;
   let liteState = null;
   function handleArticleReadFailure(url,error,fallback){
     if ([401,403,404,410].includes(error?.status)) {
@@ -8130,7 +8180,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
             if(!actualCommentItemCountFromHtml(html) && total!==0 && !(Array.isArray(payload?.comments) && payload.comments.length===0))throw new Error('댓글 응답 오류');
             result={html,total};
             const bytes=[...data.commentPages.values()].reduce((sum,item)=>sum+item.html.length,0);
-            if(data.commentPages.size<8 && bytes+html.length<=256*1024)data.commentPages.set(page,result);
+            if(data.commentPages.size<8 && bytes+html.length<=256*1024){
+              data.commentPages.set(page,result);
+              const entry=liteCache.get(previewCacheKey(state.url));
+              if(entry?.data===data){
+                entry.bytes+=2*html.length;
+                trimPreviewCache(liteCache, 16, LITE_CACHE_BYTE_LIMIT);
+              }
+            }
           }
           if(!current())return;
           if(result.total!==null)data.commentTotal=result.total;
@@ -8184,8 +8241,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         if (liteState !== state || state.abort.signal.aborted) return;
         // The full cache is never polluted by this partial snapshot.
         liteCache.delete(key);
-        if (data.articleHTML.length + data.writerHTML.length + data.commentsHTML.length < 512*1024) liteCache.set(key,{time:Date.now(),data});
-        while(liteCache.size>16)liteCache.delete(liteCache.keys().next().value);
+        const bytes=2*(data.articleHTML.length + data.writerHTML.length + data.commentsHTML.length + data.body.length);
+        if(bytes<1024*1024){
+          liteCache.set(key,{time:Date.now(),data,bytes});
+          trimPreviewCache(liteCache, 16, LITE_CACHE_BYTE_LIMIT);
+        }
       }
       const conf = await (settings || previewSettings({forLite:true}));
       if(!conf)throw new Error('Preview settings unavailable');
@@ -8199,14 +8259,6 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           body.replaceChildren(title);
           renderLiteComments(state,data,conf);
         }else renderLiteArticle(state,data,conf);
-        const expand=readingButton('전체 미리보기',()=>{
-          if(liteState!==state || !liteAllowed(state.anchor)) return;
-          previewOriginList=state.anchor.closest('.gall_list');
-          cancelLitePreview();
-          schedulePreviewOpen(state.url,state.mode);
-        });
-        expand.classList.add('dcb-lite-expand');
-        body.querySelector('.dcb-lite-title')?.after(expand);
         body.scrollTop=0;
         state.card.dataset.ready='1';
         state.card.dataset.phase='ready';
@@ -8307,7 +8359,15 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   document.addEventListener('visibilitychange',cancelLitePreview);
   window.addEventListener('blur',()=>setTimeout(()=>{if(liteState && !liteState.card.contains(document.activeElement))cancelLitePreview();},0));
   window.addEventListener('resize',cancelLitePreview);
-  window.addEventListener('pagehide',cancelLitePreview);
+  window.addEventListener('pagehide',()=>{
+    cancelLitePreview();
+    clearTimeout(parkedImageTimer);
+    parkedImages = null;
+    clearTimeout(cacheExpiryTimer);
+    cache.clear();
+    liteCache.clear();
+    expirePreviewCaches();
+  });
   document.addEventListener('keydown',event=>{
     const state=liteState;
     if(!state || event.isComposing || event.keyCode===229 || (event.key==='Escape' && event.repeat))return;
@@ -8315,7 +8375,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if(state.card.contains(document.activeElement))state.anchor.closest('a')?.focus({preventScroll:true});
       cancelLitePreview();
     }else if(event.key==='Tab' && !event.shiftKey && (state.anchor.contains(event.target) || event.target===document.body)){
-      const button=state.card.querySelector('button.dcb-lite-reveal') || state.card.querySelector('select.dcbpv-order:not([hidden])') || state.card.querySelector('.dcb-lite-expand');
+      const button=state.card.querySelector('button.dcb-lite-reveal') || state.card.querySelector('select.dcbpv-order:not([hidden])');
       if(button){event.preventDefault();button.focus({preventScroll:true});}
     }
   },true);

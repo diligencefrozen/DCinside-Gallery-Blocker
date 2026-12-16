@@ -237,7 +237,7 @@ async function previewCommentInPage(request) {
       #dcbpv-picker-dialog{
         box-sizing:border-box;inset:0;margin:auto;width:min(612px,calc(100% - 20px));max-width:none;
         height:min(var(--picker-height,420px),calc(100% - 20px));max-height:none;
-        border:1px solid var(--line);border-radius:18px;padding:14px;overflow:hidden;
+        border:1px solid var(--line);border-radius:18px;padding:14px;overflow:hidden;contain:layout paint;
         background:var(--paper);color:inherit;box-shadow:inset 0 1px #def0ff70,0 12px 54px #0a19353b
       }
       @media(prefers-reduced-transparency:no-preference){
@@ -251,7 +251,11 @@ async function previewCommentInPage(request) {
       #dcbpv-picker-dialog #dcbpv-picker-header{border-color:var(--line)}
       #dcbpv-picker-dialog #dcbpv-picker-header button{border-radius:12px;border-color:var(--line)}
       #dcbpv-picker-dialog #dcbpv-picker-loading{overflow:auto;color:var(--muted)}
-      #dcbpv-editor-surface.dcbpv-picking .dcbpv-picker-panel{position:relative!important;inset:auto!important;float:none!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-height:0!important;max-height:none!important;flex:1;overflow:auto!important;margin:0!important;border:0!important;box-shadow:none!important;overscroll-behavior:contain}
+      #dcbpv-editor-surface.dcbpv-picking :is(#div_con,#div_txtcon):not(#dcbpv-picker-dialog *){visibility:hidden!important}
+      #dcbpv-picker-dialog > :is(#div_con,#div_txtcon){position:relative!important;inset:auto!important;transform:none!important;min-width:0!important;height:auto!important;float:none!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-height:0!important;max-height:none!important;flex:1;overflow:auto!important;margin:0!important;border:0!important;box-shadow:none!important;overscroll-behavior:contain}
+      #dcbpv-picker-dialog #div_con :is(.inner,.pop_content,.dccon_list_box,.dcconlist,.dccon_tab_btnbox,.dccon_listbox){
+        position:relative!important;inset:auto!important;transform:none!important;float:none!important;min-width:0!important
+      }
       #dcbpv-editor-surface.dcbpv-picking .dcbpv-picker-panel :is(.inner,.pop_content,.dccon_list_box,.dcconlist,.dccon_list,.dccon_listbox,.txt_dccon_box){box-sizing:border-box!important;width:auto!important;max-width:100%!important;height:auto!important;max-height:none!important;overflow:visible!important}
       #dcbpv-editor-surface.dcbpv-picking .img_dccon{max-width:100%}#dcbpv-editor-surface.dcbpv-picking .img_dccon img{max-width:100%;object-fit:contain}
       #dcbpv-editor-surface.dcbpv-picking .dccon_tab_btnbox{display:flex!important;align-items:center;gap:4px;width:100%!important;height:auto!important;min-height:44px;overflow:visible;float:none!important}
@@ -306,7 +310,7 @@ async function previewCommentInPage(request) {
     const syncTheme = () => doc.documentElement.classList.toggle('dcbpv-editor-dark', getComputedStyle(frame).colorScheme === 'dark');
     syncTheme();
     const themeChanges = new MutationObserver(syncTheme);
-    themeChanges.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+    themeChanges.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme','data-dcb-gallery-theme']});
     themeChanges.observe(document.body, {attributes:true, attributeFilter:['class']});
     themeChanges.observe(document.head, {childList:true});
     // Keep CAPTCHA refresh and nickname controls. Only unrelated post actions
@@ -504,6 +508,10 @@ async function previewCommentInPage(request) {
         if(!session.pickerDismissed&&box.contains(pickerTrigger))pickerTrigger.after(parkedPanel);
         else parkedPanel.style.display='none';
       }
+      if(session.picker?.parentElement===doc.body && session.picker!==parkedPanel &&
+          session.picker.style.display!=='none' && !session.picker.hidden && !session.pickerDismissed){
+        pickerDialog.append(session.picker);
+      }
       const panels=[...box.querySelectorAll('#div_con,#div_txtcon')];
       // A late list response must not replace an already-open textcon editor.
       // Keep the native package cache; only hide the non-selected popup.
@@ -518,6 +526,12 @@ async function previewCommentInPage(request) {
       if(panel?.id==='div_con' && (thumbnailGridChanged || session.picker!==panel)){
         thumbnailGridChanged=false;
         restorePickerThumbnails(panel);
+      }
+      // The native package callback can move the very same node back to the
+      // trigger or reset its classes. Keep the original return point and focus.
+      if(panel && panel===session.picker){
+        if(panel.parentNode!==pickerDialog)pickerDialog.append(panel);
+        if(!panel.classList.contains('dcbpv-picker-panel'))panel.classList.add('dcbpv-picker-panel');
       }
       if(panel===session.picker&&open===session.pickerOpen)return;
       if (session.picker !== panel) {
@@ -652,7 +666,7 @@ async function previewCommentInPage(request) {
         const target=mutation.target.nodeType===1?mutation.target:mutation.target.parentElement;
         if (!target) continue;
         if(mutation.type==='childList' && target.closest('#div_con'))thumbnailGridChanged=true;
-        if (surface.contains(target)||target===parkedPanel) { needsResize=true; continue; }
+        if (surface.contains(target)||target===parkedPanel||target===session.picker) { needsResize=true; continue; }
         if (target.closest(commentScope)) metadataDirty=true;
         if (target.closest('.dcbpv-native-auth,.dcbpv-auth-path')) needsResize=true;
         if (mutation.type==='childList') {

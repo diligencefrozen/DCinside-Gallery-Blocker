@@ -698,6 +698,24 @@ const nativeDocument = require('./helpers/native-preview-document.cjs');
       await editor().locator(kind==='dccon'?'.tx_dccon':'.tx_txtcon').click();
       await page.locator('.dcbpv-picker-open').waitFor({state:'visible'});
       await editor().locator('.dcbpv-picker-panel').waitFor({state:'visible'});
+      // The site may reinsert its singleton beside the trigger after the list request.
+      await editor().locator('.dcbpv-picker-panel').evaluate(panel=>{
+        const trigger=document.querySelector(panel.id==='div_con'?'.tx_dccon':'.tx_txtcon');
+        trigger.after(panel);
+        panel.className='native-panel';
+        panel.style.cssText='position:fixed;top:85%;width:1170px;display:block';
+        const list=panel.querySelector('.dcconlist');
+        if(list)list.style.cssText+=';position:fixed;top:85%;left:10%';
+      });
+      await originalFrame.waitForFunction(()=>{
+        const panel=document.querySelector('#dcbpv-picker-dialog > .dcbpv-picker-panel');
+        if(!panel)return false;
+        const r=panel.getBoundingClientRect(), d=panel.parentElement.getBoundingClientRect();
+        const first=panel.querySelector('.img_dccon,#txtcon_input')?.getBoundingClientRect();
+        return r.width>0 && r.height>0 && r.left>=d.left && r.right<=d.right+1 &&
+          r.top>=d.top && r.bottom<=d.bottom+1 && (!panel.querySelector('.img_dccon') ||
+          first.top>=r.top && first.top<r.bottom);
+      },null,{timeout:3000});
       const bounds=await editor().locator('#dcbpv-picker-dialog').evaluate(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,w:innerWidth,h:innerHeight,scroll:node.scrollHeight-node.clientHeight};});
       assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.right<=bounds.w&&bounds.bottom<=bounds.h&&bounds.scroll<=1,JSON.stringify(bounds));
       if(width===1100)assert.ok(bounds.right-bounds.x<=640,'desktop picker stays compact');

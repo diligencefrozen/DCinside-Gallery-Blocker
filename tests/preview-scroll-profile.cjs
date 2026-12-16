@@ -18,6 +18,7 @@ const counts=[20,50,500,2000];
   await page.goto('https://gall.dcinside.com/board/lists/?id=fixture');
   await page.evaluate(()=>{window.previewEnabled=true;window.PREVIEW_COMMENT_DEBUG=false;window.chrome={runtime:{sendMessage:(_m,f)=>f({ok:false})},storage:{sync:{get:(d,f)=>f(d)},local:{get:(d,f)=>f(d)},onChanged:{addListener(){}}}};});
   await page.addStyleTag({path:'src/content/appearance/writer-layout.css'});
+  await page.addStyleTag({path:'src/content/appearance/ice-glass.css'});
   await page.addScriptTag({content:read('src/shared/dom-mutation-bus.js')});
   await page.addScriptTag({content:read('src/content/user/writer-layout.js')});
   let source=read('src/content/core/content_script.js');source=source.slice(source.indexOf('(function dcBlockPostPreview(){')).replace(/\}\)\(\);\s*$/,'window.profilePreview={renderPreview,closePreview};})();');

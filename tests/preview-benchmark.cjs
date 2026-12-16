@@ -4,14 +4,18 @@ const {chromium} = require('playwright');
 (async()=>{
   const content=fs.readFileSync('src/content/core/content_script.js','utf8');
   const backend=fs.readFileSync('src/background/preview-comment.js','utf8');
-  const decorator=content.slice(content.indexOf('  function decoratePreviewReplyActions('),content.indexOf('  async function openPreviewComposer('));
   const targets=backend.slice(backend.indexOf('  const nativeTargets ='),backend.indexOf('  const uniqueTargets ='));
-  const cacheCode=content.slice(content.indexOf('  function writePreviewCache('),content.indexOf('  function clearPreviewLoadingTimer('));
-  const markerCode=content.slice(content.indexOf('  function previewMayContainDynamicYouTube('),content.indexOf('  function isWeakPreviewData('));
+  const source=content.slice(content.indexOf('(function dcBlockPostPreview(){')).replace(/\}\)\(\);\s*$/, `
+    window.bench={decoratePreviewReplyActions,writePreviewCache,cache,targets:()=>{const doc=document;${targets};return nativeTargets();}};
+  })();`);
   const browser=await chromium.launch({headless:true});
   try{
     const page=await browser.newPage();
-    await page.addScriptTag({content:`let previewComposer=null;const cache=new Map(),CACHE_MAX_ENTRIES=32;const previewCacheKey=x=>x;${decorator}${markerCode}${cacheCode}window.bench={decoratePreviewReplyActions,writePreviewCache,cache,targets:()=>{const doc=document;${targets};return nativeTargets();}};`});
+    await page.evaluate(()=>{
+      const get=(defaults,cb)=>{cb?.(defaults);return Promise.resolve(defaults)};
+      window.chrome={storage:{local:{get},sync:{get},onChanged:{addListener(){}}},runtime:{sendMessage:(_,cb)=>cb?.({ok:false})}};
+    });
+    await page.addScriptTag({content:source});
     const output=[];
     for(const count of [50,500,2000]){
       await page.setContent(Array.from({length:count},(_,i)=>`<div class="dcbpv-comment-item cmt_info" data-dcbpv-native-id="${i+1}" data-no="${i+1}"><div class="dcbpv-comment-meta"></div><button class="btn_reply_write_all">reply</button></div>`).join(''));
