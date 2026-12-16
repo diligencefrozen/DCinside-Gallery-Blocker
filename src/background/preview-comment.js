@@ -50,6 +50,15 @@ async function previewCommentInPage(request) {
   // Shared/reposted comment streams require a separate contract; don't guess.
   if (String($(doc).data('comment_id') || id) !== id
     || String($(doc).data('comment_no') || no) !== no) return fail('unavailable');
+  // A gallery can carry a page-wide flag and an inactive template even when
+  // this comment (including a reply) has no image challenge.
+  const imageChallenge = () => {
+    const field = doc.getElementById(`code_${no}`);
+    if (!field || field.type === 'hidden' || field.disabled ||
+        field.closest('[data-kcap-hide],[hidden]') || !field.getClientRects().length ||
+        win.getComputedStyle(field).visibility !== 'visible') return null;
+    return field;
+  };
   const memo = doc.getElementById(`memo_${no}`);
   const maxLength = memo?.maxLength;
   if (!memo || memo.disabled || !Number.isInteger(maxLength) || maxLength < 1 || maxLength > 10000) return fail('unavailable');
@@ -215,11 +224,20 @@ async function previewCommentInPage(request) {
       #dcbpv-picker-header[hidden]{display:none}
       #dcbpv-picker-header strong{font-size:17px}#dcbpv-picker-header small{display:block;margin-top:4px;color:#64748b}#dcbpv-picker-header button{flex-shrink:0;white-space:nowrap}
       html.dcbpv-picking,html.dcbpv-picking body{height:100%!important}
-      #dcbpv-editor-surface.dcbpv-picking{height:100%;min-height:0;gap:10px;overflow:hidden}
-      #dcbpv-editor-surface.dcbpv-picking>:not(#dcbpv-picker-header):not(#dcbpv-picker-loading):not(.dcbpv-picker-path),
-      #dcbpv-editor-surface.dcbpv-picking .dcbpv-picker-path>:not(.dcbpv-picker-path):not(.dcbpv-picker-panel),
-      html.dcbpv-picking .dcbpv-native-auth{display:none!important}
-      #dcbpv-editor-surface.dcbpv-picking .dcbpv-picker-path{display:contents!important}
+      #dcbpv-editor-surface.dcbpv-picking{
+        position:fixed;left:var(--editor-x);top:var(--editor-y);width:var(--editor-width);
+      }
+      #dcbpv-picker-dialog{
+        box-sizing:border-box;inset:0;margin:auto;width:min(612px,calc(100% - 20px));max-width:none;
+        height:min(var(--picker-height,420px),calc(100% - 20px));max-height:none;
+        border:1px solid var(--line);border-radius:18px;padding:14px;overflow:hidden;
+        background:var(--paper);color:inherit;box-shadow:0 12px 54px #0a19353b
+      }
+      #dcbpv-picker-dialog[open]{display:flex;flex-direction:column;gap:10px}
+      #dcbpv-picker-dialog::backdrop{background:#101a3029}
+      #dcbpv-picker-dialog #dcbpv-picker-header{border-color:var(--line)}
+      #dcbpv-picker-dialog #dcbpv-picker-header button{border-radius:12px;border-color:var(--line)}
+      #dcbpv-picker-dialog #dcbpv-picker-loading{overflow:auto;color:var(--muted)}
       #dcbpv-editor-surface.dcbpv-picking .dcbpv-picker-panel{position:relative!important;inset:auto!important;float:none!important;box-sizing:border-box!important;width:100%!important;max-width:100%!important;min-height:0!important;max-height:none!important;flex:1;overflow:auto!important;margin:0!important;border:0!important;box-shadow:none!important;overscroll-behavior:contain}
       #dcbpv-editor-surface.dcbpv-picking .dcbpv-picker-panel :is(.inner,.pop_content,.dccon_list_box,.dcconlist,.dccon_list,.dccon_listbox,.txt_dccon_box){box-sizing:border-box!important;width:auto!important;max-width:100%!important;height:auto!important;max-height:none!important;overflow:visible!important}
       #dcbpv-editor-surface.dcbpv-picking .img_dccon{max-width:100%}#dcbpv-editor-surface.dcbpv-picking .img_dccon img{max-width:100%;object-fit:contain}
@@ -246,7 +264,13 @@ async function previewCommentInPage(request) {
       #dcbpv-editor-surface.dcbpv-picking .latest_section_box:has(.latest:empty){display:none}
       #dcbpv-editor-surface.dcbpv-picking #btn_txtcon_submit{position:sticky;bottom:0;min-height:42px;min-width:120px;border:0;border-radius:9px;background:#315bea;color:#fff;font-weight:700;cursor:pointer}
       #dcbpv-editor-surface.dcbpv-picking .txt_dccon_box>#btn_txtcon_submit{grid-column:1/-1;justify-self:end;margin:0!important}
-      #dcbpv-editor-surface.dcbpv-picking #txtcon_input{height:56px!important;min-height:56px!important}
+      #dcbpv-editor-surface.dcbpv-picking #txtcon_input{
+        display:block;box-sizing:border-box;width:100%!important;height:64px!important;min-height:56px!important;
+        padding:10px 12px;border:1px solid var(--line);border-radius:10px;resize:vertical;
+        font:14px/1.45 system-ui,sans-serif;background:var(--field);color:inherit
+      }
+      #dcbpv-editor-surface.dcbpv-picking #txtcon_input:focus{outline:2px solid #6894ff;outline-offset:-2px}
+      #dcbpv-picker-dialog{bottom:clamp(0px,var(--picker-offset,0px),calc(100% - var(--picker-height,420px) - 20px))}
       #dcbpv-picker-loading{padding:20px 8px;text-align:center;color:#64748b}#dcbpv-picker-loading[hidden]{display:none}
       #dcbpv-picker-loading>span:not([hidden]){display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px}
       #dcbpv-picker-loading button{cursor:pointer;padding:6px 12px;border:1px solid #a9bee7;border-radius:8px}
@@ -301,10 +325,17 @@ async function previewCommentInPage(request) {
       else if(media){const card=doc.createElement('div');card.className='dcbpv-textcon';card.textContent=media.text;const color=value=>/^#?[0-9a-f]{6}$/i.test(value)?'#'+value.replace('#',''):'';card.style.backgroundColor=color(media.bg);card.style.color=color(media.color);selectedPreview.append(card);}
     };
     clearSelection.onclick=event=>{if(event.isTrusted&&!session.busy){session.mediaDrafts.delete(session.target);session.resetAuth();showSelection();resize();input.focus({preventScroll:true});}};
+    // Keep the real memo, guest credentials and authentication UI mounted.
+    // Move only the native chooser into a modal inside its delegated event root.
+    const pickerDialog = doc.createElement('dialog');
+    pickerDialog.id = 'dcbpv-picker-dialog';
+    pickerDialog.setAttribute('aria-labelledby','dcbpv-picker-title');
+    box.append(pickerDialog);
+    let returnPoint;
     const pickerHeader=doc.createElement('div');pickerHeader.id='dcbpv-picker-header';pickerHeader.hidden=true;
     const pickerCopy=doc.createElement('div'),pickerTitle=doc.createElement('strong'),pickerHint=doc.createElement('small'),pickerBack=doc.createElement('button');
-    pickerBack.type='button';pickerBack.textContent='닫기';pickerBack.setAttribute('aria-label','콘 선택 팝업 닫기');pickerCopy.append(pickerTitle,pickerHint);pickerHeader.append(pickerCopy,pickerBack);surface.prepend(pickerHeader);
-    const pickerLoading=doc.createElement('div');pickerLoading.id='dcbpv-picker-loading';pickerLoading.hidden=true;pickerLoading.setAttribute('role','status');pickerLoading.textContent='디시콘 목록을 불러오는 중…';surface.append(pickerLoading);
+    pickerBack.type='button';pickerBack.textContent='닫기';pickerBack.setAttribute('aria-label','콘 선택 팝업 닫기');pickerCopy.append(pickerTitle,pickerHint);pickerHeader.append(pickerCopy,pickerBack);pickerTitle.id='dcbpv-picker-title';pickerDialog.append(pickerHeader);
+    const pickerLoading=doc.createElement('div');pickerLoading.id='dcbpv-picker-loading';pickerLoading.hidden=true;pickerLoading.setAttribute('role','status');pickerLoading.textContent='디시콘 목록을 불러오는 중…';pickerDialog.append(pickerLoading);
     let lastPickerOpen=false,lastPickerHeight=0,pickerTimer;
     const listRequests=new Set();
     const pickerRequests=new Set();
@@ -419,6 +450,12 @@ async function previewCommentInPage(request) {
     const publishPicker=(open,height=420)=>{height=Math.max(180,Math.min(620,Math.ceil(height)));if(open!==lastPickerOpen||(open&&height!==lastPickerHeight)){lastPickerOpen=open;lastPickerHeight=height;notify('picker',{open,height});}};
     const closePicker=()=>{clearTimeout(pickerTimer);session.pickerDismissed=true;session.pickerPending=false;for(const panel of doc.querySelectorAll('#div_con,#div_txtcon'))panel.style.display='none';syncPicker();resize();box.querySelector(session.pickerKind==='txtcon'?'.tx_txtcon':'.tx_dccon')?.focus({preventScroll:true});};
     pickerBack.onclick=closePicker;
+    pickerDialog.addEventListener('cancel', event => { event.preventDefault(); closePicker(); });
+    pickerDialog.addEventListener('click', event => {
+      if (event.target !== pickerDialog) return;
+      const r = pickerDialog.getBoundingClientRect();
+      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) closePicker();
+    });
     doc.addEventListener('click',event=>{
       const action=event.target.closest('a,button,[onclick]');
       if(session.pickerOpen&&action?.closest('#div_con,#div_txtcon')){
@@ -445,13 +482,11 @@ async function previewCommentInPage(request) {
         if(pickerRequests.size)event.stopImmediatePropagation();
         listTrigger=trigger;
       }
-      resize(); // Apply the mask after the native click handler has run.
+      resize(); // Wait for the native click handler to finish.
       // Native delegated handler performs its single normal read; no extra fetch.
     },true);
     const syncPicker=()=>{
-      // Native .show() sets inline display after inserting the list. Our picker
-      // mask hides it until its ancestor path is exposed, so computed display
-      // alone creates a deadlock: the loaded panel can never become visible.
+      // Some native handlers attach the chooser to the document before showing it.
       if(parkedPanel?.parentElement===doc.body&&parkedPanel.style.display!=='none'&&!parkedPanel.hidden){
         if(!session.pickerDismissed&&box.contains(pickerTrigger))pickerTrigger.after(parkedPanel);
         else parkedPanel.style.display='none';
@@ -472,10 +507,22 @@ async function previewCommentInPage(request) {
         restorePickerThumbnails(panel);
       }
       if(panel===session.picker&&open===session.pickerOpen)return;
-      surface.querySelectorAll('.dcbpv-picker-path,.dcbpv-picker-panel').forEach(node=>node.classList.remove('dcbpv-picker-path','dcbpv-picker-panel'));
+      if (session.picker !== panel) {
+        session.picker?.classList.remove('dcbpv-picker-panel');
+        if (returnPoint?.isConnected && session.picker?.parentNode === pickerDialog) returnPoint.replaceWith(session.picker);
+        else returnPoint?.remove();
+        if (panel) {
+          returnPoint = doc.createComment('native picker position');
+          panel.before(returnPoint);
+          pickerDialog.append(panel);
+          panel.classList.add('dcbpv-picker-panel');
+        }
+      }
       session.picker=panel;session.pickerOpen=open;pickerHeader.hidden=!open;pickerLoading.hidden=!session.pickerPending;surface.classList.toggle('dcbpv-picking',open);doc.documentElement.classList.toggle('dcbpv-picking',open);
+      if (open && !pickerDialog.open) pickerDialog.showModal();
+      if (!open && pickerDialog.open) pickerDialog.close();
       if(session.pickerPending){pickerTitle.textContent=session.pickerKind==='txtcon'?'글자콘 만들기':'디시콘 선택';pickerHint.textContent='원문 선택창을 기다리고 있습니다.';pickerBack.focus({preventScroll:true});}
-      if(panel){session.pickerKind=panel.id==='div_txtcon'?'txtcon':'dccon';panel.classList.add('dcbpv-picker-panel');for(let node=panel.parentElement;node&&node!==surface;node=node.parentElement)node.classList.add('dcbpv-picker-path');pickerTitle.textContent=session.pickerKind==='txtcon'?'글자콘 만들기':'디시콘 선택';pickerHint.textContent='선택한 콘을 작성창에서 확인한 후 등록하세요.';(session.pickerKind==='txtcon'?doc.getElementById('txtcon_input'):pickerBack)?.focus({preventScroll:true});}
+      if(panel){session.pickerKind=panel.id==='div_txtcon'?'txtcon':'dccon';pickerTitle.textContent=session.pickerKind==='txtcon'?'글자콘 만들기':'디시콘 선택';pickerHint.textContent='선택한 콘을 작성창에서 확인한 후 등록하세요.';(session.pickerKind==='txtcon'?doc.getElementById('txtcon_input'):pickerBack)?.focus({preventScroll:true});}
       publishPicker(open,session.pickerPending?180:420);
     };
     doc.addEventListener('keydown',event=>{
@@ -484,7 +531,7 @@ async function previewCommentInPage(request) {
         event.preventDefault();event.stopImmediatePropagation();
         if(!event.repeat)closePicker();
       }
-      if(event.key==='Tab'){const nodes=[...surface.querySelectorAll('button,input,textarea,select,a[href],[tabindex="0"]')].filter(node=>!node.disabled&&node.getClientRects().length);const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&doc.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&doc.activeElement===last){event.preventDefault();first?.focus();}}
+      if(event.key==='Tab'){const nodes=[...pickerDialog.querySelectorAll('button,input,textarea,select,a[href],[tabindex="0"]')].filter(node=>!node.disabled&&node.getClientRects().length);const first=nodes[0],last=nodes[nodes.length-1];if(event.shiftKey&&doc.activeElement===first){event.preventDefault();last?.focus();}else if(!event.shiftKey&&doc.activeElement===last){event.preventDefault();first?.focus();}}
     },true);
     // Capture native selection before its delegated handler can submit/retry.
     doc.addEventListener('click',event=>{
@@ -731,7 +778,7 @@ async function previewCommentInPage(request) {
     button.addEventListener('click', async event => {
       const nativeRejected=event.defaultPrevented;
       event.preventDefault(); event.stopImmediatePropagation();
-      if(!event.isTrusted || button.disabled || session.busy || session.uncertain) return;
+      if(!event.isTrusted || button.disabled || session.pickerOpen || session.busy || session.uncertain) return;
       sendDraft();
       const media=session.mediaDrafts.get(session.target);
       if(media?.kind==='dccon'&&media.double&&media.details.length!==2){notify('auth',{message:'더블콘은 디시콘 2개를 선택해 주세요.'});return;}
@@ -762,13 +809,15 @@ async function previewCommentInPage(request) {
       session.busy=false; input.readOnly=false;
       session.uncertain=result.code==='uncertain'; button.disabled=session.uncertain;
       if(result.ok){
+        session.imageRequired = false;
         session.mediaDrafts.delete(session.target);showSelection();
         if(media?.kind==='txtcon')win.txtcon_recent_add?.(media.text);
         if(media?.kind==='dccon')win.recent_list='';
         session.owned.set(result.addedId,password ? submittedPassword : null);
         session.drafts.delete(session.target); session.target=''; input.value=''; session.drafts.set('','');
         session.resetAuth();
-        if(value('kcaptcha_use')==='Y'){const code=doc.getElementById(`code_${no}`);if(code)code.value='';win.kcaptcha_init?.(no);}
+        const code = imageChallenge();
+        if (code) { code.value = ''; win.kcaptcha_init?.(no); }
         input.focus({preventScroll:true});
       }
       if(result.comments)session.acceptRecords(result.comments);
@@ -784,7 +833,7 @@ async function previewCommentInPage(request) {
     // A site's challenge loader can throw independently of the valid editor.
     // Preserve the form and report it; submission still requires authentication.
     let prepareAuthError='';
-    try { if(value('kcaptcha_use')==='Y')win.kcaptcha_init?.(no); }
+    try { if (imageChallenge()) win.kcaptcha_init?.(no); }
     catch (_) { prepareAuthError='이미지 인증을 불러오지 못했습니다. 인증 새로고침 버튼으로 다시 시도해 주세요.';notify('auth',{message:prepareAuthError}); }
     try { if(hasChallenge&&!challengeReady())win.ts_cmt_load?.(); }
     catch (_) { prepareAuthError='사이트 인증을 불러오지 못했습니다. 작성 내용은 유지됩니다.';notify('auth',{message:prepareAuthError}); }
@@ -795,7 +844,7 @@ async function previewCommentInPage(request) {
         const status=win.ts_cmt?.st;
         if(status===previous)return;previous=status;resize();
         const message={interactive:'사람인지 확인하는 인증 영역을 직접 완료해 주세요.',expired:'인증이 만료됐습니다. 인증 영역에서 다시 확인해 주세요.',error:'사이트 인증을 불러오지 못했습니다. 연결을 확인하거나 원문에서 인증해 주세요.',ok:'인증 완료'}[status];
-        if(message)notify('auth',{message});
+        if(message)notify('auth',{message,passive:true});
       },500);
     }
     const initialMetadata=session.metadata();
@@ -818,10 +867,25 @@ async function previewCommentInPage(request) {
   const hasPassword = !!doc.getElementById(`password_${suffix}`);
   const useGallNickname = value(request.target ? 'use_gall_nick_reply' : 'use_gall_nick') === 'Y';
   if (!deleting && ((hasName && !useGallNickname && !request.name?.trim()) || (hasPassword && request.password?.length < 2))) return fail('input');
-  const imageField=doc.getElementById(`code_${no}`);
-  const requiresImage=!deleting&&(media ? !!imageField&&!imageField.closest('[data-kcap-hide]') : value('kcaptcha_use')==='Y');
-  const imageCode = requiresImage ? value(`code_${no}`) : '';
-  if (requiresImage && !imageCode?.trim()) return fail('image-captcha');
+  const imageField = !deleting && imageChallenge();
+  const imageCode = imageField ? imageField.value.trim() : '';
+  if (imageField && !imageCode) {
+    imageField.focus();
+    return fail('image-captcha');
+  }
+  if (!deleting && session.imageRequired && !imageField) return fail('image-unavailable');
+  const requestImage = () => {
+    session.imageRequired = true;
+    try {
+      if (!imageChallenge()) win.kcap_open?.(no);
+      win.kcaptcha_init?.(no);
+    } catch { return fail('image-unavailable'); }
+    const code = imageChallenge();
+    if (!code) return fail('image-unavailable');
+    code.value = '';
+    code.focus();
+    return fail('image-captcha');
+  };
   // A per-document guard also survives background worker suspension/restart.
   if (frame.dataset.dcbpvWriting === '1') return fail('busy');
   frame.dataset.dcbpvWriting = '1';
@@ -940,12 +1004,14 @@ async function previewCommentInPage(request) {
         ||value('member_division')!=='Y')throw error;
       response='';
     }
-    if(media&&response==='code_fail'){win.kcap_open?.(no);win.kcaptcha_init?.(no);return fail('image-captcha');}
+    if (response === 'code_fail') return requestImage();
     if(media&&['not_buy','expired','unuseable','not_exists','fail','form_error','fail1'].includes(response))return fail('rejected');
     if (response.split('||')[0].trim() === 'false') {
       const parts=response.split('||');
       if(parts[1]==='captcha') return fail('authentication',{captcha:parts[2]==='v3'?'v3':'v2'});
-      if(value('kcaptcha_use')==='Y' && /코드|자동입력|captcha|인증/i.test(parts[1]||'')) {win.kcaptcha_init?.(no);return fail('image-captcha');}
+      if (/자동\s*입력|방지\s*코드|kcaptcha|code_fail/i.test(parts[1] || '') ||
+          (imageField && /코드|captcha/i.test(parts[1] || ''))) return requestImage();
+      if (/인증|captcha/i.test(parts[1] || '')) return fail('authentication');
       return fail('rejected');
     }
     // HTTP 200 / non-false text alone is not evidence of registration.

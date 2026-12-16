@@ -21,7 +21,7 @@
   document.addEventListener('pointermove', event => {
     if (!allow.matches || opaque.matches || event.pointerType === 'touch' ||
         document.documentElement.classList.contains('dcb-no-motion')) return reset();
-    const panel = event.target.closest('.settings-nav,.card,.popup-home>*');
+    const panel = event.target.closest('.settings-nav,.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel');
     if (active !== panel) reset();
     if (!panel) return;
     const rect = panel.getBoundingClientRect();

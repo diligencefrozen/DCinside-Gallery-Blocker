@@ -36,8 +36,8 @@
   color: var(--ink);
   isolation: isolate;
 }
-.ice :is(.card,.popup-home>*) {position:relative}
-.ice :is(.settings-nav,.card,.popup-home>*)::after {
+.ice :is(.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel) {position:relative}
+.ice :is(.settings-nav,.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel)::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -48,7 +48,7 @@
   opacity: 0;
   transition: opacity .2s ease;
 }
-.ice :is(.settings-nav,.card,.popup-home>*).lit::after {opacity:1}
+.ice :is(.settings-nav,.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel).lit::after {opacity:1}
 .ice :is(.popup-heading,.quick-gallery-panel,#galleryConfirm) button {
   background: var(--tile);
   box-shadow: var(--cap);
@@ -95,5 +95,5 @@
   }
 }
 @media(prefers-reduced-transparency:reduce) {
-  .ice :is(.settings-nav,.card,.popup-home>*)::after {display:none}
+  .ice :is(.settings-nav,.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel)::after {display:none}
 }

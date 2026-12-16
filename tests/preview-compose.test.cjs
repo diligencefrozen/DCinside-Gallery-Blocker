@@ -47,6 +47,7 @@ const nativeDocument = require('./helpers/native-preview-document.cjs');
       if (url.pathname === '/board/forms/comment_submit') {
         const fields = Object.fromEntries(new URLSearchParams(route.request().postData()));
         writes.push(fields);
+        if (responseMode==='image-needed') return route.fulfill({body:'false||자동입력 방지코드를 확인하세요.'});
         if (delay) await new Promise(resolve=>setTimeout(resolve,delay));
         if (/^\d+$/.test(responseMode)) return route.fulfill({status:Number(responseMode),body:'restricted'});
         if (responseMode === 'reject') return route.fulfill({body:'false||permission denied'});
@@ -414,6 +415,31 @@ const nativeDocument = require('./helpers/native-preview-document.cjs');
     await editor().locator('.repley_add').click();await finish('인증 영역');
     assert.equal(writes.length,0,'native security rejection is respected even if an old code exists');await close();checks++;
 
+    for (const hiddenField of [false,true]) {
+      reset(); member=false; records[0].name='ㅇㅇ';records[0].ip='222.117';
+      await render(article('', '9922'));await open();
+      await page.locator('[data-act=compose-reply][data-target="101"]').click();
+      await page.locator('[data-composer-target]').filter({hasText:'ㅇㅇ(222.117)에게 답글'}).waitFor();
+      await editor().locator('body').evaluate((body,hiddenField)=>{
+        document.querySelector('#kcaptcha_use').value='Y';
+        if (hiddenField) body.querySelector('.cmt_txt_cont').insertAdjacentHTML('beforeend','<div style="display:none"><input id="code_9922" value="stale"></div>');
+      },hiddenField);
+      await editor().locator('#name_9922').fill('guest');
+      await editor().locator('#password_9922').fill('fixture-password');
+      await editor().locator('#memo_9922').fill('no active image input');
+      await editor().locator('.repley_add').click();await finish('등록된 댓글을 확인');
+      assert.equal(writes.length,1);assert.equal(writes[0].code,undefined);
+      await close();checks++;
+    }
+
+    reset();responseMode='image-needed';await render(article('', '9923'));await open();
+    await editor().locator('#memo_9923').fill('preserve on missing image');
+    await editor().locator('.repley_add').click();await finish('이미지 인증을 요청');
+    await editor().locator('.repley_add').click();await finish('이미지 인증을 요청');
+    assert.equal(writes.length,1,'do not retry when the server requested an unavailable image challenge');
+    assert.equal(await editor().locator('#memo_9923').inputValue(),'preserve on missing image');
+    await close();checks++;
+
     reset();captcha=true;await render(article('', '22'));await open();
     await editor().locator('textarea[id^=memo_]').fill('captcha comment');await editor().locator('.repley_add').click();await finish('자동입력 방지');
     assert.equal(writes.length,0);
@@ -671,10 +697,13 @@ const nativeDocument = require('./helpers/native-preview-document.cjs');
       await editor().locator(kind==='dccon'?'.tx_dccon':'.tx_txtcon').click();
       await page.locator('.dcbpv-picker-open').waitFor({state:'visible'});
       await editor().locator('.dcbpv-picker-panel').waitFor({state:'visible'});
-      const bounds=await page.locator('.dcbpv-picker-open').evaluate(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,w:innerWidth,h:innerHeight,scroll:node.scrollHeight-node.clientHeight};});
+      const bounds=await editor().locator('#dcbpv-picker-dialog').evaluate(node=>{const r=node.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom,w:innerWidth,h:innerHeight,scroll:node.scrollHeight-node.clientHeight};});
       assert.ok(bounds.x>=0&&bounds.y>=0&&bounds.right<=bounds.w&&bounds.bottom<=bounds.h&&bounds.scroll<=1,JSON.stringify(bounds));
       if(width===1100)assert.ok(bounds.right-bounds.x<=640,'desktop picker stays compact');
-      assert.equal(await editor().locator('.repley_add').isVisible(),false,'picker hides the editor and its submit button');
+      assert.ok(await editor().locator('#dcbpv-picker-dialog').evaluate(el=>el.matches(':modal')));
+      assert.ok(await editor().locator('.repley_add').isVisible(),'the editor remains rendered behind the separate modal');
+      assert.ok(await editor().locator('textarea[id^=memo_]').isVisible());
+      assert.equal(await editor().locator('textarea[id^=memo_]').inputValue(),'첨부 전 초안');
       assert.equal(await editor().locator('#dcbpv-picker-header button').isVisible(),true);
       assert.equal(await editor().locator('html').evaluate(el=>el.scrollHeight<=innerHeight+1),true,'no iframe document scroll');
       assert.equal(await editor().locator('.dcbpv-picker-panel').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true,'picker fits narrow screen');

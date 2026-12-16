@@ -27,7 +27,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   const CACHE_TTL = 2 * 60 * 1000;
   const CACHE_MAX_ENTRIES = 32;
   const NATIVE_COMMENT_INPUT = '#dcbpv-native-editor textarea[data-dcbpv-target]';
-  const PREVIEW_ACTIVATION_DELAY = 90;
+  const PREVIEW_ACTIVATION_DELAY = 55;
   const PREVIEW_COMMENT_MAX_POST_ATTEMPTS = 6;
   const PREVIEW_COMMENT_MAX_GET_ATTEMPTS = 2;
   const PREVIEW_THROTTLE_STATUSES = new Set([403, 429, 503]);
@@ -562,9 +562,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${OVERLAY_ID} .dcbpv-panel{position:relative}
       #${OVERLAY_ID} .dcbpv-composer.dcbpv-docked{position:absolute;z-index:5;left:16px;right:16px;bottom:var(--dcbpv-dock-bottom,70px);max-height:min(48dvh,480px);overflow:auto;margin:0;box-shadow:0 -6px 24px #0f172a26}
       #${OVERLAY_ID} .dcbpv-scroll:has(.dcbpv-docked){overflow-anchor:none}
-      #${OVERLAY_ID} .dcbpv-composer.dcbpv-picker-open{position:absolute;z-index:8;inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);box-sizing:border-box;width:min(640px,calc(100% - 24px));height:min(var(--dcbpv-picker-height,420px),calc(100% - 24px));max-height:none;margin:0;padding:12px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 8px 32px #0f172a30}
-      #${OVERLAY_ID} .dcbpv-picker-open>.dcbpv-compose-heading,#${OVERLAY_ID} .dcbpv-picker-open>.dcbpv-compose-actions,#${OVERLAY_ID} .dcbpv-picker-open>[role=status]{display:none}
-      #${OVERLAY_ID} .dcbpv-picker-open>iframe{height:100%!important;min-height:0;flex:1;margin:0}
+      #${OVERLAY_ID} .dcbpv-editor-space{margin-top:4px;width:100%}
+      #${OVERLAY_ID} .dcbpv-picker-open>iframe:popover-open{
+        position:fixed;inset:auto;margin:0;padding:0;max-width:none;max-height:none;overflow:hidden
+      }
       #${OVERLAY_ID} .dcbpv-scroll:has(.dcbpv-picker-open){overflow:hidden;overflow-anchor:none}
       #${OVERLAY_ID} [data-dcbpv-reply-active]{outline:2px solid #7aa2ef;outline-offset:-2px;border-radius:6px}
       #${OVERLAY_ID} button.dcbpv-vote-reaction{min-width:106px;min-height:44px;border-radius:24px;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .16s,background .16s,border-color .16s}
@@ -5853,7 +5854,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         : `${action} 전 댓글 조회에 실패해 중단했습니다. 첨부·입력 내용은 유지됩니다. 연결을 확인한 뒤 다시 눌러 주세요.`;
     }
     if(result?.refreshFailed) return result.ok ? '삭제됐지만 목록을 갱신하지 못했습니다. 댓글을 새로고침해 주세요.' : '서버 응답 후 목록을 갱신하지 못해 등록 여부를 확인할 수 없습니다. 중복 등록 전에 원문을 확인해 주세요.';
-    return ({authentication:'인증 영역에서 확인한 뒤 다시 눌러 주세요.', 'image-captcha':'자동입력 방지 코드를 확인해 주세요. 새 문제는 인증 이미지의 새로고침을 눌러 주세요.',
+    return ({authentication:'인증 영역에서 확인한 뒤 다시 눌러 주세요.', 'image-unavailable':'사이트에서 이미지 인증을 요청했지만 입력창을 열지 못했습니다. 초안을 복사한 뒤 원문에서 인증해 주세요.',
+      'image-captcha':'자동입력 방지 코드를 확인해 주세요. 새 문제는 인증 이미지의 새로고침을 눌러 주세요.',
       input:'내용과 닉네임·비밀번호를 확인해 주세요.',target:'답글 대상의 원문 ID를 확인할 수 없습니다.',ownership:'본인 댓글의 삭제 권한을 확인할 수 없습니다.',
       rejected:'서버가 등록을 거절했습니다. 작성 권한과 입력 내용을 확인해 주세요.', 'delete-rejected':'삭제하지 못했습니다. 비밀번호·삭제 권한을 확인해 주세요.',
       uncertain:'처리 여부를 확인하지 못했습니다. 중복 요청 전에 원문을 확인해 주세요.',busy:'이미 처리 중입니다.',network:'연결하지 못했습니다. 입력 내용은 유지됩니다.',cancelled:'요청을 취소했습니다.'})[result?.code] || '원문 작성 폼을 불러오지 못했습니다. 원문에서 확인해 주세요.';
@@ -5878,6 +5880,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if(state.ready && state.editorSnapshot)state.editorSnapshot.hadOwnedComments=state.owned.length>0;
     savePreviewDraft(state);clearTimeout(state.statusTimer);
     if(state.submitting){previewDrafts.get(state.key).uncertain=true;cache.delete(state.key);state.frame.dataset.dcbpvCancelled='1';}
+    state.dismissPicker?.();
     state.frame.dispatchEvent(new Event('dcbpv-compose-dispose'));
     state.form.remove();previewComposer=null;
   }
@@ -5906,11 +5909,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
   function updateComposerStatus(state,text){
     if(previewComposer!==state)return;
-    clearTimeout(state.statusTimer);
+    clearTimeout(state.statusTimer);state.statusTimer=0;
     const status=state.form.querySelector('[role=status]');
     if(status.textContent!==text)status.textContent=text;
-    const nick=document.querySelector(`#${OVERLAY_ID} [data-dcbpv-native-id='${CSS.escape(state.target||'')}']`)?.dataset.nick;
-    state.form.querySelector('[data-composer-target]').textContent=state.target?`↳ ${nick||`댓글 #${state.target}`}에게 답글`:'댓글 작성';
+    const author = state.target && document.querySelector(`#${OVERLAY_ID} [data-dcbpv-native-id='${CSS.escape(state.target)}']`)?.dataset;
+    const nick = author?.nick || `댓글 #${state.target}`;
+    const ip = previewIpPrefix(author?.ip || '', {allowDateLike:true});
+    const label = ip ? `${nick}(${ip})` : nick;
+    state.form.querySelector('[data-composer-target]').textContent = state.target ? `↳ ${label}에게 답글` : '댓글 작성';
     state.form.querySelector('[data-act=compose-reply-cancel]').hidden=!state.target;
     state.form.querySelector('[data-act=compose-reply-cancel]').disabled=state.submitting;
     syncComposerDock(state);
@@ -6229,22 +6235,76 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if(!result?.ok)updateComposerStatus(state,composerMessage(result));
     else{state.form.scrollIntoView({block:'nearest'});state.frame.contentDocument?.querySelector('[data-dcbpv-delete-confirm]')?.focus({preventScroll:true});}
   }
+  function showComposerPicker(state) {
+    const {form, frame} = state;
+    const scroll = form.closest('.dcbpv-scroll');
+    const panel = form.closest('.dcbpv-panel');
+    const root = frame.contentDocument.documentElement;
+    // Keep the same live iframe. Its editor stays aligned with this spacer,
+    // while its native dialog can extend beyond the editor's bounds.
+    const space = document.createElement('div');
+    space.className = 'dcbpv-editor-space';
+    space.style.height = frame.offsetHeight + 'px';
+    const place = () => {
+      const area = panel.getBoundingClientRect();
+      const rect = space.getBoundingClientRect();
+      Object.assign(frame.style, {
+        left:area.left+'px', top:area.top+'px', width:area.width+'px', height:area.height+'px'
+      });
+      root.style.setProperty('--editor-x', (rect.left-area.left)+'px');
+      root.style.setProperty('--editor-y', (rect.top-area.top)+'px');
+      root.style.setProperty('--editor-width', rect.width+'px');
+      const above = form.getBoundingClientRect().top - area.top - 12;
+      const dialogHeight = root.querySelector('#dcbpv-picker-dialog')?.offsetHeight || 0;
+      root.style.setProperty('--picker-offset', (above > dialogHeight+16 ? area.height-above : 0)+'px');
+    };
+    const top = scroll.scrollTop;
+    const observer = new ResizeObserver(place);
+    state.pickerOpen = true;
+    state.dismissPicker = () => {
+      observer.disconnect();
+      scroll.removeEventListener('scroll',place);
+      frame.removeAttribute('popover');
+      for (const prop of ['left','top','width']) frame.style.removeProperty(prop);
+      frame.style.height = space.style.height;
+      space.remove();
+      form.classList.remove('dcbpv-picker-open');
+      scroll.scrollTop = top;
+      state.pickerOpen = false;
+      state.dismissPicker = null;
+    };
+    form.classList.add('dcbpv-picker-open');
+    frame.before(space);
+    frame.setAttribute('popover','manual');
+    frame.showPopover();
+    scroll.scrollTop = top;
+    place();
+    observer.observe(panel);
+    observer.observe(space);
+    const dialog = root.querySelector('#dcbpv-picker-dialog');
+    if (dialog) observer.observe(dialog);
+    scroll.addEventListener('scroll',place,{passive:true});
+  }
   window.addEventListener('message',event=>{
     const state=previewComposer,payload=event.data;
     if(!state||event.source!==window||event.origin!==location.origin||payload?.type!=='dcb.previewComment.event'||payload.key!==state.token)return;
     if(payload.kind==='escape'){closePreview();return;}
     if(payload.kind==='picker'){
       const open=payload.open===true;
-      if(Number.isFinite(payload.height)&&payload.height>=180&&payload.height<=620)state.form.style.setProperty('--dcbpv-picker-height',`${payload.height+24}px`);
-      if(open===!!state.pickerOpen)return;
-      const scroll=state.form.closest('.dcbpv-scroll'),slot=state.form.parentElement;
-      if(open){state.pickerScrollTop=scroll.scrollTop;state.pickerSlotHeight=slot.style.minHeight;if(!state.target)slot.style.minHeight=`${state.form.getBoundingClientRect().height}px`;}
-      state.pickerOpen=open;state.form.classList.toggle('dcbpv-picker-open',open);
-      if(!open){slot.style.minHeight=state.pickerSlotHeight||'';state.frame.style.height=`${state.editorHeight||140}px`;scroll.scrollTop=state.pickerScrollTop||0;}
+      if (open && !state.pickerOpen) showComposerPicker(state);
+      if (!open) state.dismissPicker?.();
+      if (open && Number.isFinite(payload.height) && payload.height >= 180 && payload.height <= 620) {
+        state.frame.contentDocument.documentElement.style.setProperty('--picker-height', (payload.height+24)+'px');
+      }
       return;
     }
     if(payload.kind==='size'){if(Number.isFinite(payload.height)&&payload.height>=100&&payload.height<2000){state.editorHeight=payload.height;if(state.ready&&!state.pickerOpen)state.frame.style.height=`${payload.height}px`;}return;}
-    if(payload.kind==='auth'){updateComposerStatus(state,String(payload.message||''));return;}
+    if(payload.kind==='auth'){
+      // The native widget may expire immediately after a successful submission.
+      // Its inline state must not replace the submission receipt.
+      if (!payload.passive || (!state.submitting && !state.statusTimer)) updateComposerStatus(state,String(payload.message||''));
+      return;
+    }
     if(payload.kind==='metadata'){if(payload.metadata?.ok)applyComposerMetadata(state,payload.metadata);return;}
     if(payload.kind==='draft'){
       if(state.resumeInput)return; // Native prepare may echo the draft captured before the user finished typing.

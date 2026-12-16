@@ -1308,10 +1308,13 @@
     </div>
   </div>
 
-  <div class="popup-tabs" role="tablist" aria-label="팝업 설정 구분">
-    <button class="popup-tab" id="popupTabQuick" type="button" role="tab" aria-selected="true" aria-controls="popupPanelQuick" data-popup-tab="quick">빠른 설정</button>
-    <button class="popup-tab" id="popupTabManage" type="button" role="tab" aria-selected="false" aria-controls="popupPanelManage" data-popup-tab="manage" tabindex="-1">차단 관리</button>
-    <button class="popup-tab" id="popupTabDisplay" type="button" role="tab" aria-selected="false" aria-controls="popupPanelDisplay" data-popup-tab="display" tabindex="-1">화면 · 편의</button>
+  <div class="popup-toolbar">
+    <div class="popup-tabs" role="tablist" aria-label="팝업 설정 구분">
+      <button class="popup-tab" id="popupTabQuick" type="button" role="tab" aria-selected="true" aria-controls="popupPanelQuick" data-popup-tab="quick">빠른 설정</button>
+      <button class="popup-tab" id="popupTabManage" type="button" role="tab" aria-selected="false" aria-controls="popupPanelManage" data-popup-tab="manage" tabindex="-1">차단 관리</button>
+      <button class="popup-tab" id="popupTabDisplay" type="button" role="tab" aria-selected="false" aria-controls="popupPanelDisplay" data-popup-tab="display" tabindex="-1">화면 · 편의</button>
+    </div>
+    <button id="popupBackToTop" type="button" tabindex="-1" aria-label="팝업 맨 위로 이동" aria-hidden="true" title="맨 위로 이동">↑</button>
   </div>
 
   <div class="popup-tab-panel" id="popupPanelManage" role="tabpanel" aria-labelledby="popupTabManage" data-popup-panel="manage" hidden>
@@ -1321,7 +1324,7 @@
         <strong>이미지 차단</strong>
         <span>회원·비회원·익명 작성자의 본문 이미지를 활동량과 무관하게 모두 접어 둡니다.</span>
       </div>
-      <span class="media-pill">Simple</span>
+      <span class="media-pill">본문</span>
     </div>
 
     <div class="media-toggle-grid">
@@ -1331,7 +1334,7 @@
       </div>
     </div>
 
-    <p class="mini-note">회원·비회원·익명 모드 구분 없이 게시글의 본문 이미지를 모두 가립니다. “이미지 보기”를 누르면 현재 화면에서만 복원됩니다.</p>
+    <p class="mini-note">“이미지 보기”를 누르면 현재 화면에서만 이미지를 다시 볼 수 있습니다.</p>
 
     <div class="media-actions">
       <button type="button" id="openImageBlockList">개별 이미지 차단 목록</button>
@@ -1427,7 +1430,7 @@
     <span class="theme-mark" aria-hidden="true">◐</span>
     <span class="theme-copy">
       <strong>다크모드</strong>
-      <small id="dcThemeStatus">Current · Light</small>
+      <small id="dcThemeStatus">라이트 모드</small>
     </span>
     <label class="switch" title="다크모드 전환">
       <input type="checkbox" id="dcDarkMode">
@@ -1435,90 +1438,94 @@
     </label>
   </div>
 
-  <label class="row">
-    <span style="min-width:110px;">갤러리 차단</span>
-    <label class="switch">
-      <input type="checkbox" id="toggle">
-      <span class="slider"></span>
+  <section class="popup-group" aria-label="갤러리 차단">
+    <label class="row">
+      <span style="min-width:110px;">갤러리 차단</span>
+      <label class="switch">
+        <input type="checkbox" id="toggle">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint" style="font-size:11px;opacity:0.85;margin-top:-16px">잠시 차단을 멈추고 싶을 때 끄세요. 다시 켜면 기존 설정이 그대로 적용됩니다.</p>
+    <p class="hint" style="font-size:11px;opacity:0.85;margin-top:-16px">잠시 차단을 멈추고 싶을 때 끄세요. 다시 켜면 기존 설정이 그대로 적용됩니다.</p>
 
-  <label class="row">
-    <span style="min-width:110px;">실시간베스트 차단</span>
-    <label class="switch" title="실시간베스트 갤러리 차단">
-      <input type="checkbox" id="builtinDcbestBlockEnabled">
-      <span class="slider"></span>
+    <label class="row">
+      <span style="min-width:110px;">실시간베스트 차단</span>
+      <label class="switch" title="실시간베스트 갤러리 차단">
+        <input type="checkbox" id="builtinDcbestBlockEnabled">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint" style="font-size:11px;opacity:0.85;margin-top:-16px">실시간베스트를 보고 싶다면 끄세요. 내가 차단한 갤러리는 그대로 차단됩니다.</p>
+    <p class="hint" style="font-size:11px;opacity:0.85;margin-top:-16px">실시간베스트를 보고 싶다면 끄세요. 내가 차단한 갤러리는 그대로 차단됩니다.</p>
 
-  <label class="row" for="dcbestFilterEnabled">
-    <span>실베 필터</span>
-    <span class="switch"><input type="checkbox" id="dcbestFilterEnabled" aria-describedby="dcbestHelp"><span class="slider"></span></span>
-  </label>
-  <p class="hint" id="dcbestHelp" style="font-size:11px;opacity:0.85;margin-top:-16px">실베에서 선택한 갤러리의 글만 숨겨요.</p>
-  <div class="user-block-shortcuts">
-    <a id="dcbestManage" href="../options/options.html#dcbestList" target="_blank" rel="noopener" title="옵션에서 실베 차단 목록 열기">실베 차단 목록 (0)</a>
-  </div>
-  <p class="hint" id="dcbestStatus" role="status"></p>
-
-  <label class="row">
-    <span style="min-width:110px;">차단 방식</span>
-    <select id="blockMode">
-      <option value="smart">스마트</option>
-      <option value="redirect">초보</option>
-      <option value="block">하드</option>
-    </select>
-  </label>
-  <p class="hint" id="blockModeHint" style="font-size:11px;opacity:0.85"></p>
-
-  <label class="row compact-select-row">
-    <span style="min-width:110px;">페이지 버튼 위치</span>
-    <select id="quickBlockButtonPosition" title="디시인사이드 페이지 내부의 현재 갤러리 차단 버튼 위치">
-      <option value="right-top">우측 상단</option>
-      <option value="right-middle">우측 중간</option>
-      <option value="right-bottom">우측 하단</option>
-      <option value="left-top">좌측 상단</option>
-      <option value="left-middle">좌측 중간</option>
-      <option value="left-bottom">좌측 하단</option>
-      <option value="hidden">표시 안 함</option>
-    </select>
-  </label>
-  <p class="hint" style="font-size:11px;opacity:0.85;margin-top:-4px">우측/좌측 상단은 갤러리 제목 줄 안에 표시되고, 중간/하단은 미니 플로팅 버튼으로 표시됩니다.</p>
-
-  <label class="row">
-    <span style="min-width:110px;">일반 댓글 숨기기</span>
-    <label class="switch">
-      <input type="checkbox" id="hideComment">
-      <span class="slider"></span>
+    <label class="row" for="dcbestFilterEnabled">
+      <span>실베 필터</span>
+      <span class="switch"><input type="checkbox" id="dcbestFilterEnabled" aria-describedby="dcbestHelp"><span class="slider"></span></span>
     </label>
-  </label>
+    <p class="hint" id="dcbestHelp" style="font-size:11px;opacity:0.85;margin-top:-16px">실베에서 선택한 갤러리의 글만 숨겨요.</p>
+    <div class="user-block-shortcuts">
+      <a id="dcbestManage" href="../options/options.html#dcbestList" target="_blank" rel="noopener" title="옵션에서 실베 차단 목록 열기">실베 차단 목록 (0)</a>
+    </div>
+    <p class="hint" id="dcbestStatus" role="status"></p>
 
-  <label class="row">
-    <span style="min-width:110px;">이미지 댓글 숨기기</span>
-    <label class="switch">
-      <input type="checkbox" id="hideImgComment">
-      <span class="slider"></span>
+    <label class="row">
+      <span style="min-width:110px;">차단 방식</span>
+      <select id="blockMode">
+        <option value="smart">스마트</option>
+        <option value="redirect">초보</option>
+        <option value="block">하드</option>
+      </select>
     </label>
-  </label>
+    <p class="hint" id="blockModeHint" style="font-size:11px;opacity:0.85"></p>
 
-  <label class="row">
-    <span style="min-width:110px;">디시콘 숨기기</span>
-    <label class="switch">
-      <input type="checkbox" id="hideDccon">
-      <span class="slider"></span>
+    <label class="row compact-select-row">
+      <span style="min-width:110px;">페이지 버튼 위치</span>
+      <select id="quickBlockButtonPosition" title="디시인사이드 페이지 내부의 현재 갤러리 차단 버튼 위치">
+        <option value="right-top">우측 상단</option>
+        <option value="right-middle">우측 중간</option>
+        <option value="right-bottom">우측 하단</option>
+        <option value="left-top">좌측 상단</option>
+        <option value="left-middle">좌측 중간</option>
+        <option value="left-bottom">좌측 하단</option>
+        <option value="hidden">표시 안 함</option>
+      </select>
     </label>
-  </label>
+    <p class="hint" style="font-size:11px;opacity:0.85;margin-top:-4px">우측/좌측 상단은 갤러리 제목 줄 안에 표시되고, 중간/하단은 미니 플로팅 버튼으로 표시됩니다.</p>
+  </section>
 
-  <label class="row">
-    <span style="min-width:110px;">텍스트콘 숨기기</span>
-    <label class="switch">
-      <input type="checkbox" id="hideTextCon">
-      <span class="slider"></span>
+  <section class="popup-group" aria-label="댓글과 콘">
+    <label class="row">
+      <span style="min-width:110px;">일반 댓글 숨기기</span>
+      <label class="switch">
+        <input type="checkbox" id="hideComment">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint" style="margin-top:-10px">디시콘 숨기기는 모든 디시콘을 숨깁니다. 텍스트콘만 따로 숨기려면 텍스트콘 숨기기를 켜세요. 기본값은 꺼짐입니다.</p>
+
+    <label class="row">
+      <span style="min-width:110px;">이미지 댓글 숨기기</span>
+      <label class="switch">
+        <input type="checkbox" id="hideImgComment">
+        <span class="slider"></span>
+      </label>
+    </label>
+
+    <label class="row">
+      <span style="min-width:110px;">디시콘 숨기기</span>
+      <label class="switch">
+        <input type="checkbox" id="hideDccon">
+        <span class="slider"></span>
+      </label>
+    </label>
+
+    <label class="row">
+      <span style="min-width:110px;">텍스트콘 숨기기</span>
+      <label class="switch">
+        <input type="checkbox" id="hideTextCon">
+        <span class="slider"></span>
+      </label>
+    </label>
+    <p class="hint" style="margin-top:-10px">디시콘 숨기기는 모든 디시콘을 숨깁니다. 텍스트콘만 따로 숨기려면 텍스트콘 숨기기를 켜세요. 기본값은 꺼짐입니다.</p>
+  </section>
 
   <section class="dccon-block-manager" id="dcconBlockManager" aria-label="숨길 디시콘 선택하기">
     <div class="dccon-block-manager-head">
@@ -1526,7 +1533,7 @@
         <strong>🧩 숨길 디시콘 선택하기</strong>
         <span>개별 디시콘과 그룹 숨김 목록을 팝업에서 바로 확인하고 해제합니다.</span>
       </div>
-      <span class="dccon-block-manager-badge">SELECT</span>
+      <span class="dccon-block-manager-badge">목록</span>
     </div>
 
     <div class="dccon-block-guide">
@@ -1560,164 +1567,163 @@
     <p class="dccon-block-status" id="dcconBlockManagerStatus" role="status"></p>
   </section>
 
-  <label class="row">
-    <span style="min-width:110px;">페이지 미리보기</span>
-    <label class="switch">
-      <input type="checkbox" id="previewEnabled">
-      <span class="slider"></span>
+  <section class="popup-group" aria-label="미리보기">
+    <label class="row">
+      <span style="min-width:110px;">페이지 미리보기</span>
+      <label class="switch">
+        <input type="checkbox" id="previewEnabled">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint">제목을 우클릭하면 본문과 댓글을, 댓글 수를 우클릭하면 제목과 댓글을 확인합니다. Shift를 누른 채 우클릭하면 브라우저 메뉴가 열립니다. 기본으로 켜져 있습니다.</p>
-  <label class="row">
-    <span style="min-width:110px;">미리보기 라이트</span>
-    <label class="switch"><input type="checkbox" id="previewLiteEnabled"><span class="slider"></span></label>
-  </label>
-  <p class="hint">제목에 마우스를 올리면 설정한 시간 뒤에 제목·본문·사진·동영상·개추/비추 수와 댓글을 확인합니다. 댓글 수에 올리면 제목과 댓글만 표시합니다. 키워드로 가린 글이나 댓글은 ‘이번만 보기’로 열 수 있습니다.</p>
-  <fieldset class="lite-delay" id="previewLiteDelayControls">
-    <legend>라이트 대기 시간</legend>
-    <div class="lite-delay-line">
-      <label for="previewLiteDelayNum">마우스를 올린 뒤</label>
-      <input id="previewLiteDelayNum" type="number" min="0" max="500" step="0.1" value="0.6" required aria-label="라이트 대기 시간(초)" aria-describedby="previewLiteDelayHelp">
-      <span>초</span>
+    <p class="hint">제목을 우클릭하면 본문과 댓글을, 댓글 수를 우클릭하면 제목과 댓글을 확인합니다. Shift를 누른 채 우클릭하면 브라우저 메뉴가 열립니다. 기본으로 켜져 있습니다.</p>
+    <label class="row">
+      <span style="min-width:110px;">미리보기 라이트</span>
+      <label class="switch"><input type="checkbox" id="previewLiteEnabled"><span class="slider"></span></label>
+    </label>
+    <p class="hint">제목에 마우스를 올리면 설정한 시간 뒤에 제목·본문·사진·동영상·개추/비추 수와 댓글을 확인합니다. 댓글 수에 올리면 제목과 댓글만 표시합니다. 키워드로 가린 글이나 댓글은 ‘이번만 보기’로 열 수 있습니다.</p>
+    <fieldset class="lite-delay" id="previewLiteDelayControls">
+      <legend>라이트 대기 시간</legend>
+      <div class="lite-delay-line">
+        <label for="previewLiteDelayNum">마우스를 올린 뒤</label>
+        <input id="previewLiteDelayNum" type="number" min="0" max="500" step="0.1" value="0.6" required aria-label="라이트 대기 시간(초)" aria-describedby="previewLiteDelayHelp">
+        <span>초</span>
+      </div>
+      <input type="range" id="previewLiteDelayRange" min="0" max="500" step="0.1" value="0.6" aria-label="라이트 대기 시간 조절(초)" aria-describedby="previewLiteDelayHelp">
+      <div class="lite-delay-presets">
+        <button type="button" data-seconds="0">즉시</button>
+        <button type="button" data-seconds="0.3">0.3초</button>
+        <button type="button" data-default>기본 <span data-dcb-lite-delay>0.6초</span></button>
+        <button type="button" data-seconds="1">1초</button>
+        <button type="button" data-seconds="2">2초</button>
+      </div>
+      <p id="previewLiteDelayHelp">디시인사이드 서버의 요청 제한을 피하기 위해 <strong>6초 이상</strong>을 권장합니다. <strong>0~5초</strong>로 설정하고 여러 글을 연속으로 미리 보면 일시적으로 접속이 차단될 수 있습니다.</p>
+      <p>0~500초 사이에서 0.1초 단위로 설정할 수 있습니다.</p>
+      <p role="status" id="previewLiteDelayStatus"></p>
+    </fieldset>
+  </section>
+
+  <section class="popup-group" aria-label="키워드 차단">
+    <p class="section-title keyword-title-row">
+      <span>키워드 차단 세부 설정</span>
+      <span class="keyword-sync-count" id="keywordListCount">0개</span>
+    </p>
+    <p class="hint soft-section-note">게시물 목록 제목, 게시물 제목, 본문, 댓글에 포함된 키워드를 감지해 완전히 차단합니다. 옵션 메뉴와 같은 목록을 사용합니다.</p>
+
+    <div class="keyword-targets" aria-label="키워드 차단 대상">
+      <label class="keyword-target-item">
+        <span>목록 제목</span>
+        <input type="checkbox" id="keywordTargetListTitle">
+      </label>
+      <label class="keyword-target-item">
+        <span>게시물 제목</span>
+        <input type="checkbox" id="keywordTargetViewTitle">
+      </label>
+      <label class="keyword-target-item">
+        <span>본문</span>
+        <input type="checkbox" id="keywordTargetViewBody">
+      </label>
+      <label class="keyword-target-item">
+        <span>댓글</span>
+        <input type="checkbox" id="keywordTargetComments">
+      </label>
     </div>
-    <input type="range" id="previewLiteDelayRange" min="0" max="500" step="0.1" value="0.6" aria-label="라이트 대기 시간 조절(초)" aria-describedby="previewLiteDelayHelp">
-    <div class="lite-delay-presets">
-      <button type="button" data-seconds="0">즉시</button>
-      <button type="button" data-seconds="0.3">0.3초</button>
-      <button type="button" data-default>기본 <span data-dcb-lite-delay>0.6초</span></button>
-      <button type="button" data-seconds="1">1초</button>
-      <button type="button" data-seconds="2">2초</button>
+
+    <fieldset class="keyword-categories" id="keywordBlockCategories">
+      <legend>차단할 주제</legend>
+      <small>선택한 주제의 내장 키워드로 검사합니다.</small>
+      <div class="keyword-targets"></div>
+      <small role="status"></small>
+    </fieldset>
+
+    <div class="row-input">
+      <input id="keywordInput" type="text" placeholder="예: 완전히 차단할 단어">
+      <button id="addKeywordBtn" type="button">추가</button>
     </div>
-    <p id="previewLiteDelayHelp">디시인사이드 서버의 요청 제한을 피하기 위해 <strong>6초 이상</strong>을 권장합니다. <strong>0~5초</strong>로 설정하고 여러 글을 연속으로 미리 보면 일시적으로 접속이 차단될 수 있습니다.</p>
-    <p>0~500초 사이에서 0.1초 단위로 설정할 수 있습니다.</p>
-    <p role="status" id="previewLiteDelayStatus"></p>
-  </fieldset>
-
-
-  <hr class="divider">
-
-  <p class="section-title keyword-title-row">
-    <span>키워드 차단 세부 설정</span>
-    <span class="keyword-sync-count" id="keywordListCount">0개</span>
-  </p>
-  <p class="hint soft-section-note">게시물 목록 제목, 게시물 제목, 본문, 댓글에 포함된 키워드를 감지해 완전히 차단합니다. 옵션 메뉴와 같은 목록을 사용합니다.</p>
-
-  <div class="keyword-targets" aria-label="키워드 차단 대상">
-    <label class="keyword-target-item">
-      <span>목록 제목</span>
-      <input type="checkbox" id="keywordTargetListTitle">
-    </label>
-    <label class="keyword-target-item">
-      <span>게시물 제목</span>
-      <input type="checkbox" id="keywordTargetViewTitle">
-    </label>
-    <label class="keyword-target-item">
-      <span>본문</span>
-      <input type="checkbox" id="keywordTargetViewBody">
-    </label>
-    <label class="keyword-target-item">
-      <span>댓글</span>
-      <input type="checkbox" id="keywordTargetComments">
-    </label>
-  </div>
-
-  <fieldset class="keyword-categories" id="keywordBlockCategories">
-    <legend>차단할 주제</legend>
-    <small>선택한 주제의 내장 키워드로 검사합니다.</small>
-    <div class="keyword-targets"></div>
-    <small role="status"></small>
-  </fieldset>
-
-  <div class="row-input">
-    <input id="keywordInput" type="text" placeholder="예: 완전히 차단할 단어">
-    <button id="addKeywordBtn" type="button">추가</button>
-  </div>
-  <div class="keyword-list-panel" aria-label="등록된 키워드 차단 목록">
-    <div class="keyword-list-panel-title">
-      <span>등록된 차단 키워드</span>
-      <small>옵션과 동기화</small>
+    <div class="keyword-list-panel" aria-label="등록된 키워드 차단 목록">
+      <div class="keyword-list-panel-title">
+        <span>등록된 차단 키워드</span>
+        <small>옵션과 동기화</small>
+      </div>
+      <ul id="keywordList"></ul>
     </div>
-    <ul id="keywordList"></ul>
-  </div>
+  </section>
 
-  <hr class="divider">
+  <section class="popup-group" aria-label="키워드 숨기기">
+    <p class="section-title keyword-title-row">
+      <span>키워드 숨기기 세부 설정</span>
+      <span class="keyword-sync-count" id="hideKeywordListCount">0개</span>
+    </p>
+    <p class="hint soft-section-note">완전히 막지 않고 접어둔 뒤, 필요하면 “계속 보기”로 열 수 있습니다. 옵션 메뉴와 같은 목록을 사용합니다.</p>
 
-  <p class="section-title keyword-title-row">
-    <span>키워드 숨기기 세부 설정</span>
-    <span class="keyword-sync-count" id="hideKeywordListCount">0개</span>
-  </p>
-  <p class="hint soft-section-note">완전히 막지 않고 접어둔 뒤, 필요하면 “계속 보기”로 열 수 있습니다. 옵션 메뉴와 같은 목록을 사용합니다.</p>
-
-  <div class="keyword-targets" aria-label="키워드 숨기기 대상">
-    <label class="keyword-target-item">
-      <span>목록 제목</span>
-      <input type="checkbox" id="keywordHideTargetListTitle">
-    </label>
-    <label class="keyword-target-item">
-      <span>게시물 제목</span>
-      <input type="checkbox" id="keywordHideTargetViewTitle">
-    </label>
-    <label class="keyword-target-item">
-      <span>본문</span>
-      <input type="checkbox" id="keywordHideTargetViewBody">
-    </label>
-    <label class="keyword-target-item">
-      <span>댓글</span>
-      <input type="checkbox" id="keywordHideTargetComments">
-    </label>
-  </div>
-
-  <fieldset class="keyword-categories" id="keywordHideCategories">
-    <legend>숨길 주제</legend>
-    <small>선택한 주제의 내장 키워드로 검사합니다.</small>
-    <div class="keyword-targets"></div>
-    <small role="status"></small>
-  </fieldset>
-
-  <div class="row-input">
-    <input id="hideKeywordInput" type="text" placeholder="예: 숨길 단어">
-    <button id="addHideKeywordBtn" type="button">추가</button>
-  </div>
-  <div class="keyword-list-panel" aria-label="등록된 키워드 숨기기 목록">
-    <div class="keyword-list-panel-title">
-      <span>등록된 숨김 키워드</span>
-      <small>옵션과 동기화</small>
+    <div class="keyword-targets" aria-label="키워드 숨기기 대상">
+      <label class="keyword-target-item">
+        <span>목록 제목</span>
+        <input type="checkbox" id="keywordHideTargetListTitle">
+      </label>
+      <label class="keyword-target-item">
+        <span>게시물 제목</span>
+        <input type="checkbox" id="keywordHideTargetViewTitle">
+      </label>
+      <label class="keyword-target-item">
+        <span>본문</span>
+        <input type="checkbox" id="keywordHideTargetViewBody">
+      </label>
+      <label class="keyword-target-item">
+        <span>댓글</span>
+        <input type="checkbox" id="keywordHideTargetComments">
+      </label>
     </div>
-    <ul id="hideKeywordList"></ul>
-  </div>
-  <p class="hint">기존 키워드 차단과 달리, 차단된 항목을 “계속 보기”로 다시 열 수 있습니다.</p>
+
+    <fieldset class="keyword-categories" id="keywordHideCategories">
+      <legend>숨길 주제</legend>
+      <small>선택한 주제의 내장 키워드로 검사합니다.</small>
+      <div class="keyword-targets"></div>
+      <small role="status"></small>
+    </fieldset>
+
+    <div class="row-input">
+      <input id="hideKeywordInput" type="text" placeholder="예: 숨길 단어">
+      <button id="addHideKeywordBtn" type="button">추가</button>
+    </div>
+    <div class="keyword-list-panel" aria-label="등록된 키워드 숨기기 목록">
+      <div class="keyword-list-panel-title">
+        <span>등록된 숨김 키워드</span>
+        <small>옵션과 동기화</small>
+      </div>
+      <ul id="hideKeywordList"></ul>
+    </div>
+    <p class="hint">기존 키워드 차단과 달리, 차단된 항목을 “계속 보기”로 다시 열 수 있습니다.</p>
+  </section>
 
   </div>
 
   <div class="popup-tab-panel" id="popupPanelDisplay" role="tabpanel" aria-labelledby="popupTabDisplay" data-popup-panel="display" hidden>
 
-  <hr class="divider">
-
-  <label class="row">
-    <span style="min-width:110px;">자동 새로고침</span>
-    <label class="switch">
-      <input type="checkbox" id="autoRefreshEnabled">
-      <span class="slider"></span>
+  <section class="popup-group" aria-label="새로고침">
+    <label class="row">
+      <span style="min-width:110px;">자동 새로고침</span>
+      <label class="switch">
+        <input type="checkbox" id="autoRefreshEnabled">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
 
-  <label class="row">
-    <span>읽은 글 표시하기</span>
-    <label class="switch" aria-label="읽은 글 표시하기" aria-describedby="popupReadPostsHighlightDescription">
-      <input type="checkbox" id="popupReadPostsHighlightEnabled" aria-describedby="popupReadPostsHighlightDescription">
-      <span class="slider"></span>
+    <label class="row">
+      <span>읽은 글 표시하기</span>
+      <label class="switch" aria-label="읽은 글 표시하기" aria-describedby="popupReadPostsHighlightDescription">
+        <input type="checkbox" id="popupReadPostsHighlightEnabled" aria-describedby="popupReadPostsHighlightDescription">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint" id="popupReadPostsHighlightDescription">읽은 게시글을 목록에서 구분해 표시합니다.</p>
+    <p class="hint" id="popupReadPostsHighlightDescription">읽은 게시글을 목록에서 구분해 표시합니다.</p>
 
-  <label class="row">
-    <span style="min-width:110px;">새로고침 간격 (초)</span>
-    <input type="number" id="autoRefreshIntervalNum" min="10" max="600" step="10">
-  </label>
-  <p class="hint">최소 10초입니다. 여러 창의 요청은 순서대로 조정되며, 제한 응답이나 반복 실패 시 자동으로 꺼집니다.</p>
-  <input type="range" id="autoRefreshIntervalRange" min="10" max="600" step="10">
-
-  <hr class="divider">
+    <label class="row">
+      <span style="min-width:110px;">새로고침 간격 (초)</span>
+      <input type="number" id="autoRefreshIntervalNum" min="10" max="600" step="10">
+    </label>
+    <p class="hint">최소 10초입니다. 여러 창의 요청은 순서대로 조정되며, 제한 응답이나 반복 실패 시 자동으로 꺼집니다.</p>
+    <input type="range" id="autoRefreshIntervalRange" min="10" max="600" step="10">
+  </section>
 
   <div id="delaySection" style="display:none;">
     <label class="row">
@@ -1728,162 +1734,164 @@
     <input type="range" id="delayRange" min="0" max="10" step="0.5">
   </div>
 
-  <hr class="divider">
-
-  <label class="row">
-    <span style="min-width:110px;">메인 페이지 불필요한 영역 숨김</span>
-    <label class="switch">
-      <input type="checkbox" id="toggleHideMain">
-      <span class="slider"></span>
+  <section class="popup-group" aria-label="영역 숨김">
+    <label class="row">
+      <span style="min-width:110px;">메인 페이지 불필요한 영역 숨김</span>
+      <label class="switch">
+        <input type="checkbox" id="toggleHideMain">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint">숨길 영역은 <b>설정 메뉴</b> → “메인 페이지 영역 숨기기”에서 관리하세요.</p>
+    <p class="hint">숨길 영역은 <b>설정 메뉴</b> → “메인 페이지 영역 숨기기”에서 관리하세요.</p>
 
-  <label class="row">
-    <span style="min-width:110px;">갤러리 페이지 불필요한 영역 숨김</span>
-    <label class="switch">
-      <input type="checkbox" id="toggleHideGall">
-      <span class="slider"></span>
+    <label class="row">
+      <span style="min-width:110px;">갤러리 페이지 불필요한 영역 숨김</span>
+      <label class="switch">
+        <input type="checkbox" id="toggleHideGall">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint">숨길 영역은 <b>설정 메뉴</b> → “갤러리 페이지 영역 숨기기”에서 관리하세요.</p>
+    <p class="hint">숨길 영역은 <b>설정 메뉴</b> → “갤러리 페이지 영역 숨기기”에서 관리하세요.</p>
 
-  <label class="row">
-    <span style="min-width:110px;">검색 페이지 불필요한 영역 숨김</span>
-    <label class="switch">
-      <input type="checkbox" id="toggleHideSearch">
-      <span class="slider"></span>
+    <label class="row">
+      <span style="min-width:110px;">검색 페이지 불필요한 영역 숨김</span>
+      <label class="switch">
+        <input type="checkbox" id="toggleHideSearch">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint">숨길 영역은 <b>설정 메뉴</b> → “검색 페이지 영역 숨기기”에서 관리하세요.</p>
+    <p class="hint">숨길 영역은 <b>설정 메뉴</b> → “검색 페이지 영역 숨기기”에서 관리하세요.</p>
+  </section>
 
-  <hr class="divider">
-
-  <p class="section-title">작성자 표시</p>
-  <label class="row" for="dcbMaskWriterNames">
-    <span>작성자 이름 익명화</span>
-    <select id="dcbMaskWriterNames" aria-label="작성자 이름 익명화">
-        <option value="off" selected>끄기</option>
-        <option value="all">모두 적용</option>
-        <option value="members">회원만 적용</option>
-      </select>
-  </label>
-  <label class="row" for="dcbShowWriterActivity">
-    <span>작성자 활동량 표시</span>
-    <span class="switch">
-      <input type="checkbox" id="dcbShowWriterActivity">
-      <span class="slider"></span>
-    </span>
-  </label>
-  <label class="row">
-    <span style="min-width:110px;">닉네임 옆 회원 아이디 표시</span>
-    <label class="switch">
-      <input type="checkbox" id="toggleUidBadge">
-      <span class="slider"></span>
+  <section class="popup-group" aria-label="작성자 표시">
+    <p class="section-title">작성자 표시</p>
+    <label class="row" for="dcbMaskWriterNames">
+      <span>작성자 이름 익명화</span>
+      <select id="dcbMaskWriterNames" aria-label="작성자 이름 익명화">
+          <option value="off" selected>끄기</option>
+          <option value="all">모두 적용</option>
+          <option value="members">회원만 적용</option>
+        </select>
     </label>
-  </label>
-
-  <label class="row">
-    <span style="min-width:110px;">회원 아이피 보기</span>
-    <label class="switch">
-      <input type="checkbox" id="showMemberIpInfo">
-      <span class="slider"></span>
+    <label class="row" for="dcbShowWriterActivity">
+      <span>작성자 활동량 표시</span>
+      <span class="switch">
+        <input type="checkbox" id="dcbShowWriterActivity">
+        <span class="slider"></span>
+      </span>
     </label>
-  </label>
-  <p class="hint">IP 옆에 짧은 통신망 배지를 표시합니다. 자세한 정보는 마우스를 올리면 보입니다.</p>
-
-  <label class="row">
-    <span style="min-width:110px;">해외 IP 게시물과 댓글 숨기기</span>
-    <label class="switch" title="해외 IP 게시물과 댓글 숨기기">
-      <input type="checkbox" id="hideForeignIpEnabled">
-      <span class="slider"></span>
+    <label class="row">
+      <span style="min-width:110px;">닉네임 옆 회원 아이디 표시</span>
+      <label class="switch">
+        <input type="checkbox" id="toggleUidBadge">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint">해외 IP와 Tor·프록시 등 우회 접속 IP로 작성된 게시물과 댓글을 숨깁니다.</p>
 
-  <label class="row">
-    <span style="min-width:110px;">비회원 게시물과 댓글 숨기기</span>
-    <label class="switch">
-      <input type="checkbox" id="hideAnonymousEnabled">
-      <span class="slider"></span>
+    <label class="row">
+      <span style="min-width:110px;">회원 아이피 보기</span>
+      <label class="switch">
+        <input type="checkbox" id="showMemberIpInfo">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
+    <p class="hint">IP 옆에 짧은 통신망 배지를 표시합니다. 자세한 정보는 마우스를 올리면 보입니다.</p>
+  </section>
 
-  <label class="row">
-    <span style="min-width:110px;">게임메카 글/댓글 숨기기</span>
-    <label class="switch">
-      <input type="checkbox" id="gamemecaBlockEnabled">
-      <span class="slider"></span>
+  <section class="popup-group" aria-label="게시물과 댓글 숨기기">
+    <label class="row">
+      <span style="min-width:110px;">해외 IP 게시물과 댓글 숨기기</span>
+      <label class="switch" title="해외 IP 게시물과 댓글 숨기기">
+        <input type="checkbox" id="hideForeignIpEnabled">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint">닉네임 <b>게임메카</b> 또는 UID <b>gamemeca</b>로 작성된 글과 댓글을 숨깁니다.</p>
+    <p class="hint">해외 IP와 Tor·프록시 등 우회 접속 IP로 작성된 게시물과 댓글을 숨깁니다.</p>
 
-  <label class="row">
-    <span style="min-width:110px;">댓글돌이 광고 숨기기</span>
-    <label class="switch">
-      <input type="checkbox" id="doryBlockEnabled">
-      <span class="slider"></span>
+    <label class="row">
+      <span style="min-width:110px;">비회원 게시물과 댓글 숨기기</span>
+      <label class="switch">
+        <input type="checkbox" id="hideAnonymousEnabled">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint">닉네임 <b>댓글돌이</b>, <b>dory</b> 댓글, <b>issuefeed</b>형 댓글돌이 광고 댓글을 숨깁니다.</p>
 
-  <label class="row">
-    <span style="min-width:110px;">운영자 광고, 설문 글 숨기기</span>
-    <label class="switch">
-      <input type="checkbox" id="noticeBlockEnabled">
-      <span class="slider"></span>
+    <label class="row">
+      <span style="min-width:110px;">게임메카 글/댓글 숨기기</span>
+      <label class="switch">
+        <input type="checkbox" id="gamemecaBlockEnabled">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint">목록에서 <b>AD</b> 또는 <b>설문</b> 딱지가 붙은 운영자의 글을 숨깁니다.</p>
+    <p class="hint">닉네임 <b>게임메카</b> 또는 UID <b>gamemeca</b>로 작성된 글과 댓글을 숨깁니다.</p>
 
-  <div id="dcbQuickMenuSettings">
-    <label class="row" for="quickMenuEnabled"><span>퀵 메뉴</span><span class="switch"><input type="checkbox" id="quickMenuEnabled" data-qm-field="enabled"><span class="slider"></span></span></label>
-    <p class="hint">사이트에서 이동 및 표시 기능을 빠르게 실행합니다. 상세 설정은 고급 설정에서 변경할 수 있습니다.</p>
-    <p class="hint" data-qm-status role="status"></p>
-  </div>
-  <label class="row" for="contentCenteringEnabled">
-    <span>게시판 확장 모드</span>
-    <span class="switch">
-      <input type="checkbox" id="contentCenteringEnabled">
-      <span class="slider"></span>
-    </span>
-  </label>
-
-  <p class="hint">우측 사이드바를 숨기고 게시판을 전체 콘텐츠 너비로 확장합니다.</p>
-
-  <label class="row">
-    <span style="min-width:110px;">컴팩트 모드</span>
-    <label class="switch">
-      <input type="checkbox" id="compactListEnabled">
-      <span class="slider"></span>
+    <label class="row">
+      <span style="min-width:110px;">댓글돌이 광고 숨기기</span>
+      <label class="switch">
+        <input type="checkbox" id="doryBlockEnabled">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint">게시물 목록을 더 촘촘하게 표시합니다. UID와 메모 버튼은 목록에서 작게 정리됩니다.</p>
+    <p class="hint">닉네임 <b>댓글돌이</b>, <b>dory</b> 댓글, <b>issuefeed</b>형 댓글돌이 광고 댓글을 숨깁니다.</p>
 
-  <p class="hint">사용자 차단 목록은 위의 “차단 목록 · 해제” 버튼에서 바로 확인하고 해제할 수 있습니다.</p>
-
-  <hr class="divider">
-
-  <label class="row">
-    <span style="min-width:110px;">이용자 메모</span>
-    <label class="switch">
-      <input type="checkbox" id="userMemoEnabled">
-      <span class="slider"></span>
+    <label class="row">
+      <span style="min-width:110px;">운영자 광고, 설문 글 숨기기</span>
+      <label class="switch">
+        <input type="checkbox" id="noticeBlockEnabled">
+        <span class="slider"></span>
+      </label>
     </label>
-  </label>
-  <p class="hint">디시 메모와 무관하게 확장프로그램 내부에만 저장됩니다.</p>
-  <div class="row-actions">
-    <button id="exportUserMemoBtn" type="button">확장 메모 내보내기</button>
-    <button id="importUserMemoBtn" type="button">확장 메모 가져오기</button>
-  </div>
-  <div class="row-actions" style="margin-top:12px">
-    <button id="openDcRecords" type="button" style="color:var(--light)">디시 앱·웹 기록 가져오기 →</button>
-  </div>
-  <p class="hint">복사한 차단·메모 목록 또는 디시 웹 메모 파일을 가져옵니다. 새 설정 화면에서 미리보고 저장합니다.</p>
-  <input id="importUserMemoFile" type="file" accept=".json,application/json" style="display:none">
-  <p class="status" id="userMemoTransferStatus"></p>
+    <p class="hint">목록에서 <b>AD</b> 또는 <b>설문</b> 딱지가 붙은 운영자의 글을 숨깁니다.</p>
+  </section>
 
-  <hr class="divider">
+  <section class="popup-group" aria-label="게시판 화면">
+    <div id="dcbQuickMenuSettings">
+      <label class="row" for="quickMenuEnabled"><span>퀵 메뉴</span><span class="switch"><input type="checkbox" id="quickMenuEnabled" data-qm-field="enabled"><span class="slider"></span></span></label>
+      <p class="hint">사이트에서 이동 및 표시 기능을 빠르게 실행합니다. 상세 설정은 고급 설정에서 변경할 수 있습니다.</p>
+      <p class="hint" data-qm-status role="status"></p>
+    </div>
+    <label class="row" for="contentCenteringEnabled">
+      <span>게시판 확장 모드</span>
+      <span class="switch">
+        <input type="checkbox" id="contentCenteringEnabled">
+        <span class="slider"></span>
+      </span>
+    </label>
+
+    <p class="hint">우측 사이드바를 숨기고 게시판을 전체 콘텐츠 너비로 확장합니다.</p>
+
+    <label class="row">
+      <span style="min-width:110px;">컴팩트 모드</span>
+      <label class="switch">
+        <input type="checkbox" id="compactListEnabled">
+        <span class="slider"></span>
+      </label>
+    </label>
+    <p class="hint">게시물 목록을 더 촘촘하게 표시합니다. UID와 메모 버튼은 목록에서 작게 정리됩니다.</p>
+
+    <p class="hint">사용자 차단 목록은 위의 “차단 목록 · 해제” 버튼에서 바로 확인하고 해제할 수 있습니다.</p>
+  </section>
+
+  <section class="popup-group" aria-label="이용자 메모">
+    <label class="row">
+      <span style="min-width:110px;">이용자 메모</span>
+      <label class="switch">
+        <input type="checkbox" id="userMemoEnabled">
+        <span class="slider"></span>
+      </label>
+    </label>
+    <p class="hint">디시 메모와 무관하게 확장프로그램 내부에만 저장됩니다.</p>
+    <div class="row-actions">
+      <button id="exportUserMemoBtn" type="button">확장 메모 내보내기</button>
+      <button id="importUserMemoBtn" type="button">확장 메모 가져오기</button>
+    </div>
+    <div class="row-actions" style="margin-top:12px">
+      <button id="openDcRecords" type="button" style="color:var(--light)">디시 앱·웹 기록 가져오기 →</button>
+    </div>
+    <p class="hint">복사한 차단·메모 목록 또는 디시 웹 메모 파일을 가져옵니다. 새 설정 화면에서 미리보고 저장합니다.</p>
+    <input id="importUserMemoFile" type="file" accept=".json,application/json" style="display:none">
+    <p class="status" id="userMemoTransferStatus"></p>
+  </section>
 
   <div class="user-memo-quick">
     <div class="user-memo-quick-head">
@@ -1935,8 +1943,6 @@
 
   <button id="openOptions">고급 설정 열기</button>
 </main>
-
-<button id="popupBackToTop" type="button" tabindex="-1" aria-label="팝업 맨 위로 이동" aria-hidden="true" title="맨 위로 이동">↑</button>
 
 <dialog id="galleryConfirm" aria-labelledby="confirmTitle">
   <strong id="confirmTitle"><span></span> 갤러리를 차단할까요?</strong>

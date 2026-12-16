@@ -97,6 +97,27 @@ test('popup home fits above the original footer and saves custom quick switches'
   await popup.locator('.block-history').waitFor();
   assert.deepEqual(await footer.boundingBox(), rect);
 
+  for (const tab of ['Manage','Display','Quick']) {
+    await popup.locator('#popupTab'+tab).click();
+    const layout = await popup.evaluate(() => {
+      const main = document.querySelector('.popup-main');
+      const toolbar = document.querySelector('.popup-toolbar').getBoundingClientRect();
+      const panel = document.querySelector('.popup-tab-panel:not([hidden])');
+      const tabs = [...document.querySelectorAll('.popup-tab')].map(node=>node.getBoundingClientRect());
+      return {
+        equal: tabs.every(t=>Math.abs(t.width-tabs[0].width)<1 && t.height===tabs[0].height),
+        gap: panel.getBoundingClientRect().top-toolbar.bottom,
+        overflow: main.scrollWidth-main.clientWidth,
+        glass: [...panel.querySelectorAll(':scope > section')].every(el=>getComputedStyle(el).boxShadow!=='none')
+      };
+    });
+    assert.ok(layout.equal && layout.glass && layout.overflow===0 && layout.gap>=0 && layout.gap<18, JSON.stringify(layout));
+    await popup.locator('.popup-main').evaluate(el=>el.scrollTop=el.scrollHeight);
+    assert.deepEqual(await footer.boundingBox(), rect);
+  }
+  await popup.locator('#popupBackToTop').click();
+  await popup.waitForFunction(()=>!document.querySelector('.popup-main').scrollTop);
+
   const options = await context.newPage();
   await options.setViewportSize({width:736,height:860});
   await options.goto(origin + '/src/ui/options/options.html');

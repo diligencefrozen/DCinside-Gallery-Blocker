@@ -128,7 +128,7 @@ let userBlockHoverHintEnabledState = true;
 let uidListState = [];
 let uidFilterState = "all";
 
-function selectPopupTab(name, { focus = false } = {}) {
+function selectPopupTab(name, { focus = false, reveal = true } = {}) {
   const selected = popupTabs.find((tab) => tab.dataset.popupTab === name) || popupTabs[0];
   if (!selected) return;
   popupTabs.forEach((tab) => {
@@ -137,7 +137,13 @@ function selectPopupTab(name, { focus = false } = {}) {
     tab.tabIndex = active ? 0 : -1;
   });
   popupPanels.forEach((panel) => { panel.hidden = panel.dataset.popupPanel !== selected.dataset.popupTab; });
-  if (focus) selected.focus();
+  if (reveal) {
+    const panel = document.getElementById(selected.getAttribute("aria-controls"));
+    const toolbar = selected.closest(".popup-toolbar");
+    const gap = parseFloat(getComputedStyle(popupMainEl).rowGap);
+    popupMainEl.scrollTop += panel.getBoundingClientRect().top - popupMainEl.getBoundingClientRect().top - toolbar.offsetHeight - gap;
+  }
+  if (focus) selected.focus({preventScroll:true});
 }
 
 popupTabs.forEach((tab, index) => {
@@ -153,7 +159,7 @@ popupTabs.forEach((tab, index) => {
     selectPopupTab(popupTabs[next].dataset.popupTab, { focus: true });
   });
 });
-selectPopupTab("quick");
+selectPopupTab("quick", {reveal:false});
 
 const BLOCK_STATS_LABELS = globalThis.DCBBlockStatsHistory?.labels || {};
 
@@ -961,7 +967,7 @@ function clearDcThemeOptimisticLock() {
 
 function applyDcThemeStateToUi(isDark) {
   setChecked(dcDarkModeToggle, !!isDark);
-  setDcThemeStatus(isDark ? "Current · Dark" : "Current · Light");
+  setDcThemeStatus(isDark ? "다크 모드" : "라이트 모드");
 }
 
 function sendDcThemeMessage(message, callback) {
@@ -2006,7 +2012,7 @@ uidTypeFilters?.addEventListener("click", (event) => {
 
 if (userBlockManageBtn && userBlockManager) {
   userBlockManageBtn.addEventListener("click", () => {
-    selectPopupTab("manage");
+    selectPopupTab("manage", {reveal:false});
     userBlockManager.scrollIntoView({ behavior: "smooth", block: "start" });
     userBlockManager.focus({ preventScroll: true });
   });
