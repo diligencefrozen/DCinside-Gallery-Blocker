@@ -104,7 +104,7 @@ const refreshUserMemoListBtn = document.getElementById("refreshUserMemoListBtn")
 
 /* ───────── defaults ───────── */
 const DEFAULTS = Object.fromEntries([
-  "enabled", "galleryBlockEnabled", "builtinDcbestBlockEnabled", "blockMode", "quickBlockButtonPosition",
+  "settingsMotion", "enabled", "galleryBlockEnabled", "builtinDcbestBlockEnabled", "blockMode", "quickBlockButtonPosition",
   "quickBlockButtonPositionSavedAt", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
   "previewEnabled", "previewLiteEnabled", "previewLiteDelay", "keywordBlockEnabled", "blockedKeywords", "keywordBlockTargets",
   "autoRefreshEnabled", "autoRefreshInterval", "readPostsHighlightEnabled", "delay", "userBlockEnabled",
@@ -259,7 +259,8 @@ function syncPopupBackToTop() {
 
 function scrollPopupToTop() {
   if (!popupMainEl) return;
-  const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const reducedMotion = document.documentElement.classList.contains("dcb-no-motion") ||
+    globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   popupMainEl.scrollTo({ top: 0, behavior: reducedMotion ? "auto" : "smooth" });
 }
 
@@ -290,7 +291,7 @@ function hideUpdateNoticeSoon() {
 function renderInstalledVersion(version) {
   if (!blockStatsVersionEl) return;
   const value = String(version || "").trim();
-  blockStatsVersionEl.textContent = value ? `현재 버전 ${value}` : "";
+  blockStatsVersionEl.textContent = value || "";
   blockStatsVersionEl.hidden = !value;
   blockStatsVersionEl.title = value ? `현재 설치 버전 ${value}` : "";
 }
@@ -450,8 +451,15 @@ chrome.runtime.onMessage.addListener((message) => {
 
 /* ───────── util ───────── */
 function setChecked(el, value) {
-  if (el) el.checked = !!value;
+  if (!el) return;
+  el.checked = !!value;
+  const tile = quickSwitches.get(el);
+  if (tile) tile.checked = el.checked;
 }
+
+document.querySelector(".block-summary-details").addEventListener("toggle", event => {
+  if (event.target.open) event.target.scrollIntoView({block:"nearest"});
+});
 
 function setValue(el, value) {
   if (el) el.value = value;
@@ -469,7 +477,7 @@ function applyUserBlockHoverHintControl() {
   const disabled = !userBlockEnabledState;
 
   if (userBlockHoverHintRow) {
-    userBlockHoverHintRow.style.display = isInstantMode ? "" : "none";
+    userBlockHoverHintRow.classList.toggle("inactive-mode", !isInstantMode);
   }
 
   userBlockHoverHintEl.checked = isInstantMode && userBlockHoverHintEnabledState !== false;
@@ -635,7 +643,7 @@ function lockKeywordBlockUI(disabled) {
 function setMemoTransferStatus(text, isError = false) {
   if (!userMemoTransferStatus) return;
   userMemoTransferStatus.textContent = text || "";
-  userMemoTransferStatus.style.color = isError ? "#ff8d8d" : "#9dd6a5";
+  userMemoTransferStatus.style.color = isError ? "var(--danger)" : "var(--success)";
 }
 
 function sanitizeUid(s) {
@@ -772,7 +780,7 @@ let currentGalleryIdForPopup = "";
 function setQuickGalleryStatus(text, isError = false) {
   if (!blockCurrentGalleryStatus) return;
   blockCurrentGalleryStatus.textContent = text || "";
-  blockCurrentGalleryStatus.style.color = isError ? "#ffb4b4" : "#9dd6a5";
+  blockCurrentGalleryStatus.classList.toggle("is-error", isError);
 }
 
 function setQuickGalleryButtonState({ gid = "", userBlocked = false, builtinBlocked = false, isDcPage = false } = {}) {
@@ -785,22 +793,20 @@ function setQuickGalleryButtonState({ gid = "", userBlocked = false, builtinBloc
 
   if (!blockCurrentGalleryBtn) return;
 
+  blockCurrentGalleryBtn.dataset.unblock = String(userBlocked);
+  blockCurrentGalleryBtn.setAttribute("aria-label", userBlocked ? "현재 갤러리 차단 해제" : "현재 갤러리 차단");
   if (!gid) {
     blockCurrentGalleryBtn.disabled = true;
-    blockCurrentGalleryBtn.textContent = "현재 갤러리 차단";
-    setQuickGalleryStatus(
-      isDcPage
-        ? "이 페이지에서는 갤러리 ID를 찾지 못했습니다."
-        : "갤러리 페이지에서 팝업을 열면 바로 차단할 수 있습니다.",
-      isDcPage
-    );
+    blockCurrentGalleryBtn.textContent = "차단";
+    setQuickGalleryStatus(isDcPage ? "갤러리 ID를 찾지 못했습니다." : "", isDcPage);
+    if (currentGalleryIdEl && !isDcPage) currentGalleryIdEl.textContent = "갤러리에서 사용 가능";
     return;
   }
 
   if (userBlocked) {
     blockCurrentGalleryBtn.disabled = false;
     blockCurrentGalleryBtn.textContent = "차단 해제";
-    setQuickGalleryStatus(`${gid} 갤러리가 차단되어 있습니다. 한 번 더 누르면 해제됩니다.`);
+    setQuickGalleryStatus("");
     return;
   }
 
@@ -812,8 +818,8 @@ function setQuickGalleryButtonState({ gid = "", userBlocked = false, builtinBloc
   }
 
   blockCurrentGalleryBtn.disabled = false;
-  blockCurrentGalleryBtn.textContent = "현재 갤러리 차단";
-  setQuickGalleryStatus(`ID를 찾을 필요 없이 ${gid} 갤러리를 바로 차단합니다.`);
+  blockCurrentGalleryBtn.textContent = "차단";
+  setQuickGalleryStatus("");
 }
 
 function refreshQuickGalleryState() {
@@ -854,6 +860,7 @@ function toggleCurrentGalleryBlocked() {
   const gid = normalizeGalleryId(currentGalleryIdForPopup);
   if (!gid || !blockCurrentGalleryBtn) return;
 
+  const unblock = blockCurrentGalleryBtn.dataset.unblock === "true";
   blockCurrentGalleryBtn.disabled = true;
   setQuickGalleryStatus("처리 중…");
 
@@ -862,6 +869,10 @@ function toggleCurrentGalleryBlocked() {
     const normalized = prev.map(normalizeGalleryId).filter(Boolean);
     const state = getGalleryBlockState(gid, prev, builtinDcbestBlockEnabled);
 
+    if (state.userBlocked !== unblock) {
+      refreshQuickGalleryState();
+      return;
+    }
     if (state.userBlocked) {
       const next = normalized.filter((blockedId) => blockedId !== gid);
 
@@ -922,7 +933,7 @@ function isDcInsideUrl(url) {
 function setDcThemeStatus(text, isError = false) {
   if (!dcThemeStatus) return;
   dcThemeStatus.textContent = text || "";
-  dcThemeStatus.style.color = isError ? "#ffb4b4" : "#94a3b8";
+  dcThemeStatus.style.color = isError ? "var(--danger)" : "var(--sub)";
 }
 
 function setDcThemeBusy(isBusy) {
@@ -1510,6 +1521,7 @@ async function renderPopupMemoList() {
 
 /* ───────── 초기 로드 ───────── */
 function applyPopupSettings(conf = {}, { refreshAsync = true } = {}) {
+  document.documentElement.classList.toggle("dcb-no-motion", conf.settingsMotion === false);
   if (typeof conf.userBlockEnabled !== "boolean" && typeof conf.hideDCGray === "boolean") {
     conf.userBlockEnabled = conf.hideDCGray;
     chrome.storage.sync.set({ userBlockEnabled: conf.userBlockEnabled });
@@ -1653,7 +1665,23 @@ if (builtinDcbestBlockToggle) {
 }
 
 if (blockCurrentGalleryBtn) {
-  blockCurrentGalleryBtn.addEventListener("click", toggleCurrentGalleryBlocked);
+  const dialog = document.getElementById("galleryConfirm");
+  blockCurrentGalleryBtn.addEventListener("click", () => {
+    if (blockCurrentGalleryBtn.dataset.unblock === "true") {
+      toggleCurrentGalleryBlocked();
+      return;
+    }
+    dialog.returnValue = "";
+    dialog.querySelector("strong span").textContent = currentGalleryIdForPopup;
+    dialog.showModal();
+  });
+  dialog.addEventListener("close", () => {
+    if (dialog.returnValue === "block" &&
+        dialog.querySelector("strong span").textContent === currentGalleryIdForPopup &&
+        blockCurrentGalleryBtn.dataset.unblock === "false") {
+      toggleCurrentGalleryBlocked();
+    }
+  });
 }
 
 
@@ -2110,6 +2138,7 @@ document.addEventListener("visibilitychange", () => {
 chrome.storage.onChanged.addListener((c, a) => {
   if (a === 'sync') c = DCBSettingsSchema.normalizeChanges(c);
   if (a === "sync") {
+    if (c.settingsMotion) document.documentElement.classList.toggle("dcb-no-motion", c.settingsMotion.newValue === false);
     if (c.blockedIds || c.builtinDcbestBlockEnabled) refreshQuickGalleryState();
     if (c.builtinDcbestBlockEnabled && builtinDcbestBlockToggle) {
       setChecked(builtinDcbestBlockToggle, c.builtinDcbestBlockEnabled.newValue !== false);
@@ -2221,6 +2250,7 @@ loadBlockSummary();
 
 if (openOptionsBtn) {
   openOptionsBtn.onclick = () => chrome.runtime.openOptionsPage();
+  document.getElementById("openOptionsTop").onclick = openOptionsBtn.onclick;
 }
 
 (() => {
@@ -2283,7 +2313,7 @@ if (openOptionsBtn) {
   const notice = (message, error = false) => {
     if (!ui.status) return;
     ui.status.textContent = message || "";
-    ui.status.style.color = error ? "#ff9b9b" : "#9dd6a5";
+    ui.status.style.color = error ? "var(--danger)" : "var(--success)";
   };
 
   const render = (state) => {

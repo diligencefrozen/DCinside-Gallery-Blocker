@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="ko" class="ice ice-options">
 <head>
 <meta charset="utf-8" />
 <title>디시갤 차단기 - 설정</title>
@@ -1088,6 +1088,8 @@
 <link rel="stylesheet" href="../shared/reading-settings.css">
 <link rel="stylesheet" href="../shared/preview-lite-delay.css">
 <link rel="stylesheet" href="feature-discovery.css">
+<link rel="stylesheet" href="../shared/ice.css">
+<link rel="stylesheet" href="ice-options.css">
 </head>
 <body>
 <main class="options-shell">
@@ -1096,24 +1098,24 @@
     <div class="settings-nav-title">설정 바로가기 <button class="settings-nav-close" id="settingsNavClose" type="button">닫기</button></div>
     <nav>
       <ul class="settings-nav-list">
-        <li><a href="#settingsIntro">🏠 소개 · 후원</a></li>
-        <li><a href="#settingsFonts">🎨 글꼴 · 다크모드</a></li>
-        <li><a href="#settingsBackup">💾 설정 백업 · 복원</a></li>
-        <li><a href="#settingsGallery">🛡️ 갤러리 차단 · 자동화</a></li>
-        <li><a href="#settingsDisplay">👁️ 화면 표시 · 읽은 글</a></li>
-        <li><a href="#settingsKeywords">🔎 키워드 차단 · 숨기기</a></li>
-        <li><a href="#settingsUsers">👤 사용자 · 갤러리 관리</a></li>
-        <li><a href="#settingsAreas">🧹 영역 · 콘텐츠 숨기기</a></li>
-        <li><a href="#settingsImages">🖼️ 이미지 · 활동량 차단</a></li>
-        <li><a href="#settingsDcRecords">📥 디시 기록 가져오기</a></li>
-        <li><a href="#settingsNotes">📝 메모 · 문의</a></li>
+        <li><a href="#settingsIntro"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z"/></svg>소개 · 후원</a></li>
+        <li><a href="#settingsFonts"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 11 4h2l7 16M7 14h10"/></svg>글꼴 · 다크모드</a></li>
+        <li><a href="#settingsBackup"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4"/></svg>설정 백업 · 복원</a></li>
+        <li><a href="#settingsGallery"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6q-1 6-8 9-7-3-8-9V6zM8 12l3 3 5-6"/></svg>갤러리 차단 · 자동화</a></li>
+        <li><a href="#settingsDisplay"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12-3 22 12 12 27 2 12Zm7 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0Z"/></svg>화면 표시 · 읽은 글</a></li>
+        <li><a href="#settingsKeywords"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/></svg>키워드 차단 · 숨기기</a></li>
+        <li><a href="#settingsUsers"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21v-2q0-5 8-5t8 5v2M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg>사용자 · 갤러리 관리</a></li>
+        <li><a href="#settingsAreas"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v16H3zM3 9h18M9 9v11"/></svg>영역 · 콘텐츠 숨기기</a></li>
+        <li><a href="#settingsImages"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 17l6-6 5 5 4-4 3 3M15 8h.3"/></svg>이미지 · 활동량 차단</a></li>
+        <li><a href="#settingsDcRecords"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h16v18H4zM8 3v18m3-13h5m-5 4h4"/></svg>디시 기록 가져오기</a></li>
+        <li><a href="#settingsNotes"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 21 1-5L17 3l4 4L8 20zM14 6l4 4M13 21h8"/></svg>메모 · 문의</a></li>
       </ul>
     </nav>
   </aside>
   <div class="wrapper options-content">
   <section class="card" id="settingsIntro" style="align-items:center;text-align:center">
     <h1>디시갤 차단기 설정</h1>
-    <div class="settings-search" role="search"></div>
+    <div class="settings-search" role="search"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/></svg><kbd>/</kbd></div>
     <div id="discover" role="region" aria-labelledby="discoverTitle">
       <div class="discover-head">
         <h2 id="discoverTitle">새 기능 둘러보기</h2>
@@ -1205,7 +1207,7 @@
   <section class="card donation-card" aria-label="후원하기">
     <div class="donation-head">
       <div class="donation-copy">
-        <strong>💝 디시갤 차단기가 도움이 됐다면</strong>
+        <strong><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21 3.5 12.5C-3 5.5 6-2 12 5.5 18-2 27 5.5 20.5 12.5Z"/></svg>디시갤 차단기가 도움이 됐다면</strong>
         <span>앞으로도 모든 기능은 무료로 계속 사용할 수 있어요.</span>
       </div>
       <span class="donation-badge">Toonation</span>
@@ -2572,5 +2574,6 @@
 <script src="../shared/dccon-block-options.js"></script>
 <script src="../shared/keyword-hide-ui.js"></script>
 <script src="../shared/image-account-settings-ui.js"></script>
+<script src="../shared/ice.js"></script>
 </body>
 </html>

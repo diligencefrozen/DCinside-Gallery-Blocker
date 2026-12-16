@@ -307,9 +307,15 @@ const nativeDocument = require('./helpers/native-preview-document.cjs');
     }
 
     reset(); member=false; await render(); await open();
+    assert.equal(await editor().getByRole('textbox',{name:'닉네임'}).isVisible(),true);
+    assert.equal(await editor().getByLabel('댓글 비밀번호').isVisible(),true);
+    assert.equal(await editor().getByPlaceholder('댓글을 남겨보세요').isVisible(),true);
+    assert.equal(await page.locator('.dcbpv-compose-actions').isVisible(),false);
     await editor().locator('#name_10').fill('guest');
     await editor().locator('#password_10').fill('fixture-password');
     await editor().locator('textarea[id^=memo_]').fill('guest comment');
+    assert.equal(await editor().locator('#dcbpv-counter').textContent(),'13 / 400자');
+    assert.equal(await editor().locator('.repley_add').textContent(),'댓글 등록');
     await editor().locator('.repley_add').click(); await finish('등록된 댓글을 확인');
     assert.equal(writes[0].name,'guest');assert.equal(writes[0].password,'fixture-password');
     assert.equal(await editor().locator('#password_10').inputValue(),'fixture-password');

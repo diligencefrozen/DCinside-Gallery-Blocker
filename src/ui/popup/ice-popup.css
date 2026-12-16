@@ -1,0 +1,131 @@
+:root.ice-popup {--radius:21px}
+.ice-popup .popup-main {
+  padding:0 var(--popup-content-padding) 18px;
+  gap:15px;
+  scrollbar-color:#426da370 transparent;
+}
+.ice-popup .popup-main>* {flex-shrink:0}
+.ice-popup .popup-heading {height:51px;padding:15px 3px 0;gap:12px}
+.ice-popup .popup-heading h1 {font-size:19px;letter-spacing:-.055em;margin-right:auto;font-weight:680;text-shadow:none}
+.ice-popup .popup-heading a {display:flex;align-items:center;gap:1px;font-size:12px;color:var(--ice-link)}
+.ice-popup .popup-heading a svg,.ice-popup #editQuick svg {width:14px;stroke-width:2}
+.ice-popup #openOptionsTop {display:grid;place-items:center;width:34px;height:34px;padding:0;border-radius:50%}
+.ice-popup .popup-home {display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.ice-popup .quick-gallery-panel {
+  display:grid;grid-template-columns:minmax(0,1fr) auto;
+  align-items:center;padding:14px 17px;gap:6px 12px;min-height:72px;
+}
+.ice-popup .quick-gallery-head {display:block;min-width:0;font-size:12px;font-weight:450}
+.ice-popup .quick-gallery-head>span {color:var(--sub)}
+.ice-popup .quick-gallery-id {
+  display:block;background:none;color:var(--ink);max-width:100%;margin-top:3px;
+  border-radius:0;padding:0;font-family:inherit;font-size:15px;font-weight:680;
+}
+.ice-popup #blockCurrentGalleryBtn {
+  display:flex;width:auto;align-items:center;gap:6px;min-height:35px;
+  font-size:12px;padding:8px 14px;
+}
+.ice-popup #blockCurrentGalleryBtn::before {
+  content:"";width:14px;height:14px;border:1.4px solid;border-radius:50%;
+  background:linear-gradient(45deg,transparent 45%,currentColor 46% 54%,transparent 55%);
+}
+.ice-popup #blockCurrentGalleryBtn[data-unblock=true] {background:#315484;color:#e2f2ff}
+.ice-popup #blockCurrentGalleryBtn:disabled {opacity:.75}
+.ice-popup .quick-gallery-status {grid-column:1/-1;font-size:12px}
+.ice-popup .quick-gallery-status.is-error {color:var(--danger)}
+.ice-popup .quick-gallery-status:empty {display:none}
+.ice-popup .ice-quick {padding:11px}
+.ice-popup .ice-quick-heading {display:flex;align-items:center;justify-content:space-between;min-height:28px;padding:0 5px 9px;font-size:14px}
+.ice-popup #editQuick,.ice-popup #resetQuick {
+  display:flex;align-items:center;gap:5px;padding:4px;background:none;box-shadow:none;
+  font-size:12px;color:var(--ice-link);border:0
+}
+.ice-popup #editQuick:hover,.ice-popup #resetQuick:hover {text-decoration:underline}
+.ice-popup .block-summary-details summary svg {transition:transform .16s}
+.ice-popup details[open] summary svg {transform:rotate(90deg)}
+.ice-popup .ice-grid {display:flex;flex-wrap:wrap;gap:7px}
+.ice-popup .ice-grid .row {
+  display:flex;align-items:center;justify-content:space-between;gap:3px;
+  flex:1 1 45%;min-width:0;padding:5px 8px;min-height:42px;margin:0;border:0;border-radius:13px;
+  font-size:12px;font-weight:600;letter-spacing:-.04em;background:var(--tile);
+  box-shadow:var(--cap);line-height:1.35;word-break:keep-all
+}
+.ice-popup .ice-grid .row>:first-child {min-width:0!important;font:inherit;color:inherit;cursor:pointer}
+.ice-popup .ice-grid .row:has(select) {flex-basis:100%}
+.ice-popup .ice-grid .row select {
+  width:63%;min-width:0;font:inherit;font-weight:500;height:32px;letter-spacing:inherit;
+  color:var(--ice-link);background:#101d31;border:0;border-radius:9px;padding:0 6px
+}
+.ice-popup .ice-grid .row:has(input:disabled) {opacity:.55}
+.ice-popup .quick-toggle-panel :is([hidden],.inactive-mode) {display:none}
+.ice-popup .quick-toggle-grid .row>label[for] {font-size:14px;font-weight:650;cursor:pointer}
+.ice-popup #quickEditor {
+  background:#17253b;color:var(--ink);margin:auto;padding:16px;width:calc(100% - 32px);
+  max-height:min(524px,calc(100dvh - 96px));border:0;box-shadow:var(--edge);border-radius:22px
+}
+.ice-popup #quickEditor[open] {display:flex;flex-direction:column}
+.ice-popup #quickEditor::backdrop {background:#030d2088;backdrop-filter:blur(6px)}
+.ice-popup #quickEditor header,.ice-popup #quickChoices>div,.ice-popup .quick-actions {
+  display:flex;align-items:center;justify-content:space-between;gap:6px
+}
+.ice-popup #quickEditor strong {font-size:16px}
+.ice-popup #quickEditor p {font-size:12px;color:var(--sub);margin:8px 0 12px}
+.ice-popup #quickChoices {overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-block:1px solid var(--line)}
+.ice-popup #quickChoices>div {padding:2px 6px;border-bottom:1px solid #adcfff12}
+.ice-popup #quickChoices>div:has(input:checked) {background:#5493ff10}
+.ice-popup #quickChoices label {display:flex;align-items:center;gap:10px;flex:1;min-height:39px;font-size:13px;cursor:pointer}
+.ice-popup #quickChoices input {width:17px;height:17px;cursor:pointer}
+.ice-popup #quickChoices button,.ice-popup .quick-actions button {
+  min-width:32px;height:32px;border-radius:10px;padding:0;background:var(--tile);
+  color:var(--ink);box-shadow:var(--cap);border:0;font-size:16px
+}
+.ice-popup #quickChoices button:disabled {opacity:.3}
+.ice-popup .quick-actions button {flex:1;height:40px;font-size:14px}
+.ice-popup .quick-actions #saveQuick {background:var(--on);color:#fff}
+.ice-popup .block-summary-card,.ice-popup .block-summary-details {border:none;padding:0}
+.ice-popup .block-summary-details>summary {
+  display:flex;justify-content:space-between;gap:8px;align-items:center;
+  min-height:74px;padding:12px 17px;list-style:none;border-radius:var(--radius);
+}
+.ice-popup .block-summary-details summary::-webkit-details-marker {display:none}
+.ice-popup .block-summary-head {display:block;flex:none}
+.ice-popup .block-summary-details>summary:is(:hover,:focus-visible) {color:var(--ink)}
+.ice-popup .block-summary-head strong {display:block;font-size:14px;font-weight:680}
+.ice-popup .block-summary-head .block-version {font-size:11px;color:var(--sub);background:none;border:0;font-weight:450;padding:0}
+.ice-popup .block-summary-numbers {min-width:0;flex:1;max-width:204px;gap:0}
+.ice-popup .block-stat {min-width:0;padding:0;text-align:center;background:none;border-radius:0;border:0}
+.ice-popup .block-stat+.block-stat {border-left:1px solid var(--line)}
+.ice-popup .block-stat span {color:var(--sub);font-weight:500;margin-bottom:4px}
+.ice-popup .block-stat strong {font-size:18px;font-weight:680;overflow-wrap:anywhere}
+.ice-popup .block-history,.ice-popup .block-breakdown {margin:0 14px 14px;padding:10px;background:#0a142d50;border:0;border-radius:14px}
+.ice-popup .block-breakdown-chip {background:#89bfff1c}
+.ice-popup .block-history-bar {background:var(--on)}
+.ice-popup .block-history-day.is-today .block-history-bar {background:var(--ice-link)}
+.ice-popup :is(.popup-tabs,.quick-toggle-panel,.user-block-card,.dccon-block-manager,.media-essentials-card,.theme-panel,.font-panel) {
+  color:var(--ink);background:var(--glass);border:0;box-shadow:var(--edge);border-radius:var(--radius)
+}
+.ice-popup .popup-tabs {position:sticky;top:4px;z-index:5;background-color:#1e3049}
+.ice-popup .popup-tabs .popup-tab {background:none;box-shadow:none}
+.ice-popup .popup-tabs .popup-tab[aria-selected=true],.ice-popup .uid-filter[aria-pressed=true] {background:#4367ac70;box-shadow:var(--cap);color:var(--ink)}
+.ice-popup .quick-toggle-panel .row,.ice-popup :is(#uidList,#userMemoList,#keywordList,#hideKeywordList) li {color:var(--ink);background:#a0cbff0b;border-color:var(--line)}
+.ice-popup .divider {background:var(--line)}
+.ice-popup #galleryConfirm {margin:auto;background:#1a2a45;border:0;border-radius:22px;color:var(--ink);box-shadow:var(--edge);width:308px;padding:24px 18px;text-align:center;overflow-wrap:anywhere}
+.ice-popup #galleryConfirm::backdrop {background:#02091577;backdrop-filter:blur(7px)}
+.ice-popup #galleryConfirm form {display:flex;gap:8px;margin-top:20px}
+.ice-popup #galleryConfirm button {min-height:42px;flex:1}
+.ice-popup #galleryConfirm button[value=block] {color:var(--danger)}
+/* The existing short popup is 560px high. Keep the footer and all six controls visible. */
+@media(max-height:620px) {
+  .ice-popup .popup-heading {height:47px;padding-top:11px}
+  .ice-popup .popup-home {gap:8px}
+  .ice-popup .quick-gallery-panel {min-height:64px;padding-block:10px}
+  .ice-popup .ice-grid .row {min-height:39px;padding-block:4px}
+  .ice-popup .ice-grid {gap:5px}
+  .ice-popup .block-summary-details>summary {min-height:64px;padding-block:9px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .ice-popup:not(.dcb-no-motion) :is(#galleryConfirm[open],#quickEditor[open],.block-summary-details[open] .block-history,.popup-tab-panel:not([hidden])) {
+    animation:ice-show .18s ease-out;
+  }
+}
+@keyframes ice-show {from {opacity:.55;transform:translateY(4px)}}

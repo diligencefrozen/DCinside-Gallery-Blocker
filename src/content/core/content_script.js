@@ -424,20 +424,26 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${OVERLAY_ID} .dcbpv-comments-actions{display:inline-flex!important;position:static!important;align-items:center!important;justify-content:flex-end!important;flex:0 0 auto!important;min-width:0!important;max-width:100%!important;width:auto!important;height:auto!important;margin:0 0 0 auto!important;padding:0!important;float:none!important;clear:none!important;gap:12px!important;white-space:nowrap!important}
       #${OVERLAY_ID} .dcbpv-comments-actions :is(button,a){display:inline-flex!important;position:static!important;align-items:center!important;justify-content:center!important;width:auto!important;min-width:0!important;height:auto!important;max-width:none!important;margin:0!important;border:0!important;padding:3px 0!important;float:none!important;clear:none!important;background:transparent!important;color:#475569!important;font:inherit!important;font-size:12px!important;line-height:1.5!important;cursor:pointer;text-decoration:none}
       #${OVERLAY_ID} .dcbpv-comments-actions :is(button,a):hover{text-decoration:underline}
-      #${OVERLAY_ID} .dcbpv-composer{margin:14px 0;padding:14px;border:1px solid #94a3b8;border-radius:10px;color:#253047;background:#f8fafc;box-sizing:border-box}
-      #${OVERLAY_ID} .dcbpv-composer iframe{display:block;width:100%;height:140px;min-width:0;border:0;margin:8px 0;background:transparent}
+      #${OVERLAY_ID} .dcbpv-composer{margin:16px 0;padding:10px 14px;border:1px solid var(--dcbpv-line);border-radius:18px;color:var(--dcbpv-text);background:#fff;box-shadow:0 3px 12px #293c6310;box-sizing:border-box}
+      #${OVERLAY_ID} .dcbpv-composer iframe{display:block;width:100%;height:140px;min-width:0;border:0;margin:4px 0 0;background:transparent;color-scheme:inherit}
       #${OVERLAY_ID} .dcbpv-editor-placeholder{height:140px;margin:8px 0}
       #${OVERLAY_ID} .dcbpv-editor-placeholder:has(.dcbpv-resume-input){height:auto;min-height:140px}
       #${OVERLAY_ID} .dcbpv-resume-input{display:block;box-sizing:border-box;width:100%;min-height:90px;margin:0 0 8px;padding:10px;border:1px solid #94a3b8;border-radius:6px;font:inherit;resize:vertical;color:#172033;background:#fff}
       #${OVERLAY_ID} .dcbpv-editor-placeholder + iframe{position:absolute;pointer-events:none}
       #${OVERLAY_ID} .dcbpv-composer[data-preparing] > iframe{height:140px!important;min-height:0!important;max-height:140px!important}
       #${OVERLAY_ID} .dcbpv-composer[hidden],#${OVERLAY_ID} .dcbpv-compose-heading [hidden]{display:none}
-      #${OVERLAY_ID} .dcbpv-compose-heading{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+      #${OVERLAY_ID} .dcbpv-compose-heading{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-left:5px;font:600 14px/1.5 system-ui,sans-serif}
+      #${OVERLAY_ID} .dcbpv-compose-heading strong{overflow-wrap:anywhere}
+      #${OVERLAY_ID} .dcbpv-compose-heading [data-act=compose-cancel]{width:30px;height:30px;margin-left:auto;color:var(--dcbpv-muted);background:none;padding:0;border:0;border-radius:50%;display:grid;place-items:center;cursor:pointer}
+      #${OVERLAY_ID} .dcbpv-compose-heading [data-act=compose-cancel]:hover{background:var(--dcbpv-surface)}
+      #${OVERLAY_ID} .dcbpv-compose-heading [data-act=compose-reply-cancel]{font-size:12px;min-width:auto;padding:5px 9px;color:var(--dcbpv-link)}
+      #${OVERLAY_ID} .dcbpv-composer:focus-within{border-color:#739cef;box-shadow:0 0 0 3px #477af514}
       #${OVERLAY_ID} .dcbpv-delete-button{border:0;background:transparent;color:#be123c;cursor:pointer;padding:2px 6px;font-size:18px;line-height:1}
       #${OVERLAY_ID} .dcbpv-composer iframe[hidden]{display:none!important}
       #${OVERLAY_ID} .dcbpv-saved-draft{box-sizing:border-box;width:100%;margin:8px 0;padding:8px;background:#fff;color:#172033;border:1px solid #94a3b8;white-space:pre-wrap}
       #${OVERLAY_ID} .dcbpv-compose-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;font-size:12px}
-      #${OVERLAY_ID} .dcbpv-compose-actions a{color:#3158a6}
+      #${OVERLAY_ID} .dcbpv-compose-actions a{color:var(--dcbpv-link)}
+      #${OVERLAY_ID} .dcbpv-composer:has(iframe:not([hidden])) .dcbpv-compose-actions{display:none}
       #${OVERLAY_ID} .dcbpv-composer [role=status]{margin:8px 0 0;font-size:13px;white-space:normal;overflow-wrap:anywhere}
       #${OVERLAY_ID} .dcbpv-reply-button{border:0;background:transparent;color:#475569;font-size:12px;cursor:pointer;margin-left:auto}
       #${OVERLAY_ID} .dcbpv-composer button:disabled,#${OVERLAY_ID} .dcbpv-reply-button:disabled{opacity:.5;cursor:default}
@@ -700,6 +706,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         [data-act=vote-up]{background:#28364d;color:#b5d1ff;border-color:#485b79}
         [data-act=vote-down]{background:#412c34;color:#ffc0cb;border-color:#684551}
         .dcbpv-spinner,.dcbpv-inline-spinner{border-color:var(--dcbpv-line);border-top-color:var(--dcbpv-link)}
+        .dcbpv-composer{background:#1e293b}
         .dcbpv-html img.dcbpv-img-broken{background:var(--dcbpv-surface);border-color:var(--dcbpv-line)}
         :is(button,a,input,[tabindex]):focus-visible{outline-color:var(--dcbpv-link)}
 
@@ -879,7 +886,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       }else{nav.style.opacity="";setExpanded(false);}
       // Scrolling moves the contents inside this fixed panel, not the viewport
       // itself. Re-measure when its layout changes or a dock needs collision checks.
-      const blockers = overlay.querySelectorAll(".dcbpv-docked,.dcbpv-picker-open");
+      const blockers = overlay.querySelectorAll(".dcbpv-composer:not([hidden])");
       if (!placement || !state.resize) {
         // The scroll and navigation elements share the positioned panel.
         // Local offsets are stable even during the panel's entrance animation.
@@ -898,6 +905,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           const rect = blocker.getBoundingClientRect();
           if (!rect.width || !rect.height) continue;
           if (blocker.classList.contains("dcbpv-picker-open")) {nav.hidden = true;return;}
+          // Inline editors only obstruct the shortcuts near the bottom of the reading area.
+          if (rect.bottom < reading.bottom - Math.max(nav.offsetHeight, 52) - 24) continue;
           if (rect.right > (quick ? reading.left : right - 108) && rect.left < right && rect.bottom > reading.top) edge = Math.min(edge,rect.top - 8);
         }
         bottom += reading.bottom - edge;
@@ -6155,9 +6164,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       editorSnapshot:!saved.uncertain && saved.editor?.expiresAt>Date.now() ? saved.editor : null,
       ready:false,submitting:false,targets:[],owned:[],collapsed:false,token:crypto.randomUUID()};
     const form=state.form=document.createElement('div');form.className='dcbpv-composer';form.id='dcbpv-composer';form.dataset.preparing='';
-    form.innerHTML=`<div class="dcbpv-compose-heading"><strong data-composer-target>댓글 작성</strong><button class="dcbpv-btn" type="button" data-act="compose-reply-cancel" hidden>답글 취소</button><span class="dcbpv-compose-progress" aria-hidden="true"><span class="dcbpv-status-dots"><i></i><i></i><i></i></span><span>댓글 작성 도구를 준비하고 있어요</span></span></div>
+    form.innerHTML=`<div class="dcbpv-compose-heading"><strong data-composer-target>댓글 작성</strong><button class="dcbpv-btn" type="button" data-act="compose-reply-cancel" hidden>답글 취소</button><button type="button" data-act="compose-cancel" aria-label="댓글 입력창 접기" title="접기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><span class="dcbpv-compose-progress" aria-hidden="true"><span class="dcbpv-status-dots"><i></i><i></i><i></i></span><span>댓글 작성 도구를 준비하고 있어요</span></span></div>
       <div class="dcbpv-editor-placeholder" aria-hidden="true"></div>
-      <div class="dcbpv-compose-actions"><span data-composer-count></span><button class="dcbpv-btn" type="button" data-act="compose-cancel">접기</button><a target="_blank" rel="noopener noreferrer">원문에서 댓글 작성</a></div><p role="status" aria-live="polite" aria-atomic="true"></p>`;
+      <div class="dcbpv-compose-actions"><span data-composer-count></span><a target="_blank" rel="noopener noreferrer">원문에서 댓글 작성</a></div><p role="status" aria-live="polite" aria-atomic="true"></p>`;
     form.querySelector('a').href=`${data.url.split('#')[0]}#focus_cmt`;
     document.querySelector(`#${OVERLAY_ID} .dcbpv-composer-slot`)?.replaceChildren(form);
     if(state.editorSnapshot)restoreComposerInput(state);

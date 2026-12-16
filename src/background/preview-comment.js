@@ -108,8 +108,15 @@ async function previewCommentInPage(request) {
     surface.appendChild(deleteBox);
     input.value = request.draft || '';
     input.setAttribute('aria-label', '댓글 내용');
+    input.placeholder = '댓글을 남겨보세요';
+    const guest = doc.getElementById(`name_${no}`);
+    guest?.setAttribute('aria-label', '닉네임');
     const password = doc.getElementById(`password_${no}`);
-    if (password) password.autocomplete = 'off';
+    if (password) {
+      password.autocomplete = 'off';
+      password.setAttribute('aria-label', '댓글 비밀번호');
+      password.placeholder = '비밀번호';
+    }
     // Expose only input/authentication surfaces. Hidden article layout must not
     // contribute document height or create a second scrolling viewport.
     const style = doc.createElement('style');
@@ -120,7 +127,7 @@ async function previewCommentInPage(request) {
       .dcbpv-auth-path{display:contents!important}
       .dcbpv-auth-path>:not(.dcbpv-auth-path):not(.dcbpv-native-auth){display:none!important}
       .dcbpv-native-auth{visibility:visible!important;position:relative!important;inset:auto!important;margin:8px 0!important;order:2}
-      #dcbpv-editor-surface{display:flex;flex-direction:column;box-sizing:border-box;padding:4px;color:#253047;font:13px/1.5 sans-serif;order:1}
+      #dcbpv-editor-surface{display:flex;flex-direction:column;box-sizing:border-box;padding:4px;color:#24344c;font:14px/1.5 system-ui,sans-serif;order:1;--paper:#fff;--field:#f1f4f9;--line:#e2e7f0;--tool:#374b66;--muted:#65748a;--warn:#b4323f}
       #dcbpv-native-editor{display:contents!important;position:static!important;inset:auto!important;width:auto!important;min-width:0!important;border:0!important;margin:0!important;padding:0!important;background:transparent!important}
       #dcbpv-native-editor .fl,#dcbpv-native-editor .cmt_txt_cont,#dcbpv-native-editor .cmt_write{float:none!important;position:static!important;width:auto!important;min-width:0!important;margin:0!important;padding:0!important}
       #dcbpv-native-editor .fl{display:flex!important;flex-wrap:wrap!important;gap:8px!important}
@@ -130,16 +137,68 @@ async function previewCommentInPage(request) {
       #dcbpv-auth-host,#dcbpv-editor-surface>.dcbpv-native-auth,#dcbpv-native-editor .cmt_txt_cont>:not(.cmt_write):not(.cmt_cont_bottm){order:3}
       #dcbpv-native-editor .cmt_cont_bottm,#dcbpv-native-editor .cmt_txt_cont>.repley_add{order:4}
       #dcbpv-delete-confirm{order:5}
-      #dcbpv-native-editor .user_info_input{box-sizing:border-box!important;flex:1 1 130px!important;width:auto!important;min-width:0!important;max-width:100%!important;height:auto!important;margin:0!important}
-      #dcbpv-native-editor input:not([type=hidden]){box-sizing:border-box!important;max-width:100%!important;height:34px!important;padding:6px 8px!important;background:#fff!important;color:#172033!important;border:1px solid #94a3b8!important;border-radius:5px}
-      #dcbpv-native-editor .user_info_input input{width:100%!important}
-      #dcbpv-native-editor textarea{box-sizing:border-box!important;display:block!important;width:100%!important;min-width:0!important;height:100px!important;min-height:100px!important;margin:8px 0!important;padding:8px!important;border:1px solid #94a3b8!important;border-radius:6px!important;background:#fff!important;color:#172033!important;white-space:pre-wrap!important;resize:vertical!important}
+      #dcbpv-native-editor .user_info_input,#dcbpv-native-editor>.fl>:is(input[id^=name_],input[id^=password_]){
+        flex:1 1 114px!important;min-width:0!important;max-width:240px!important;width:auto!important;
+        box-sizing:border-box!important;margin:0!important
+      }
+      #dcbpv-native-editor .user_info_input{
+        height:auto!important;padding:0!important;border:0!important;background:none!important
+      }
+      #dcbpv-native-editor .user_info_input input,#dcbpv-native-editor .fl input:is([id^=name_],[id^=password_]),#dcbpv-native-editor input[id^=code_]{
+        width:100%!important;max-width:240px!important;box-sizing:border-box!important;height:36px!important;
+        padding:6px 26px 6px 12px!important;background:var(--field)!important;color:inherit!important;
+        font:inherit!important;border:1px solid transparent!important;border-radius:10px!important
+      }
+      #dcbpv-native-editor .cmt_write{height:auto!important;border:0!important;background:none!important}
+      #dcbpv-native-editor textarea[id^=memo_]{
+        box-sizing:border-box!important;display:block!important;width:100%!important;min-width:0!important;
+        height:90px;min-height:76px!important;margin:5px 0!important;padding:10px 5px!important;
+        border:0!important;outline:none!important;background:var(--paper)!important;color:inherit!important;
+        font:15px/1.65 system-ui,sans-serif!important;white-space:pre-wrap!important;resize:vertical!important;caret-color:#547cfa
+      }
+      #dcbpv-native-editor :is(input,textarea)::placeholder{color:var(--muted)!important;opacity:1}
+      #dcbpv-native-editor input:focus-visible{outline:2px solid #6499fa!important;outline-offset:0}
       #dcbpv-native-editor .cmt_textarea_label,#dcbpv-native-editor .tip_box2{display:none!important}
-      #dcbpv-native-editor .cmt_cont_bottm{display:flex!important;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
-      #dcbpv-native-editor .dccon_guidebox{position:relative!important;float:none!important;min-width:0;max-width:100%}
+      #dcbpv-native-editor .cmt_cont_bottm{
+        display:flex!important;align-items:center;flex-wrap:wrap;gap:8px;
+        padding:10px 0 0!important;border:0!important;border-top:1px solid var(--line)!important;
+        margin:0!important;background:none!important;width:100%!important;box-sizing:border-box!important
+      }
+      #dcbpv-native-editor .dccon_guidebox{
+        position:relative!important;float:none!important;min-width:0;max-width:100%;
+        display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0!important
+      }
+      #dcbpv-native-editor :is(.tx_dccon,.tx_txtcon){
+        display:inline-flex!important;align-items:center;justify-content:center;gap:5px;
+        width:auto!important;height:34px!important;padding:0 10px!important;margin:0!important;
+        color:var(--tool)!important;background:var(--field)!important;border:0!important;border-radius:10px!important;
+        font:600 13px/1 system-ui,sans-serif!important;cursor:pointer
+      }
+      #dcbpv-native-editor :is(.tx_dccon,.tx_txtcon):hover{box-shadow:inset 0 0 0 1px #6499fa77}
+      #dcbpv-native-editor :is(.tx_dccon,.tx_txtcon)>em{display:none!important}
+      #dcbpv-native-editor .tx_dccon::before{
+        content:"";width:15px;height:15px;box-sizing:border-box;border-radius:50%;border:1.4px solid;
+        background:radial-gradient(circle at 33% 38%,currentColor 1px,transparent 1.2px),radial-gradient(circle at 67% 38%,currentColor 1px,transparent 1.2px),radial-gradient(ellipse 4px 3px at 50% 53%,transparent 55%,currentColor 60% 82%,transparent 87%) center bottom/100% 50% no-repeat
+      }
+      #dcbpv-native-editor .tx_txtcon::before{content:"T";font:600 15px/1 Georgia,serif}
+      #dcbpv-inline-status,#dcbpv-counter{font:12px/1.4 system-ui,sans-serif;color:var(--muted);overflow-wrap:anywhere}
+      #dcbpv-inline-status:empty{display:none}
+      #dcbpv-counter{margin-left:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+      #dcbpv-counter[data-near-limit]{color:var(--warn);font-weight:650}
+      @media(max-width:360px){
+        #dcbpv-native-editor .cmt_cont_bottm{gap:6px}
+        #dcbpv-native-editor .dccon_guidebox{flex-basis:100%}
+        #dcbpv-counter{margin-left:0}
+      }
       #dcbpv-editor-surface:not(.dcbpv-picking) #dcbpv-native-editor :is(#div_con,#div_txtcon){position:relative!important;inset:auto!important;max-width:100%!important;width:min(440px,100%)!important;max-height:340px;overflow:auto;box-sizing:border-box}
       #dcbpv-native-editor :is(#div_con,#div_txtcon) :is(.dccon_list,.dccon_listbox,.txt_dccon_box){max-width:100%!important;box-sizing:border-box}
-      #dcbpv-native-editor .repley_add{min-width:120px!important;min-height:42px!important;float:none!important;margin-left:auto!important;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:700;border-radius:10px;transition:transform .16s,background .16s}
+      #dcbpv-native-editor .repley_add{
+        width:auto!important;min-width:88px!important;height:37px!important;float:none!important;
+        display:inline-flex;align-items:center;justify-content:center;font:650 14px/1 system-ui,sans-serif!important;
+        margin:0!important;padding:0 17px!important;white-space:nowrap;border-radius:20px!important;
+        transition:transform .16s,background .16s
+      }
+      @media(max-width:360px){#dcbpv-native-editor .repley_add{margin-left:auto!important}}
       #dcbpv-native-editor .repley_add:not(:disabled):hover{background:#2449bc;transform:translateY(-1px)}
       #dcbpv-native-editor .repley_add:not(:disabled):active{transform:translateY(1px)}
       #dcbpv-native-editor .repley_add:focus-visible{outline:3px solid #7ba7fa;outline-offset:2px}
@@ -191,7 +250,7 @@ async function previewCommentInPage(request) {
       #dcbpv-picker-loading{padding:20px 8px;text-align:center;color:#64748b}#dcbpv-picker-loading[hidden]{display:none}
       #dcbpv-picker-loading>span:not([hidden]){display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:10px}
       #dcbpv-picker-loading button{cursor:pointer;padding:6px 12px;border:1px solid #a9bee7;border-radius:8px}
-      @media(prefers-color-scheme:dark){#dcbpv-selection{background:#1c2d49;border-color:#516a91}#dcbpv-selection button,#dcbpv-picker-header button{background:#24344e;color:#e2e8f0}#dcbpv-picker-header small{color:#a8b9d3}#dcbpv-editor-surface.dcbpv-picking .dcbpv-picker-panel{background:#1e293b;color:#e2e8f0}}
+      .dcbpv-editor-dark {#dcbpv-selection{background:#1c2d49;border-color:#516a91}#dcbpv-selection button,#dcbpv-picker-header button{background:#24344e;color:#e2e8f0}#dcbpv-picker-header small{color:#a8b9d3}#dcbpv-editor-surface.dcbpv-picking .dcbpv-picker-panel{background:#1e293b;color:#e2e8f0}}
       @media(prefers-reduced-motion:reduce){#dcbpv-native-editor .repley_add{transition:none!important;transform:none!important}}
       #dcbpv-native-editor .cmt_cont_bottm{height:auto!important;min-height:34px!important}
       #dcbpv-native-editor .repley_add,#dcbpv-delete-confirm button{padding:7px 16px;border:0;border-radius:6px;background:#315bea;color:#fff;cursor:pointer}
@@ -199,13 +258,24 @@ async function previewCommentInPage(request) {
       #dcbpv-delete-confirm{padding:10px;margin-top:8px;border:1px solid #94a3b8;border-radius:6px}
       #dcbpv-delete-confirm[hidden]{display:none}
       #dcbpv-delete-confirm input{box-sizing:border-box;max-width:100%;padding:6px;margin:6px 0}
-      @media(prefers-color-scheme:dark){#dcbpv-editor-surface{color:#e2e8f0}#dcbpv-native-editor input:not([type=hidden]),#dcbpv-native-editor textarea{background:#1e293b!important;color:#f1f5f9!important}}
+      html.dcbpv-editor-dark{color-scheme:dark}
+      .dcbpv-editor-dark #dcbpv-editor-surface{
+        color:#e2e8f0;--paper:#1e293b;--field:#324259;--line:#424a58;--tool:#e3edff;--muted:#b0bfd6;--warn:#ffb7bd
+      }
+      #dcbpv-native-editor :is(.cmt_txt_cont,.cmt_write,.user_info_input,.fl){color:inherit!important}
     `;
     doc.head.appendChild(style);
+    // The gallery theme can differ from the OS preference inside the frame.
+    const syncTheme = () => doc.documentElement.classList.toggle('dcbpv-editor-dark', getComputedStyle(frame).colorScheme === 'dark');
+    syncTheme();
+    const themeChanges = new MutationObserver(syncTheme);
+    themeChanges.observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+    themeChanges.observe(document.body, {attributes:true, attributeFilter:['class']});
+    themeChanges.observe(document.head, {childList:true});
     // Keep CAPTCHA refresh and nickname controls. Only unrelated post actions
     // (vote+submit) are hidden; native security listeners stay attached.
     box.querySelectorAll('.repley_add_vote,.btn_dccon_guide').forEach(node => node.style.setProperty('display', 'none', 'important'));
-    button.textContent='➤ 댓글 등록';button.setAttribute('aria-label','댓글 등록');
+    button.textContent='댓글 등록';button.setAttribute('aria-label','댓글 등록');
     const tools=box.querySelector('.dccon_guidebox');
     let toolbar=box.querySelector('.cmt_cont_bottm');
     if(!toolbar){toolbar=doc.createElement('div');toolbar.className='cmt_cont_bottm';(box.querySelector('.cmt_txt_cont')||box).append(toolbar);}
@@ -213,7 +283,10 @@ async function previewCommentInPage(request) {
     toolbar.append(button); // Same-document moves retain native security listeners.
     const counter=doc.createElement('small');counter.textContent=`${input.value.length} / ${maxLength}자`;
     const inlineStatus=doc.createElement('span');inlineStatus.id='dcbpv-inline-status';inlineStatus.setAttribute('aria-live','polite');
-    if(tools){tools.append(counter,inlineStatus);counter.style.margin='0 8px';}
+    counter.id='dcbpv-counter';
+    input.setAttribute('aria-describedby',counter.id);
+    toolbar.insertBefore(inlineStatus,button);
+    toolbar.insertBefore(counter,button);
     const selection=doc.createElement('div');selection.id='dcbpv-selection';selection.hidden=true;surface.append(selection);
     selection.setAttribute('role','status');selection.setAttribute('aria-live','polite');
     const selectedPreview=doc.createElement('div');selectedPreview.id='dcbpv-selection-preview';
@@ -445,6 +518,7 @@ async function previewCommentInPage(request) {
     },true);
     const sendDraft = () => {
       counter.textContent=`${input.value.length} / ${maxLength}자`;
+      counter.toggleAttribute('data-near-limit', input.value.length >= maxLength - 20);
       session.drafts.set(session.target, input.value);
       if(input.dataset.dcbpvTarget!==session.target)input.dataset.dcbpvTarget=session.target;
       notify('draft', { draft: input.value, target: session.target });
@@ -539,7 +613,7 @@ async function previewCommentInPage(request) {
       if(disposed)return;disposed=true;
       session.cancelReceiptCheck?.();
       clearTimeout(pickerTimer);clearInterval(authWatch);cancelAnimationFrame(resizeFrame);
-      observer.disconnect();sizeObserver.disconnect();win.removeEventListener('resize',resize);
+      themeChanges.disconnect();observer.disconnect();sizeObserver.disconnect();win.removeEventListener('resize',resize);
       nativeEvents.off?.('.dcbpvPicker');
       for(const xhr of listRequests)xhr.abort?.();listRequests.clear();
       pickerRequests.clear();
@@ -550,7 +624,7 @@ async function previewCommentInPage(request) {
     win.addEventListener('pagehide',dispose,{once:true});
     const nativeOwned = () => value('member_division') === 'Y' ? [...doc.querySelectorAll('.cmt_mdf_del[data-my="Y"][re_no]')]
       .filter(node => node.querySelector('.btn_cmt_delete')).map(node => node.getAttribute('re_no')) : [];
-    session.metadata = () => ({ ok: true, maxLength, inlineCounter:!!tools, member: value('member_division') === 'Y', targets: session.targets,
+    session.metadata = () => ({ ok: true, maxLength, inlineCounter:true, member: value('member_division') === 'Y', targets: session.targets,
       owned: [...new Set([...nativeOwned(), ...session.owned.keys(), ...(session.records || []).filter(row => value('member_division') === 'Y' && row.my_cmt === 'Y' && row.del_btn === 'Y').map(row => String(row.no))])].filter(id=>!session.deleted.has(id)),
       dates: session.records ? session.records.map(row => ({id:String(row.no),date:String(row.reg_date || '')}))
         : [...doc.querySelectorAll('.cmt_info[data-no],.reply_info[data-no]')].map(row=>{const time=row.querySelector('.date_time');return {id:row.dataset.no,date:time?.getAttribute('title')||time?.textContent||''};}) });

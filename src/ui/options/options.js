@@ -477,7 +477,7 @@ let optionDcThemeOptimisticState = null;
 function setOptionDcThemeStatus(text, isError = false) {
   if (!optionDcThemeStatus) return;
   optionDcThemeStatus.textContent = text || "";
-  optionDcThemeStatus.style.color = isError ? "#ffb4b4" : "#8b9bb4";
+  optionDcThemeStatus.style.color = isError ? "var(--danger)" : "var(--sub)";
 }
 
 function setOptionDcThemeBusy(isBusy) {
@@ -1043,7 +1043,7 @@ function setKeywordStatus(text, isError = false) {
   if (!optionKeywordStatus) return;
 
   optionKeywordStatus.textContent = text || "";
-  optionKeywordStatus.style.color = isError ? "#ff8d8d" : "#9dd6a5";
+  optionKeywordStatus.style.color = isError ? "var(--danger)" : "var(--success)";
 }
 
 function normalizeKeywordList(list) {
@@ -1457,7 +1457,7 @@ function finishUidListMutation() {
 function setOptionUserBlockStatus(text, isError = false) {
   if (!optionUserBlockStatus) return;
   optionUserBlockStatus.textContent = text || "";
-  optionUserBlockStatus.style.color = isError ? "#ff8d8d" : "#9dd6a5";
+  optionUserBlockStatus.style.color = isError ? "var(--danger)" : "var(--success)";
 }
 
 async function getStoredUidList() {
@@ -1515,7 +1515,7 @@ function setMemoStatus(text, isError = false) {
   if (!userMemoStatus) return;
 
   userMemoStatus.textContent = text || "";
-  userMemoStatus.style.color = isError ? "#ff8d8d" : "#9dd6a5";
+  userMemoStatus.style.color = isError ? "var(--danger)" : "var(--success)";
 }
 
 function normalizeImportedMemoObject(raw) {
@@ -2697,7 +2697,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   const notice = (message, error = false) => {
     if (!ui.status) return;
     ui.status.textContent = message || "";
-    ui.status.style.color = error ? "#ff9b9b" : "#9dd6a5";
+    ui.status.style.color = error ? "var(--danger)" : "var(--success)";
   };
 
   const render = (state) => {

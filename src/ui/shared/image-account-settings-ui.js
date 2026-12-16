@@ -18,7 +18,7 @@
     const node = root.querySelector("[data-account-status]");
     if (!node) return;
     node.textContent = message || "";
-    node.style.color = error ? "#ff9b9b" : "#9dd6a5";
+    node.style.color = error ? "var(--danger)" : "var(--success)";
   }
 
   const rendered = new WeakMap();

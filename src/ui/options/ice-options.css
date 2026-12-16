@@ -1,0 +1,96 @@
+.ice-options .options-content {gap:30px}
+.ice-options .settings-nav {
+  padding:20px 13px 15px;
+  background-color:#18263b;
+  backdrop-filter:blur(20px);
+}
+.ice-options .settings-nav-title {font-size:14px;padding:3px 12px 14px}
+.ice-options .settings-nav-list {gap:4px}
+.ice-options .settings-nav-list li {padding:0;background:none}
+.ice-options .settings-nav-list a {
+  display:flex;align-items:center;gap:10px;width:100%;
+  font-size:12.5px;color:var(--sub);font-weight:500;
+  border-radius:24px;min-height:43px;padding:8px 12px;
+  letter-spacing:-.02em;
+}
+.ice-options .settings-nav-list a:hover {background:#ffffff12;color:var(--ink)}
+.ice-options .settings-nav-list a.active {background: #568ffa40;box-shadow:var(--cap);color:var(--ink);font-weight:650}
+.ice-options .settings-nav-list a::before {display:none}
+.ice-options .settings-nav-list a.active svg {color:var(--ice-link);fill:#58d8fe26}
+.ice-options .settings-nav-list a:active {transform:scale(.975)}
+.ice-options .card {padding:28px 32px}
+.ice-options .card h1 {color:#8bb7ff;font-weight:690;letter-spacing:-.045em;margin-bottom:4px}
+.ice-options .card h2 {letter-spacing:-.035em}
+.ice-options .settings-search {position:relative}
+.ice-options .settings-search .ice-icon,.ice-options .settings-search kbd {position:absolute;top:13px;color:var(--sub);pointer-events:none}
+.ice-options .settings-search .ice-icon {left:15px}
+.ice-options .settings-search kbd {right:15px;top:12px;font:12px/18px monospace;background:#afcfff15;border:1px solid var(--line);border-radius:6px;padding:0 6px}
+.ice-options .settings-search:has(input:not(:placeholder-shown)) kbd {display:none}
+.ice-options .settings-search input[type=search] {
+  border-radius:22px;background:#060c185c;
+  box-shadow:inset 0 1px 2px #1e23391a,inset 0 -1px 1px #ccdfff12,0 1px #ffffff16;
+  border-color: #bed4ff42;padding:7px 42px;min-height:44px;font-size:13px
+}
+.ice-options .settings-search input[type=search]:focus {background:#0a1324;box-shadow:var(--cap)}
+.ice-options .discover-head {margin:5px 0 8px}
+.ice-options .discover-head h2 {font-size:17px;font-weight:660}
+.ice-options #discover button {color:var(--ice-link);box-shadow:none}
+.ice-options #discover #discoverMore {
+  background:#b4daff17;box-shadow:var(--cap);border-radius:18px;
+  font-weight:550;font-size:12px;padding:8px 13px;color:var(--ink);
+}
+.ice-options #discover #discoverMore:hover {background:#b4daff25;color:var(--ice-link);text-decoration:none}
+.ice-options .discover-grid {gap:10px}
+.ice-options .discover-grid .discover-item {
+  background:var(--tile);box-shadow:var(--cap);
+  border:0;border-radius:19px;padding:0 14px;gap:8px;
+}
+.ice-options #discover .discover-item button {gap:10px;min-height:85px;background:none;color:var(--ink)}
+.ice-options #discover .discover-item button:hover {color:var(--ice-link)}
+.ice-options .discover-item svg {
+  width:36px;height:36px;padding:8px;
+  border-radius:50%;stroke:var(--ink);background:#a7c9ff18;
+  box-shadow:var(--cap);transition:transform .18s;
+}
+.ice-options .discover-item button:hover svg {transform:scale(1.05)}
+.ice-options .discover-item:has(input:checked) svg {stroke:white;background:var(--on);box-shadow:inset 0 1px #fffa,0 3px 7px #007cc52e}
+.ice-options .discover-name {font-weight:650}
+.ice-options .discover-name::after {border-color:var(--sub)}
+.ice-options #discoverIndex > div {border-color:var(--line)}
+.ice-options #discoverIndex {margin-top:14px}
+.ice-options .extra-settings>summary {color:var(--ice-link);border-color:var(--line)}
+.ice-options .extra-settings>summary:hover {color:var(--ink)}
+.ice-options .donation-copy {gap:3px}
+.ice-options .donation-card .donation-copy strong {font-size:17px;font-weight:660}
+.ice-options .donation-card {
+  gap:14px;padding-block:26px;
+  background:radial-gradient(ellipse 42% 70% at 95% 112%,#ed65832b,transparent),
+    radial-gradient(ellipse 38% 90% at 99% 5%,#6eacff28,transparent),var(--glass);
+}
+.ice-options .donation-card::before {display:none}
+.ice-options .donation-copy strong {display:flex;align-items:center;gap:8px}
+.ice-options .donation-copy .ice-icon {color:#ffb4ca;fill:#ed69951a}
+.ice-options .donation-button {border-radius:22px}
+.ice-options .settings-search input::placeholder {color:var(--sub)}
+.ice-options .discover-item small {color:var(--sub)}
+.ice-options .settings-search button {border:none;color:var(--ink);padding-inline:12px}
+.ice-options .settings-search button:is(:hover,:focus-visible) {background:#648fff30;color:var(--ink)}
+@media(min-width:681px) and (max-width:980px) {
+  .ice-options .options-shell {display:grid;grid-template-columns:170px minmax(0,1fr);gap:15px}
+  .ice-options .settings-nav {position:sticky;top:20px;left:auto;opacity:1;visibility:visible;transform:none;padding:17px 9px}
+  .ice-options .settings-nav-list a {padding-inline:9px;gap:6px;font-size:12px}
+  .ice-options .settings-nav-toggle,.ice-options .settings-nav-close {display:none}
+  .ice-options .card {padding:22px 20px}
+  .ice-options .discover-grid .discover-item {padding-inline:9px;gap:5px}
+  .ice-options .discover-item svg {width:27px;height:27px;padding:5px}
+  .ice-options #discover .discover-item button {gap:7px;font-size:13px}
+}
+@media(max-width:680px){
+  .ice-options .options-content {gap:18px}
+  .ice-options .card {padding:20px 16px}
+  .ice-options .settings-nav {background-color:#18263b}
+  .ice-options .discover-grid {grid-template-columns:1fr}
+  .ice-options #discover .discover-item button {min-height:71px}
+  .ice-options .settings-search kbd {display:none}
+  .ice-options .donation-badge {display:none}
+}

@@ -20,7 +20,7 @@
   function setStatus(message, error = false) {
     if (!status) return;
     status.textContent = message;
-    status.style.color = error ? "#fca5a5" : "#9dd6a5";
+    status.style.color = error ? "var(--danger)" : "var(--success)";
     if (statusTimer) clearTimeout(statusTimer);
     if (message) {
       statusTimer = setTimeout(() => {

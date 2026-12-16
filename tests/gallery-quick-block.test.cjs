@@ -152,6 +152,20 @@ test('page button follows both settings UIs, themes, backup restore and browser 
     await popupButton.evaluate(el => el.click());
     await gallery.locator('#dcb-access-guard-overlay').waitFor({ state: 'detached' });
 
+    // The home action confirms blocking the displayed gallery, but unblocks immediately.
+    const confirm = popup.locator('#galleryConfirm');
+    await popupButton.click();
+    await confirm.waitFor();
+    assert.match(await confirm.innerText(), /button_test/);
+    await confirm.locator('[value=cancel]').click();
+    assert.equal(await popup.evaluate(async () =>
+      (await chrome.storage.sync.get('blockedIds')).blockedIds.includes('button_test')), false);
+    await popupButton.click();
+    await confirm.locator('[value=block]').click();
+    await gallery.locator('#dcb-access-guard-overlay').waitFor();
+    await popupButton.filter({hasText:'차단 해제'}).click();
+    await gallery.locator('#dcb-access-guard-overlay').waitFor({state:'detached'});
+
     const download = options.waitForEvent('download');
     await options.locator('#exportBtn').evaluate(el => el.click());
     const backup = JSON.parse(await fs.readFile(await (await download).path(), 'utf8'));

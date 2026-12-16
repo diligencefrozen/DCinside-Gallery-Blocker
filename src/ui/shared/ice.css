@@ -1,0 +1,99 @@
+/* Shared surfaces for the extension pages. The popup footer keeps its original theme. */
+:root.ice {
+  color-scheme: dark;
+  --ink: #eef5ff;
+  --sub: #b3c6df;
+  --line: #b3d4ff29;
+  --ice-link: #a5caff;
+  --danger: #ffadb7;
+  --success: #9dd6a5;
+  --radius: 26px;
+  --glass: linear-gradient(128deg,#d4ebff12,transparent 50%,#739fff08),#172437;
+  --edge: inset 0 1px #dfefff59, inset 1px 0 #c0dfff25, inset -1px 0 #aacfff20,
+    inset 0 -1px #d6e7ff18, 0 6px 18px #02071338;
+  --tile: linear-gradient(130deg,#b4d9ff20,#96bdff0d);
+  --cap: inset 0 1px #ebf7ff40, inset 1px 0 #def1ff1a, inset -1px 0 #e2f0ff17,
+    inset 0 -1px #c8e3ff14, 0 3px 8px #06112426;
+  --on: linear-gradient(145deg,#519efb,#4167eb);
+  accent-color: #4f7cff;
+}
+.ice .ice-icon {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ice :is(.settings-nav,.card,.popup-home>*) {
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--glass);
+  box-shadow: var(--edge);
+  color: var(--ink);
+  isolation: isolate;
+}
+.ice :is(.card,.popup-home>*) {position:relative}
+.ice :is(.settings-nav,.card,.popup-home>*)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(ellipse 215px 140px at var(--px,0) var(--py,0),#c4e5ff1c,transparent);
+  opacity: 0;
+  transition: opacity .2s ease;
+}
+.ice :is(.settings-nav,.card,.popup-home>*).lit::after {opacity:1}
+.ice :is(.popup-heading,.quick-gallery-panel,#galleryConfirm) button {
+  background: var(--tile);
+  box-shadow: var(--cap);
+  color: var(--ink);
+  border: 0;
+  border-radius: 20px;
+  font-weight: 600;
+  text-shadow: none;
+  transition: transform .15s ease,background-color .15s;
+}
+.ice :is(.popup-heading,.quick-gallery-panel,#galleryConfirm) button:is(:hover,:focus-visible):not(:disabled) {
+  background-color: #b4dbff15;
+}
+.ice :is(.popup-main,#galleryConfirm) button:active:not(:disabled) {transform:scale(.98)}
+.ice .switch {width:44px;height:25px;flex:0 0 44px}
+.ice .switch .slider {
+  inset: 0;
+  border: 0;
+  background: #a7bce54a;
+  border-radius: 20px;
+  box-shadow: inset 0 1.5px 3px #04102860,0 1px #daeaff49;
+  transition: background-color .18s,box-shadow .18s;
+}
+.ice .switch .slider::before {
+  width:20px;height:20px;top:2.5px;left:2.5px;border-radius:50px;
+  background:linear-gradient(140deg,#fff 30%,#dceaff);
+  box-shadow:0 1px 3px #19213a44,inset 0 0 0 1px #fffd;
+  transition:transform .2s cubic-bezier(.22,.85,.25,1.12),width .15s;
+}
+.ice .switch input:checked + .slider {
+  background: var(--on);
+  box-shadow:inset 0 1px 1px #fffa,inset 0 -1px 2px #05234e12,0 2px 5px #14699f20;
+}
+.ice .switch input:checked + .slider::before {transform:translateX(19px)}
+.ice .switch:active .slider::before {width:24px}
+.ice .switch:active input:checked + .slider::before {transform:translateX(15px)}
+.ice .switch input:focus-visible + .slider {outline:2px solid var(--ice-link);outline-offset:2px}
+.ice.dcb-no-motion :is(main,dialog) *, .ice.dcb-no-motion :is(main,dialog) *::before, .ice.dcb-no-motion :is(main,dialog) *::after {
+  transition:none!important;animation:none!important;scroll-behavior:auto!important;
+}
+@media(prefers-reduced-motion:reduce) {
+  .ice :is(main,dialog) *, .ice :is(main,dialog) *::before, .ice :is(main,dialog) *::after {
+    transition:none!important;animation:none!important;scroll-behavior:auto!important;
+  }
+}
+@media(prefers-reduced-transparency:reduce) {
+  .ice :is(.settings-nav,.card,.popup-home>*)::after {display:none}
+}

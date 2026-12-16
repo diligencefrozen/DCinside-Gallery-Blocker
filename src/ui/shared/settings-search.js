@@ -173,6 +173,15 @@
     }
     status.textContent = results.childElementCount ? results.childElementCount+'개 설정' : '일치하는 설정이 없습니다.';
   }
+  if (!popup) {
+    document.addEventListener('keydown', event => {
+      if (event.key !== '/' || event.isComposing || event.defaultPrevented ||
+          event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+          event.target.isContentEditable || event.target.closest('input,select,textarea,dialog')) return;
+      event.preventDefault();
+      input.focus();
+    });
+  }
   input.addEventListener('input',render);
   root.addEventListener('keydown',event=>{
     if (event.isComposing || event.keyCode === 229) return;
