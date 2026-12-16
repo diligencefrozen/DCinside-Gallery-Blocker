@@ -57,7 +57,10 @@
   }
   function searchPanel(panel,conf,signal){
     const details=element('details');
-    details.append(element('summary',conf.boardSearch?'불러온 목록 검색 · 정렬':'현재 목록 북마크'));
+    details.className='dcb-search';
+    const heading=element('summary',conf.boardSearch?'불러온 목록 검색 · 정렬':'현재 목록 북마크');
+    heading.insertAdjacentHTML('afterbegin','<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>');
+    details.append(heading);
     panel.append(details);
     const phrase=input('공백으로 여러 단어 검색');
     const field=choice(['전체','제목','UID','공개 IP','닉네임']);
@@ -73,15 +76,48 @@
     category.maxLength=40;
     const filters=[phrase,field,mode,sort,start,end,images];
     const saved='dcbQuery:'+scope;
+    const toolbar=element('div'),advanced=element('div'),meta=element('div');
+    toolbar.className='dcb-query-bar';
+    advanced.className='dcb-filters';
+    meta.className='dcb-result-toolbar';
+    summary.role='status';
+    meta.append(summary);
+    const stars=new Set();
     if (conf.boardSearch) {
-      details.append(phrase,field,mode,sort,start,end,label,
-        action('갤러리 전체에서 검색',()=>{
+      field.setAttribute('aria-label','검색 범위');
+      mode.setAttribute('aria-label','검색어 조합');
+      sort.setAttribute('aria-label','정렬 기준');
+      phrase.placeholder='현재 목록에서 검색';
+      phrase.setAttribute('aria-label','현재 목록에서 검색');
+      phrase.title='공백으로 여러 검색어를 구분하세요.';
+      advanced.hidden=true;
+      const expand=action('상세 필터',()=>{
+        advanced.hidden=!advanced.hidden;
+        expand.setAttribute('aria-expanded',String(!advanced.hidden));
+      });
+      expand.setAttribute('aria-expanded','false');
+      toolbar.append(field,phrase,expand);
+      const site=action('갤러리 전체에서 검색',()=>{
           if(!phrase.value.trim()) return phrase.focus();
           const type=['search_subject_memo','search_subject','','','search_name'][field.selectedIndex];
           if(!type){summary.textContent='UID·공개 IP는 불러온 목록에서만 검색합니다.';return;}
           const url=new URL(location.pathname.replace(/board\/view.*$/,'board/lists/'),location.origin);
           url.search=new URLSearchParams({id:gallery,s_type:type,s_keyword:phrase.value.trim()});
           location.assign(url.href);
+        });
+      site.className='dcb-search-site';
+      toolbar.append(site);
+      meta.append(sort);
+      details.append(toolbar,advanced);
+      advanced.append(mode,start,'–',end,label,
+        action('초기화',()=>{
+          for(const node of filters){
+            if(node===images) node.checked=false;
+            else if(node.tagName==='SELECT') node.selectedIndex=0;
+            else node.value='';
+          }
+          render();
+          phrase.focus();
         }),
         action('조건 저장',async()=>{
           await local.set({[saved]:filters.map(node=>node===images?node.checked:node.value)});
@@ -94,12 +130,12 @@
           }
         }),action('저장 삭제',async()=>{await local.remove(saved);summary.textContent='삭제했습니다.';}));
     }
-    if(conf.boardBookmarks) details.append(category);
-    details.append(summary,out);
+    if(conf.boardBookmarks) meta.append(category);
+    details.append(meta,out);
     function render(){
       if (!details.open) return;
       const terms=phrase.value.toLowerCase().split(/\s+/).filter(Boolean);
-      const rows=[...document.querySelectorAll('.gall_list tbody tr')].map(post).filter(item=>{
+      const rows=[...document.querySelectorAll('.gall_list tbody tr')].filter(row=>!schema.isGalleryNotice(row)).map(post).filter(item=>{
         if(!item || images.checked&&!item.image || start.value&&item.date<start.value || end.value&&(!item.date || item.date>end.value)) return false;
         const fields=[item.title,item.writer.uid,item.writer.ip,item.writer.nick];
         const text=String(field.selectedIndex?fields[field.selectedIndex-1]||'':fields.join(' ')).toLowerCase();
@@ -110,22 +146,56 @@
         const key=sort.selectedIndex===1?'votes':'replies';
         rows.sort((a,b)=>b[key]-a[key]);
       }
-      summary.textContent=' 현재 불러온 목록 '+rows.length+'개';
+      summary.textContent='현재 목록 · '+rows.length+'개';
+      if(conf.boardSearch){
+        const count=[mode.selectedIndex,start.value,end.value,images.checked].filter(Boolean).length;
+        toolbar.querySelector('button').textContent=count?'상세 필터 · '+count:'상세 필터';
+      }
       out.replaceChildren();
-      for(const item of rows) {
-        const line=element('div');
+      if(!rows.length) out.append(element('p','일치하는 게시글이 없습니다.'));
+      for(const item of rows){
+        const line=element('div'),main=element('div');
+        line.className='dcb-result';
         const a=element('a',item.title);
         a.href=item.url;
-        if(conf.boardBookmarks) line.append(action('☆',async event=>{
+        a.title=item.title;
+        if(conf.boardBookmarks){
           const key='dcbBookmark:'+scope+':'+item.no;
-          await local.set({[key]:{url:item.url,title:item.title.slice(0,180),category:category.value.trim(),time:Date.now()}});
-          event.target.textContent='★';
-        }));
-        line.append(a,' · 추천 '+item.votes+' · 댓글 '+item.replies);
+          const star=action(stars.has(key)?'★':'☆',async()=>{
+            try{
+              await local.set({[key]:{url:item.url,title:item.title.slice(0,180),category:category.value.trim(),time:Date.now()}});
+              stars.add(key);
+              star.textContent='★';
+              star.dataset.saved='';
+              summary.textContent='북마크에 저장했습니다.';
+            }catch{summary.textContent='저장하지 못했습니다. 저장 공간을 확인하세요.';}
+          });
+          star.setAttribute('aria-label',item.title+' 북마크 저장');
+          star.title='북마크 저장';
+          star.toggleAttribute('data-saved',stars.has(key));
+          main.append(star);
+        }
+        main.append(a);
+        line.append(main,element('span','추천 '+item.votes.toLocaleString('ko-KR')),element('span','댓글 '+item.replies.toLocaleString('ko-KR')));
         out.append(line);
       }
     }
-    details.ontoggle=render;
+    details.ontoggle=async()=>{
+      if(!details.open) return;
+      render();
+      if(!conf.boardBookmarks) return;
+      const keys=[...document.querySelectorAll('.gall_list tbody tr')].map(post).filter(Boolean).map(item=>'dcbBookmark:'+scope+':'+item.no);
+      const saved=await local.get(keys);
+      if(signal.aborted || !details.open) return;
+      const changed=keys.filter(key=>!!saved[key]!==stars.has(key));
+      if(changed.length){
+        for(const key of changed){
+          if(saved[key]) stars.add(key);
+          else stars.delete(key);
+        }
+        render();
+      }
+    };
     filters.forEach(node=>node.oninput=render);
     document.addEventListener('dcb-soft-refresh',render,{signal});
     if(conf.boardSearch && !conf.screenStealth){
@@ -575,6 +645,55 @@
     const css=['#dcb-board-tools:empty{display:none}#dcb-board-tools{padding:8px 0;line-height:2;font:13px/2 system-ui;clear:both}',
       '#dcb-board-tools :is(summary,button){cursor:pointer}#dcb-board-tools :is(input,select,button){margin:3px;padding:4px;border:1px solid #939db2;border-radius:4px;background:inherit;color:inherit}',
       '#dcb-board-tools .dcb-tools-scroll{max-height:36vh;overflow:auto}'];
+    if(conf.boardSearch || conf.boardBookmarks) css.push(`#dcb-board-tools .dcb-search{
+  --ink:#1d293b;--muted:#57677d;--line:#dfe5ed;--wash:#f5f7fb;--accent:#335ad8;
+  background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:12px;
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;letter-spacing:-.02em;text-align:left;
+  box-shadow:0 2px 4px #18325306;margin:4px 0 10px;overflow:hidden;container-type:inline-size
+}
+#dcb-board-tools .dcb-search *{box-sizing:border-box;float:none}
+#dcb-board-tools .dcb-search summary{display:flex;align-items:center;gap:10px;padding:14px 18px;list-style:none;font-weight:650;color:var(--ink);cursor:pointer}
+#dcb-board-tools .dcb-search summary::-webkit-details-marker{display:none}
+#dcb-board-tools .dcb-search summary svg{color:var(--accent)}
+#dcb-board-tools .dcb-search summary:after{content:"";margin-left:auto;width:7px;height:7px;border-right:1.6px solid var(--muted);border-bottom:1.6px solid var(--muted);transform:rotate(45deg);margin-right:4px}
+#dcb-board-tools .dcb-search[open] summary:after{transform:rotate(225deg)}
+#dcb-board-tools .dcb-search :is(input,select,button){
+  appearance:auto;min-width:0;max-width:100%;height:36px;border:1px solid var(--line);font:inherit;font-size:13px;
+  line-height:normal;letter-spacing:inherit;border-radius:7px;padding:0 11px;background:#fff;color:var(--ink);margin:0
+}
+#dcb-board-tools .dcb-search :is(button,select){cursor:pointer}
+#dcb-board-tools .dcb-search button:hover{background:var(--wash);color:var(--accent)}
+#dcb-board-tools .dcb-search :is(button,input,select,a,summary):focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+#dcb-board-tools .dcb-search .dcb-query-bar,#dcb-board-tools .dcb-search .dcb-result-toolbar,#dcb-board-tools .dcb-search .dcb-filters{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:0 18px 14px
+}
+#dcb-board-tools .dcb-search .dcb-query-bar input{flex:1 1 200px;background:var(--wash);font-size:14px}
+#dcb-board-tools .dcb-search .dcb-query-bar button[aria-expanded=true]{background:#eff4ff;border-color:#b7c9f9;color:var(--accent)}
+#dcb-board-tools .dcb-search button.dcb-search-site{background:var(--accent);color:white;border-color:transparent;font-weight:600}
+#dcb-board-tools .dcb-search button.dcb-search-site:hover{background:#2448bc}
+#dcb-board-tools .dcb-search .dcb-filters[hidden]{display:none}
+#dcb-board-tools .dcb-search .dcb-filters{font-size:13px;color:var(--muted);padding-top:2px}
+#dcb-board-tools .dcb-search .dcb-filters label{display:flex;align-items:center;gap:6px;font:inherit;padding-right:6px}
+#dcb-board-tools .dcb-search input[type=checkbox]{appearance:auto;accent-color:var(--accent);width:15px;height:15px;padding:0}
+#dcb-board-tools .dcb-search .dcb-result-toolbar{border-top:1px solid var(--line);padding-block:10px;color:var(--muted);font-size:13px}
+#dcb-board-tools .dcb-search .dcb-result-toolbar span{margin-right:auto}
+#dcb-board-tools .dcb-search .dcb-result-toolbar :is(select,input){height:31px;font-size:12px}
+#dcb-board-tools .dcb-search .dcb-result-toolbar input{width:132px}
+#dcb-board-tools .dcb-search .dcb-tools-scroll{max-height:clamp(180px,34vh,410px);overflow:auto;scrollbar-width:thin;scrollbar-color:#c7d0df transparent;overscroll-behavior:contain}
+#dcb-board-tools .dcb-search .dcb-result{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) 86px 86px;min-height:42px;gap:10px;padding:4px 20px;border-top:1px solid #edf0f5}
+#dcb-board-tools .dcb-search .dcb-result:hover{background:var(--wash)}
+#dcb-board-tools .dcb-search .dcb-result div{display:flex;align-items:center;gap:9px;min-width:0}
+#dcb-board-tools .dcb-search .dcb-result a{font-size:14px;color:var(--ink);text-overflow:ellipsis;white-space:nowrap;overflow:hidden;text-decoration:none}
+#dcb-board-tools .dcb-search .dcb-result a:hover{color:var(--accent);text-decoration:underline}
+#dcb-board-tools .dcb-search .dcb-result button{background:transparent;border:0;flex:none;color:var(--muted);padding:0;width:26px;height:30px;font:20px/1 system-ui}
+#dcb-board-tools .dcb-search .dcb-result button:hover,#dcb-board-tools .dcb-search .dcb-result [data-saved]{color:#be7609}
+#dcb-board-tools .dcb-search .dcb-result span{font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);text-align:right}
+#dcb-board-tools .dcb-search .dcb-tools-scroll p{padding:26px 12px;text-align:center;color:var(--muted)}
+@container (max-width:600px){
+  #dcb-board-tools .dcb-search .dcb-result{grid-template-columns:minmax(0,1fr) auto auto;padding-inline:10px;gap:6px}
+  #dcb-board-tools .dcb-search .dcb-query-bar input{flex-basis:60%}
+  #dcb-board-tools .dcb-search .dcb-result a{font-size:13px}
+}`);
     if(media.length) css.push('html:not([data-dcb-show-media]) :is(.write_div,.cmt_list,.dcbpv-article,.dcbpv-comment-body,#dcb-preview-lite) :is('+media.join(',')+'){display:none!important}');
     if(stealth) css.push(':is(.gall_writer,.ub-writer,.dcbpv-writer,.dcbpv-comment-meta){visibility:hidden!important}');
     if(focus) css.push('.right_content,#gall_top_recom,.issuebox{display:none!important}');

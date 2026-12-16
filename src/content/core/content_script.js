@@ -339,17 +339,60 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${OVERLAY_ID}{position:fixed;inset:0;z-index:2147483600;display:flex;align-items:center;justify-content:center;padding:22px;background:rgba(2,6,23,.46);backdrop-filter:blur(5px);font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color-scheme:light}
       .gall_list a[data-dcb-selected]{outline:2px solid #6085ed;outline-offset:2px}
       #${OVERLAY_ID}[data-no-media] .dcbpv-article :is(img,video,iframe,picture){display:none!important}
-      #${OVERLAY_ID} .dcbpv-tab-bar,#${OVERLAY_ID} .dcbpv-tools{display:flex;align-items:center;gap:6px;padding:8px;overflow:auto;flex-shrink:0}
-      #${OVERLAY_ID} .dcbpv-tools{flex-wrap:wrap}
-      #${OVERLAY_ID} .dcbpv-list-pane{width:min(26vw,320px);flex:none;height:92dvh;overflow:auto;background:#fbfcfe;color:#1f2937;padding:10px;border-radius:8px;margin-right:10px}
-      #${OVERLAY_ID} .dcbpv-list-pane button,#${OVERLAY_ID} .dcbpv-tab-bar button{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex-shrink:0;margin-bottom:4px;text-align:left}
-      #${OVERLAY_ID} :is(.dcbpv-tab-bar,.dcbpv-list-pane) button:disabled{outline:2px solid #6085ed}
-      #${OVERLAY_ID} :is(.dcbpv-list-pane,.dcbpv-tools) :is(input,select){padding:6px;max-width:100%;border:1px solid #94a3b8;border-radius:5px}
+      #${OVERLAY_ID} .dcbpv-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 0;color:var(--dcbpv-muted);font-size:13px}
+      #${OVERLAY_ID} .dcbpv-tools label{display:inline-flex;gap:5px;align-items:center;cursor:pointer}
+      #${OVERLAY_ID} .dcbpv-tools input[type=search]{flex:1 1 180px;max-width:340px}
+      #${OVERLAY_ID} .dcbpv-tools .dcbpv-btn{min-width:0;padding:7px 10px;border-radius:6px;color:var(--dcbpv-link);font-size:12px}
+      #${OVERLAY_ID} .dcbpv-tools [role=status]:empty{display:none}
+      #${OVERLAY_ID} .dcbpv-tools :is(input[type=search],select){box-sizing:border-box;height:34px;margin:0;padding:0 10px;max-width:100%;color:var(--dcbpv-text);background:var(--dcbpv-page);border:1px solid var(--dcbpv-line);border-radius:7px;font:inherit}
       #${OVERLAY_ID} .dcbpv-list-pane [hidden],#${OVERLAY_ID} [data-dcb-filtered]{display:none!important}
       #${OVERLAY_ID} [data-dcb-new]{box-shadow:inset 3px 0 #6085ed}
       #${OVERLAY_ID} [data-dcb-popular] .dcbpv-comment-meta{font-weight:800}
       #${OVERLAY_ID} .dcbpv-short{max-height:6em;overflow:hidden}
+      #${OVERLAY_ID} .dcbpv-list-pane{
+        display:flex;flex-direction:column;flex:none;width:clamp(244px,25vw,326px);height:min(92dvh,100%);min-height:0;
+        background:var(--dcbpv-page);color:var(--dcbpv-text);margin-right:10px;border-radius:9px;padding:17px 10px 10px;
+        font:14px/1.5 system-ui,sans-serif;overflow:hidden
+      }
+      #${OVERLAY_ID} .dcbpv-list-top{display:flex;align-items:center;justify-content:space-between;padding:0 6px 12px 8px}
+      #${OVERLAY_ID} .dcbpv-list-top strong{font-size:15px;letter-spacing:-.03em}
+      #${OVERLAY_ID} .dcbpv-list-top span{margin-left:7px;color:var(--dcbpv-muted);font-size:12px;font-weight:500}
+      #${OVERLAY_ID} :is(.dcbpv-list-pane,.dcbpv-tab-bar) button{
+        display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;box-sizing:border-box;
+        font:inherit;letter-spacing:-.02em;border:0;border-radius:6px;background:transparent;color:inherit;
+        cursor:pointer;text-align:left;transition:background-color .13s ease,color .13s ease
+      }
+      #${OVERLAY_ID} .dcbpv-list-top button{font-size:12px;padding:5px 7px;color:var(--dcbpv-muted)}
+      #${OVERLAY_ID} .dcbpv-list-find{display:flex;align-items:center;gap:8px;margin:0 5px 12px;padding:0 10px;
+        color:var(--dcbpv-muted);background:var(--dcbpv-surface);border:1px solid var(--dcbpv-line);border-radius:8px}
+      #${OVERLAY_ID} .dcbpv-list-find:focus-within{border-color:var(--dcbpv-link)}
+      #${OVERLAY_ID} .dcbpv-list-find input{width:100%;min-width:0;height:36px;padding:0;margin:0;border:0;outline:0;
+        color:var(--dcbpv-text);background:transparent;font:13px system-ui,sans-serif}
+      #${OVERLAY_ID} .dcbpv-list-find input::placeholder{color:var(--dcbpv-muted);opacity:.9}
+      #${OVERLAY_ID} .dcbpv-list-results{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--dcbpv-line) transparent;flex:1}
+      #${OVERLAY_ID} .dcbpv-list-results button{width:100%;padding:10px 10px;font-size:13px;line-height:20px;margin:1px 0}
+      #${OVERLAY_ID} :is(.dcbpv-list-results,.dcbpv-tab) button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+      #${OVERLAY_ID} .dcbpv-list-results small{font-size:11px;color:var(--dcbpv-muted);font-variant-numeric:tabular-nums}
+      #${OVERLAY_ID} .dcbpv-list-results p{text-align:center;padding:20px 0;color:var(--dcbpv-muted);font-size:13px}
+      #${OVERLAY_ID} :is(.dcbpv-list-pane,.dcbpv-tab-bar) button:enabled:hover{background:var(--dcbpv-surface);color:var(--dcbpv-link)}
+      #${OVERLAY_ID} .dcbpv-list-results button[aria-current]{background:color-mix(in srgb,var(--dcbpv-link) 10%,transparent);
+        color:var(--dcbpv-link);box-shadow:inset 3px 0 var(--dcbpv-link);cursor:default;font-weight:650}
+      #${OVERLAY_ID} .dcbpv-tab-bar{display:flex;align-items:center;gap:4px;flex:none;overflow-x:auto;overflow-y:hidden;
+        scrollbar-width:none;padding:6px 10px;border-bottom:1px solid var(--dcbpv-line);background:var(--dcbpv-surface)}
+      #${OVERLAY_ID} .dcbpv-tab-bar::-webkit-scrollbar{display:none}
+      #${OVERLAY_ID} .dcbpv-tab{display:flex;align-items:center;flex:0 1 184px;min-width:116px;gap:2px;
+        padding:3px 4px;border-radius:7px;font:13px/20px system-ui,sans-serif;color:var(--dcbpv-muted)}
+      #${OVERLAY_ID} .dcbpv-tab:hover{background:color-mix(in srgb,var(--dcbpv-page) 65%,transparent)}
+      #${OVERLAY_ID} .dcbpv-tab:has([aria-current]){background:var(--dcbpv-page);box-shadow:0 1px 3px #14294b20,0 0 0 1px var(--dcbpv-line);color:var(--dcbpv-link)}
+      #${OVERLAY_ID} .dcbpv-tab button:first-child{padding:4px 6px;flex:1}
+      #${OVERLAY_ID} .dcbpv-tab button[aria-current]{font-weight:650;cursor:default}
+      #${OVERLAY_ID} .dcbpv-tab button:last-child{justify-content:center;flex:none;width:24px;height:24px;padding:0;
+        font:17px/1 system-ui,sans-serif;color:var(--dcbpv-muted)}
+      #${OVERLAY_ID} .dcbpv-tab button:last-child:hover{background:var(--dcbpv-line);color:var(--dcbpv-text)}
+      #${OVERLAY_ID} :is(.dcbpv-list-pane,.dcbpv-tab-bar) button:focus-visible{outline:2px solid var(--dcbpv-link);outline-offset:-2px}
       @media(max-width:760px){#${OVERLAY_ID} .dcbpv-list-pane{display:none}}
+      @media(prefers-reduced-motion:reduce){#${OVERLAY_ID} :is(.dcbpv-tab-bar,.dcbpv-list-pane) button{transition:none}}
+
       /* Use a larger reading surface; the existing board-wide style is mounted
          only while contentCenteringEnabled is active. No extra storage read. */
       :root:has(> head > #dcb-board-wide-style, > #dcb-board-wide-style) > #${OVERLAY_ID}{--dcbpv-panel-max-width:1440px}
@@ -1114,6 +1157,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (overlay) overlay.remove();
     currentPreviewData = null;
     if (preserveSession) return;
+    splitQuery="";
     previewOriginList = null;
     fullPreviewMode = "article";
     clearPreviewLoadingTimer();
@@ -6430,6 +6474,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     previewWide:false, previewContinuous:false, previewPrefetch:false, previewTabs:false, commentTools:false, commentAuto:false
   };
   const positions = new Map();
+  let splitQuery="";
   const recent = new Map();
   const listSession = Date.now().toString(36)+Math.random().toString(36).slice(2);
   let commentTimer = 0;
@@ -6555,48 +6600,120 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const posts = visiblePreviewPosts();
       const current=previewCacheKey(data.url);
       const allowed = new Map(posts.map(url=>[previewCacheKey(url),url]));
-      const titles = new Map();
+      const titles = new Map(),counts=new Map();
       for (const link of previewOriginList?.querySelectorAll('.gall_tit a[href*="board/view"]') || []) {
         const key = previewCacheKey(link.href);
-        if (allowed.has(key) && !titles.has(key) && link.getClientRects().length) titles.set(key,link.textContent.trim().slice(0,100));
+        if (!allowed.has(key) || titles.has(key) || !link.getClientRects().length || link.matches('.reply_numbox,.reply_num')) continue;
+        const title=link.cloneNode(true);
+        title.querySelectorAll('.reply_num,.reply_numbox').forEach(node=>node.remove());
+        titles.set(key,title.textContent.trim());
+        const number=link.closest('.gall_tit')?.querySelector('.reply_num')?.textContent.match(/[\d,]+/)?.[0];
+        if(number) counts.set(key,number);
       }
       function item(key) {
-        const button = readingButton(titles.get(key) || '게시글',()=>navigateReading(allowed.get(key)));
-        button.disabled = key===current;
+        const label=titles.get(key) || '게시글';
+        const button=readingButton('',()=>navigateReading(allowed.get(key)));
+        button.className='';
+        button.title=label;
+        const text=document.createElement('span');
+        text.textContent=label;
+        button.append(text);
+        if(key===current){
+          button.disabled=true;
+          button.setAttribute('aria-current','page');
+        }
         return button;
       }
-      if (reading.previewSplit && posts.length>1) {
-        const side = document.createElement('aside');
-        side.className = 'dcbpv-list-pane';
-        const input = document.createElement('input');
-        input.type='search';
-        input.placeholder='목록에서 검색';
-        const list=document.createElement('div');
-        for(const key of allowed.keys()) list.append(item(key));
+      if (reading.previewSplit && posts.length) {
+        const side=document.createElement('aside');
+        side.className='dcbpv-list-pane';
+        side.setAttribute('aria-label','게시글 목록');
+        side.innerHTML=`<div class="dcbpv-list-top"><strong>게시글<span aria-live="polite"></span></strong></div>
+          <label class="dcbpv-list-find">
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+            <input type="search" placeholder="목록에서 검색" aria-label="목록에서 검색">
+          </label><div class="dcbpv-list-results"><p hidden>검색 결과가 없습니다.</p></div>`;
+        const input=side.querySelector('input'),list=side.querySelector('.dcbpv-list-results');
+        const buttons=new Map();
+        for(const key of allowed.keys()){
+          const button=item(key);
+          if(counts.has(key)){
+            const count=document.createElement('small');
+            count.textContent=counts.get(key);
+            count.title='댓글 수';
+            button.append(count);
+          }
+          buttons.set(key,button);
+          list.append(button);
+        }
+        let others;
+        const random=readingButton('무작위',()=>{
+          if(others.length) navigateReading(allowed.get(others[Math.floor(Math.random()*others.length)]));
+        });
+        random.className='';
+        random.title='목록에서 다른 글 열기';
+        random.insertAdjacentHTML('afterbegin','<svg width="15" height="15" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h2c6 0 7 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-1 4-3m6-7c1-1.5 2-2 4-2h2m-3-3 3 3-3 3"/></svg>');
+        side.firstElementChild.append(random);
+        input.value=splitQuery;
         input.oninput=()=>{
-          for(const button of list.children) button.hidden=!button.textContent.toLowerCase().includes(input.value.toLowerCase());
+          splitQuery=input.value;
+          const query=splitQuery.trim().toLowerCase();
+          others=[];
+          let size=0;
+          for(const [key,button] of buttons){
+            button.hidden=!button.title.toLowerCase().includes(query);
+            if(button.hidden) continue;
+            size++;
+            if(key!==current) others.push(key);
+          }
+          side.querySelector('strong span').textContent=query?size+' / '+buttons.size:String(size);
+          random.disabled=!others.length;
+          list.querySelector('p').hidden=!!size;
         };
-        side.append(input,readingButton('무작위',()=>{
-          const others=posts.filter(url=>previewCacheKey(url)!==current);
-          if (others.length) navigateReading(others[Math.floor(Math.random()*others.length)]);
-        }),list);
+        input.oninput();
+        input.onkeydown=event=>{
+          if(event.key==='Enter' && !event.isComposing && others.length){
+            event.preventDefault();
+            navigateReading(allowed.get(others[0]));
+          }
+        };
         panel.before(side);
+        buttons.get(current)?.scrollIntoView({block:'nearest'});
       }
       if (reading.previewTabs && allowed.has(current)) {
         recent.set(current,true);
         if (recent.size>8) recent.delete(recent.keys().next().value);
-        const bar = document.createElement('nav');
+        const urls=new WeakMap();
+        const bar=document.createElement('nav');
         bar.className='dcbpv-tab-bar';
+        bar.setAttribute('aria-label','열어 본 게시글');
         for(const key of recent.keys()) if(allowed.has(key)){
+          const group=document.createElement('div');
+          group.className='dcbpv-tab';
+          urls.set(group,allowed.get(key));
           const tab=item(key);
-          bar.append(tab);
-          if (key!==current) {
-            const close=readingButton('×',()=>{recent.delete(key);tab.remove();close.remove();});
-            close.title='탭 닫기';
-            bar.append(close);
-          }
+          const close=readingButton('×',()=>{
+            const next=group.nextElementSibling || group.previousElementSibling;
+            recent.delete(key);
+            group.remove();
+            if(key===current){
+              if(next) navigateReading(urls.get(next));
+              else closePreview();
+            }
+          });
+          close.className='';
+          close.title='탭 닫기';
+          close.setAttribute('aria-label',tab.title+' 탭 닫기');
+          group.append(tab,close);
+          bar.append(group);
         }
+        bar.addEventListener('wheel',event=>{
+          if(event.ctrlKey || event.deltaX || bar.scrollWidth<=bar.clientWidth) return;
+          event.preventDefault();
+          bar.scrollLeft+=event.deltaY;
+        },{passive:false});
         panel.prepend(bar);
+        bar.querySelector('[aria-current]')?.parentElement.scrollIntoView({block:'nearest',inline:'nearest'});
       }
     }
     setupSequence(panel,data);
@@ -6676,7 +6793,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const search=document.createElement('input');
       search.type='search';
       search.placeholder='불러온 댓글 검색';
+      search.setAttribute('aria-label',search.placeholder);
       const select=document.createElement('select');
+      select.setAttribute('aria-label','댓글 필터');
       for (const label of ['전체','글쓴이','이미지','디시콘','새 댓글']) select.add(new Option(label));
       const fold=document.createElement('input');
       fold.type='checkbox';
@@ -6741,20 +6860,6 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           toggle.textContent=collapsed.has(id)?'답글 펼치기':'답글 접기';
           toggle.setAttribute('aria-expanded',String(!collapsed.has(id)));
         }else toggle?.remove();
-        if(!row.matches('.deleted,.dory') && /^\d+$/.test(id) && data.url && !row.querySelector('.dcbpv-native-edit')){
-          const edit=document.createElement('a');
-          edit.textContent='원문에서 확인';
-          edit.title='본인 댓글 수정은 원문에서 제공되는 수정 버튼을 이용하세요.';
-          const url=new URL(data.url,location.href);
-          if(url.origin===location.origin){
-            url.hash=(previewCommentIsReplyRow(row)?'reply_li_':'comment_li_')+id;
-            edit.href=url.href;
-            edit.target='_blank';
-            edit.rel='noopener noreferrer';
-            edit.className='dcbpv-native-edit';
-            row.append(edit);
-          }
-        }
         const fresh=newCommentIds.get(data)?.has(id);
         const icon=!!body?.querySelector('.dcbpv-dccon,.dccon,.coment_dccon_img,.coment_dccon_txt');
         const match=!mode || (mode===1 && author && previewUidToken(row.dataset.uid)===author) ||
@@ -6783,6 +6888,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const gallery = galleryIdFrom(location.href);
     const type = previewGalleryTypeFromUrl(location.href);
     for (const link of previewOriginList.querySelectorAll('.gall_tit a[href*="board/view"]')) {
+      if (globalThis.DCBSettingsSchema?.isGalleryNotice?.(link.closest('tr,li'))) continue;
       if (link.closest('.reply_numbox,.reply_num,[hidden],[data-dcb-policy],[data-dcb-hidden="1"],[data-dcb-list-hidden],[data-dcb-list-placeholder-hidden],[data-dcb-keyword-hidden],[data-dcb-keyword-soft-hidden],.dcb-account-activity-hidden,.dcb-account-activity-pending,.dcb-userblock-hidden')) continue;
       if (!link.getClientRects().length || getComputedStyle(link).visibility !== 'visible') continue;
       const url = previewUrlFromTarget(link);
@@ -8140,7 +8246,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if(state.card.contains(document.activeElement))state.anchor.closest('a')?.focus({preventScroll:true});
       cancelLitePreview();
     }else if(event.key==='Tab' && !event.shiftKey && (state.anchor.contains(event.target) || event.target===document.body)){
-      const button=state.card.querySelector('button.dcb-lite-reveal') || state.card.querySelector('select.dcbpv-order:not([hidden])');
+      const button=state.card.querySelector('button.dcb-lite-reveal') || state.card.querySelector('select.dcbpv-order:not([hidden])') || state.card.querySelector('.dcb-lite-expand');
       if(button){event.preventDefault();button.focus({preventScroll:true});}
     }
   },true);

@@ -12,7 +12,10 @@ for (const engine of [chromium,firefox]) test(engine.name()+' navigates cached p
   page.on('pageerror',e=>errors.push(e.message));
   const list='https://gall.dcinside.com/person/board/lists/?id=fixture';
   const row=n=>'<tr class="ub-content"><td class="gall_tit"><a href="/person/board/view/?id=fixture&no='+n+'">post '+n+'</a></td></tr>';
-  await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<table class="gall_list">'+row(1)+row(2)+'</table>'}));
+  const notice='<tr class="ub-content"><td class="gall_num">-</td><td class="gall_subject"><b>공지</b></td><td class="gall_tit"><a href="http://gall.dcinside.com/know/448">개인정보처리방침</a></td></tr>';
+  const pinned=row(3).replace('<td','<td class="gall_subject"><b>공지</b></td><td');
+  const icon=row(4).replace('post 4','<em class="icon_img icon_notice"></em>신고 게시판');
+  await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:'<table class="gall_list">'+notice+pinned+icon+row(1)+row(2)+'</table>'}));
   await page.goto(list);
   await page.addScriptTag({path:'src/shared/settings-schema.js'});
   await page.evaluate(()=>{
@@ -49,6 +52,13 @@ for (const engine of [chromium,firefox]) test(engine.name()+' navigates cached p
   await page.locator('.dcbpv-tools').waitFor();
   assert.match(page.url(),/no=1$/);
   assert.equal(await page.locator('.dcbpv-list-pane button').count(),3);
+  assert.equal(await page.locator('.dcbpv-native-edit').count(),0);
+  const find=page.locator('.dcbpv-list-pane input');
+  await find.fill('post 2');
+  assert.equal(await page.locator('.dcbpv-list-results button:visible').count(),1);
+  await find.fill('missing');
+  assert.equal(await page.locator('.dcbpv-list-results p').isVisible(),true);
+  await find.fill('');
   assert.equal(await page.locator('.dcbpv-article img').count(),0);
   assert.equal(await page.locator('[data-dcb-omitted-image]').count(),1);
   const thread=page.locator('.dcbpv-thread-toggle');
@@ -67,7 +77,9 @@ for (const engine of [chromium,firefox]) test(engine.name()+' navigates cached p
   await page.locator('.dcbpv-scroll').evaluate(el=>{document.activeElement.blur();el.scrollTop=480;});
   await page.keyboard.press('j');
   await page.waitForURL(/no=2$/);
-  assert.equal(await page.locator('.dcbpv-tab-bar button').count(),3);
+  assert.equal(await page.locator('.dcbpv-tab').count(),2);
+  assert.equal(await page.locator('.dcbpv-tab-bar button').count(),4);
+  assert.ok((await page.locator('.dcbpv-tab button:last-child').first().boundingBox()).width<=26);
   await page.keyboard.press('PageUp');
   await page.waitForURL(/no=1$/);
   assert.ok(await page.locator('.dcbpv-scroll').evaluate(el=>el.scrollTop>0));

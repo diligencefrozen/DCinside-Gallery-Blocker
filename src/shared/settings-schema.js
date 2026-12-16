@@ -405,6 +405,11 @@
       ...extra
     };
   }
+  function isGalleryNotice(row){
+    return !!row && (row.matches('.notice,.ub-notice,[data-type="notice"]') ||
+      !!row.querySelector('.icon_notice,.sp-notice') ||
+      [...row.querySelectorAll('.gall_subject,.gall_num')].some(cell=>cell.textContent.trim()==='공지'));
+  }
   function boardKey(event, settings, preview = false) {
     if (!settings.boardKeys || !event.isTrusted || event.isComposing || event.keyCode === 229 ||
         event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
@@ -414,7 +419,7 @@
   }
 
   globalThis.DCBSettingsSchema = freeze({
-    profileKeys, validScope, boardKey, ruleMatch, ruleFields, ruleActions, ruleFacts,
+    profileKeys, validScope, isGalleryNotice, boardKey, ruleMatch, ruleFields, ruleActions, ruleFacts,
     usesLiteHoverDelayOnly,
     defaults, liteDelayMs, choices, ranges, installPatch, normalizeAccountRules, valid, normalize, normalizePatch, normalizeChanges, numberInput
   });

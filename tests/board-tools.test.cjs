@@ -35,7 +35,19 @@ for(const engine of [chromium,firefox]) test(engine.name()+' loaded rows, bookma
   assert.equal(await memo.evaluate(el=>getComputedStyle(el).order),'-3');
   assert.equal(await page.evaluate(()=>DCBSettingsSchema.valid('badgeOrder','메모,메모,아이디')),false);
   await page.evaluate(()=>update({badgeOrder:'',memoColor:''}));
+  await page.evaluate(()=>{
+    document.querySelector('tbody').insertAdjacentHTML('afterbegin','<tr class="ub-content"><td class="gall_subject"><b>공지</b></td><td class="gall_tit"><a href="/mini/board/view/?id=test&no=999">신고 게시판</a></td></tr>');
+  });
   await tools.locator('summary').click();
+  await tools.locator('.dcb-result').first().waitFor();
+  assert.equal(await tools.locator('.dcb-result').count(),3);
+  await tools.getByText('상세 필터').click();
+  await tools.getByLabel('이미지만').check();
+  assert.equal(await tools.locator('.dcb-result').count(),0);
+  await tools.getByText('초기화').click();
+  await page.setViewportSize({width:390,height:740});
+  assert.equal(await tools.locator('.dcb-search').evaluate(el=>el.clientWidth===el.scrollWidth),true);
+  await page.setViewportSize({width:1280,height:720});
   await tools.locator('input[type=search]').fill('user0');
   assert.equal(await tools.locator('a').count(),2);
   await tools.getByText('☆').first().click();
