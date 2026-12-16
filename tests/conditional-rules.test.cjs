@@ -41,8 +41,20 @@ for(const engine of [chromium,firefox]) test(engine.name()+' conditional list ru
   await page.locator('#dcb-rule-bypass').click();
   await page.evaluate(()=>update({keywordBlockEnabled:false}));
   await page.waitForSelector('tr[data-dcb-policy=blur]');
+  for(const action of ['collapse','warn']){
+    await page.evaluate(action=>update({conditionalRules:[{...conf.conditionalRules[0],action}],conditionalPeek:true}),action);
+    const tr=page.locator('tr[data-dcb-policy='+action+']');
+    await tr.waitFor();
+    assert.equal(await tr.getAttribute('title'),'차단 · test');
+    assert.equal(await tr.locator('a').isVisible(),false);
+    assert.equal(await tr.evaluate(el=>getComputedStyle(el,'::before').content.includes('⚠')),action==='warn');
+    await tr.hover();
+    await tr.locator('a').waitFor();
+    await page.mouse.move(600,400);
+  }
   await page.evaluate(()=>document.querySelector('.gall_recommend').textContent='2');
   await page.waitForSelector('[data-dcb-policy]',{state:'detached'});
+  assert.equal(await page.locator('tr').getAttribute('title'),null);
   await page.evaluate(()=>update({conditionalEnabled:false}));
   assert.equal(await page.locator('#dcb-rule-bypass').count(),0);
 });

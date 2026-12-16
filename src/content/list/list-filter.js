@@ -34,8 +34,17 @@
   let expiryTimer;
   let bypass=false;
   const currentRules=()=>settings.conditionalEnabled && !bypass && settings.conditionalRules?.length && board;
+  const priorTitles=new WeakMap();
   function clearPolicy(node){
     if (!node?.hasAttribute('data-dcb-policy')) return;
+    if(priorTitles.has(node)){
+      const previous=priorTitles.get(node);
+      if(node.title===node.dataset.dcbReason){
+        if(previous===null) node.removeAttribute('title');
+        else node.title=previous;
+      }
+      priorTitles.delete(node);
+    }
     delete node.dataset.dcbPolicy;
     delete node.dataset.dcbReason;
     node.removeAttribute('data-dcb-peek');
@@ -46,6 +55,8 @@
     if (!rule) return clearPolicy(node);
     node.dataset.dcbPolicy=rule.action;
     node.dataset.dcbReason='차단 · '+rule.name;
+    if(!priorTitles.has(node)) priorTitles.set(node,node.getAttribute('title'));
+    node.title=node.dataset.dcbReason;
     node.toggleAttribute('data-dcb-peek',settings.conditionalPeek);
     globalThis.DCBBlockStats?.report?.(node,'conditional');
   }
@@ -82,6 +93,10 @@
       toggle.type='button';
       toggle.dataset.dcbOwned='rules';
       toggle.textContent='이 페이지 규칙 해제';
+      toggle.onmouseenter=toggle.onfocus=()=>{
+        const reasons=new Set([...document.querySelectorAll(conditionalSelector)].map(node=>node.dataset.dcbReason));
+        toggle.title=[...reasons].join('\n');
+      };
       toggle.onclick=event=>{
         if (!event.isTrusted) return;
         bypass=!bypass;
@@ -375,8 +390,15 @@
       style.textContent = `[${HIDDEN_ATTR}],[${SHADOW_ATTR}="1"]{display:none!important}
       [data-dcb-policy=hide]{display:none!important}
       [data-dcb-policy=blur]:not([data-dcb-peek]:hover){filter:blur(5px)!important}
-      [data-dcb-policy=warn]:not([data-dcb-peek]:hover)>*{display:none!important}
-      [data-dcb-policy=warn]:not([data-dcb-peek]:hover)::before{content:attr(data-dcb-reason);display:block;white-space:nowrap;color:#858999;padding:5px}
+      :is([data-dcb-policy=collapse],[data-dcb-policy=warn]):not([data-dcb-peek]:hover){
+        font-size:0!important;line-height:0!important;color:transparent!important;text-shadow:none!important;overflow:hidden!important}
+      :is([data-dcb-policy=collapse],[data-dcb-policy=warn]):not([data-dcb-peek]:hover)>*{display:none!important}
+      :is([data-dcb-policy=collapse],[data-dcb-policy=warn]):not([data-dcb-peek]:hover)::before{
+        content:attr(data-dcb-reason);display:block;font:normal 12px/20px sans-serif;color:#747c90;
+        white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:70vw;padding:0 6px}
+      tr:is([data-dcb-policy=collapse],[data-dcb-policy=warn]):not([data-dcb-peek]:hover)::before{display:table-cell}
+      [data-dcb-policy=warn]:not([data-dcb-peek]:hover)::before{
+        content:"⚠ " attr(data-dcb-reason);color:#8a4f00;background:#fff3d6;padding:6px;font-weight:600}
       #dcb-rule-bypass{position:fixed;bottom:12px;left:12px;z-index:9999;padding:6px 10px;border:1px solid #8791aa;background:#fff;color:#33436b;border-radius:6px;font-size:12px}`;
       (document.head || document.documentElement).appendChild(style);
     }

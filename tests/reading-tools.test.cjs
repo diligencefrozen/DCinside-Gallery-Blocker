@@ -27,10 +27,20 @@ for (const engine of [chromium,firefox]) test(engine.name()+' navigates cached p
   });
   const src=fs.readFileSync('src/content/core/content_script.js','utf8');
   await page.addScriptTag({content:src.replace(/\}\)\(\);\s*$/, `
+    window.simulateCommentRefresh=()=>{
+      const data=currentPreviewData;
+      data.commentTotal=actualCommentItemCountFromHtml(data.commentsHTML);
+      const next=data.commentsHTML.slice(0,-6)+ '<div class="dcbpv-comment-item" data-dcbpv-native-id="3"><div class="dcbpv-comment-body">new</div></div></div>';
+      newCommentIds.set(data,freshCommentIds(data,next));
+      data.commentsHTML=next;
+      data.commentTotal++;
+      newCommentIds.set(data,freshCommentIds(data,next));
+      updatePreviewComments(data);
+    };
     for(const link of document.querySelectorAll('.gall_tit a')){
-      writePreviewCache(link.href,{url:link.href,title:link.textContent,articleHTML:'<p>Hello</p>'.repeat(120),
-        counts:{},commentTitle:'댓글',commentsHTML:'<div class="dcbpv-comment-list">'+['first','second'].map(text=>
-          '<div class="dcbpv-comment-item"><div class="dcbpv-comment-body">'+text+'</div></div>').join('')+'</div>'});
+      writePreviewCache(link.href,{url:link.href,title:link.textContent,articleHTML:'<img src="https://example.invalid/omitted.png">'+'<p>Hello</p>'.repeat(120),
+        counts:{},commentTitle:'댓글',commentsHTML:'<div class="dcbpv-comment-list">'+['first','second'].map((text,i)=>
+          '<div class="dcbpv-comment-item" data-dcbpv-native-id="'+(i+1)+'" '+(i?'data-dcbpv-native-parent="1"':'')+'><div class="dcbpv-comment-body">'+text+'</div></div>').join('')+'</div>'});
     }
   })();`)});
   await page.keyboard.press('j');
@@ -39,8 +49,21 @@ for (const engine of [chromium,firefox]) test(engine.name()+' navigates cached p
   await page.locator('.dcbpv-tools').waitFor();
   assert.match(page.url(),/no=1$/);
   assert.equal(await page.locator('.dcbpv-list-pane button').count(),3);
+  assert.equal(await page.locator('.dcbpv-article img').count(),0);
+  assert.equal(await page.locator('[data-dcb-omitted-image]').count(),1);
+  const thread=page.locator('.dcbpv-thread-toggle');
+  await thread.click();
+  assert.equal(await thread.getAttribute('aria-expanded'),'false');
+  assert.equal(await page.locator('.dcbpv-comment-item[data-dcb-filtered]').count(),1);
+  await thread.click();
+  assert.equal(await page.locator('.dcbpv-comment-item[data-dcb-filtered]').count(),0);
   await page.locator('.dcbpv-tools input[type=search]').fill('second');
   assert.equal(await page.locator('.dcbpv-comment-item[data-dcb-filtered]').count(),1);
+  await page.locator('.dcbpv-tools input[type=search]').fill('');
+  await page.evaluate(()=>simulateCommentRefresh());
+  await page.locator('[data-dcb-new][data-dcbpv-native-id="3"]').waitFor();
+  await page.getByText('읽지 않은 댓글로 이동',{exact:true}).click();
+  assert.equal(await page.locator('[data-dcb-new]').count(),0);
   await page.locator('.dcbpv-scroll').evaluate(el=>{document.activeElement.blur();el.scrollTop=480;});
   await page.keyboard.press('j');
   await page.waitForURL(/no=2$/);

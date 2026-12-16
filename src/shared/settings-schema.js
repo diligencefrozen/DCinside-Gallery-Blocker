@@ -352,7 +352,7 @@
     title:'제목', body:'본문', comment:'댓글', image:'이미지 (예/아니오)', dccon:'디시콘 (예/아니오)',
     votes:'추천 수', replies:'댓글 수', activity:'공개 글 수'
   };
-  const ruleActions = {blur:'흐리게 표시', warn:'경고로 접기', hide:'숨기기', allow:'조건부 차단 예외'};
+  const ruleActions = {blur:'흐리게 표시', collapse:'한 줄 접기', warn:'경고 표시', hide:'숨기기', allow:'조건부 차단 예외'};
   function validRules(rules) {
     return Array.isArray(rules) && rules.length<=20 && JSON.stringify(rules).length<=2400 &&
       rules.every(rule=>rule && typeof rule.name==='string' && !!rule.name.trim() && rule.name.length<=40 &&
@@ -400,8 +400,8 @@
       nick:writer?.dataset.nick || writer?.querySelector('.nickname')?.textContent,
       activity:root.querySelector('[data-dcb-writer-activity]')?.dataset.dcbWriterActivity.match(/글\s*([\d,]+)/)?.[1].replace(/,/g,''),
       votes:number('.gall_recommend'), replies:number('.reply_num') || (get('.gall_tit')?'0':undefined),
-      image:get('.icon_pic,.icon_img,.gall_tit img,.write_div img,.dcbpv-article img,.dcbpv-comment-body img,.usertxt img,.thum-txtin img,.view_txt img')?'예':'아니오',
-      dccon:get('.dcbpv-dccon,.dccon,.coment_dccon_img,.coment_dccon_txt')?'예':'아니오',
+      image:get('[data-dcb-omitted-image],.icon_pic,.icon_img,.gall_tit img,.write_div img,.dcbpv-article img,.dcbpv-comment-body img,.usertxt img,.thum-txtin img,.view_txt img')?'예':'아니오',
+      dccon:get('[data-dcb-omitted-dccon],.dcbpv-dccon,.dccon,.coment_dccon_img,.coment_dccon_txt')?'예':'아니오',
       ...extra
     };
   }
