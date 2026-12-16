@@ -12,7 +12,7 @@ for(const engine of [chromium,firefox]) test(engine.name()+' writing saves only 
   await page.evaluate(()=>{
     window.data={};
     window.chrome={storage:{local:{set:async values=>Object.assign(data,values),get:async()=>data}}};
-    window.DCBRuntimeSettingsCache={get:(d,cb)=>cb({...d,draftFormat:true,writeImages:true,writeCount:true,writeDrafts:true,imageRandom:true}),onChanged:{addListener(){}}};
+    window.DCBRuntimeSettingsCache={get:(d,cb)=>cb({...d,writeTemplate:true,draftFormat:true,writeImages:true,writeCount:true,writeDrafts:true,imageRandom:true}),onChanged:{addListener(){}}};
   });
   await page.addScriptTag({path:'src/content/tools/write-tools.js'});
   await page.locator('#subject').fill('sample');
@@ -38,6 +38,10 @@ for(const engine of [chromium,firefox]) test(engine.name()+' writing saves only 
   await page.getByText('복원',{exact:true}).click();
   assert.equal(await page.locator('.note-editable').innerHTML(),'<p><strong>Example</strong></p>');
   await page.locator('#dcb-write-tools summary').click();
+  await page.setViewportSize({width:390,height:740});
+  assert.equal(await page.locator('#dcb-write-tools').evaluate(el=>el.clientWidth===el.scrollWidth),true);
+  assert.equal(await page.locator('.dcb-write-buttons button').count(),3);
+  await page.setViewportSize({width:1280,height:720});
   const png=await page.evaluate(()=>document.createElement('canvas').toDataURL().split(',')[1]);
   await page.locator('#dcb-write-tools input[type=file]').setInputFiles([
     {name:'sample.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')},
