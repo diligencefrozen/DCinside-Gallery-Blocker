@@ -9,12 +9,15 @@ for(const engine of [chromium,firefox]) test(engine.name()+' writing saves only 
   page.setDefaultTimeout(5000);
   await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<input id="subject"><input type="password" value="excluded"><div class="note-editor"><div class="note-editable" contenteditable="true"></div></div><div id="fileupload"><input type="file" multiple></div>'}));
   await page.goto('https://gall.dcinside.com/mgallery/board/write/?id=fixture');
+  await page.addStyleTag({path:'src/content/appearance/ice-glass.css'});
   await page.evaluate(()=>{
     window.data={};
     window.chrome={storage:{local:{set:async values=>Object.assign(data,values),get:async()=>data}}};
     window.DCBRuntimeSettingsCache={get:(d,cb)=>cb({...d,writeTemplate:true,draftFormat:true,writeImages:true,writeCount:true,writeDrafts:true,imageRandom:true}),onChanged:{addListener(){}}};
   });
   await page.addScriptTag({path:'src/content/tools/write-tools.js'});
+  assert.match(await page.locator('#dcb-write-tools').evaluate(el=>getComputedStyle(el).boxShadow),/inset/);
+  assert.equal(await page.locator('#subject').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
   await page.locator('#subject').fill('sample');
   await page.locator('.note-editable').fill('content');
   await page.waitForFunction(()=>Object.keys(data).length);

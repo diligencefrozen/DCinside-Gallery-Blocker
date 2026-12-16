@@ -1,0 +1,305 @@
+/* Gallery surfaces share the popup's ice-blue rim and navy palette.
+   Only prefixed properties inherit into the site and quick menu shadow root. */
+:root {
+  --dcb-ice-scheme: light;
+  --dcb-ice-ink: #192c47;
+  --dcb-ice-muted: #50647e;
+  --dcb-ice-link: #2454ba;
+  --dcb-ice-danger: #b32b43;
+  --dcb-ice-paper: #fbfcfe;
+  --dcb-ice-wash: #edf4ff;
+  --dcb-ice-pane: #e6effbec;
+  --dcb-ice-field: #ffffffb8;
+  --dcb-ice-line: #789acc4d;
+  --dcb-ice-selected: #d5e6ff;
+  --dcb-ice-dim: #12244066;
+  --dcb-ice-shine: linear-gradient(123deg, #ffffffb8, transparent 58%, #b3d5ff24);
+  --dcb-ice-edge: inset 0 1px #fff, inset 1px 0 #ffffffa8, inset 0 -1px #ffffff75, 0 5px 16px #233e6712;
+  --dcb-ice-cap: inset 0 1px #fff, 0 1px 4px #29497414;
+  --dcb-ice-blue: linear-gradient(145deg, #3572dc, #3154d9);
+  --dcb-ice-blur: blur(18px) saturate(135%);
+}
+
+:root:is(.darkmode, [data-theme="dark"], :has(> body:is(.dark, .darkmode)), :has(#css-darkmode, style[data-dcb-night])) {
+  --dcb-ice-scheme: dark;
+  --dcb-ice-ink: #eef5ff;
+  --dcb-ice-muted: #b3c6df;
+  --dcb-ice-link: #a5caff;
+  --dcb-ice-danger: #ffabb7;
+  --dcb-ice-paper: #151f30;
+  --dcb-ice-wash: #23354f;
+  --dcb-ice-pane: #172437ef;
+  --dcb-ice-field: #b4d9ff14;
+  --dcb-ice-line: #b3d4ff38;
+  --dcb-ice-selected: #304d79;
+  --dcb-ice-dim: #03091599;
+  --dcb-ice-shine: linear-gradient(128deg, #d4ebff12, transparent 50%, #739fff08);
+  --dcb-ice-edge: inset 0 1px #dfefff59, inset 1px 0 #c0dfff25, inset -1px 0 #aacfff20, inset 0 -1px #d6e7ff18, 0 6px 18px #02071338;
+  --dcb-ice-cap: inset 0 1px #ebf7ff40, inset 1px 0 #def1ff1a, inset 0 -1px #c8e3ff14, 0 3px 8px #06112426;
+}
+
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  :root {
+    --dcb-ice-pane: var(--dcb-ice-wash) !important;
+    --dcb-ice-field: var(--dcb-ice-paper) !important;
+    --dcb-ice-shine: none !important;
+    --dcb-ice-blur: none !important;
+    --dcb-ice-dim: var(--dcb-ice-wash) !important;
+  }
+}
+
+/* Keep the reading surface opaque. The tint belongs to the frame and controls. */
+:root #dcb-preview-overlay {
+  --dcbpv-page: var(--dcb-ice-paper) !important;
+  --dcbpv-surface: var(--dcb-ice-wash) !important;
+  --dcbpv-text: var(--dcb-ice-ink) !important;
+  --dcbpv-muted: var(--dcb-ice-muted) !important;
+  --dcbpv-link: var(--dcb-ice-link) !important;
+  --dcbpv-line: var(--dcb-ice-line) !important;
+  --dcbpv-danger: var(--dcb-ice-danger) !important;
+  background: var(--dcb-ice-dim);
+  backdrop-filter: var(--dcb-ice-blur);
+}
+
+:root #dcb-preview-overlay :is(.dcbpv-panel, .dcbpv-list-pane) {
+  background: var(--dcb-ice-pane) !important;
+  background-image: var(--dcb-ice-shine) !important;
+  color: var(--dcb-ice-ink) !important;
+  box-shadow: var(--dcb-ice-edge), 0 22px 60px #05132940;
+  border-radius: clamp(14px, 2vw, 22px);
+}
+:root #dcb-preview-overlay :is(.dcbpv-header, .dcbpv-actions, .dcbpv-tab-bar) {
+  background: transparent !important;
+  border-color: var(--dcb-ice-line);
+}
+:root #dcb-preview-overlay .dcbpv-scroll {
+  color: var(--dcb-ice-ink);
+  background: var(--dcb-ice-paper);
+}
+:root #dcb-preview-overlay .dcbpv-tab:has([aria-current]),
+:root #dcb-preview-overlay .dcbpv-list-results button[aria-current] {
+  background: var(--dcb-ice-shine), var(--dcb-ice-selected);
+  color: var(--dcb-ice-link);
+  box-shadow: var(--dcb-ice-cap);
+}
+:root #dcb-preview-overlay .dcbpv-list-find,
+:root #dcb-preview-overlay .dcbpv-copy input,
+:root #dcb-preview-overlay :is(.dcbpv-icon, .dcbpv-btn:not(.primary, .warn), .dcbpv-share-row button):not(:hover) {
+  background: var(--dcb-ice-field) !important;
+  border-color: var(--dcb-ice-line);
+  color: var(--dcb-ice-ink);
+  box-shadow: var(--dcb-ice-cap);
+}
+:root #dcb-preview-overlay .dcbpv-tools input::placeholder,
+:root :is(#dcb-board-tools, #dcb-write-tools) input::placeholder {
+  color: var(--dcb-ice-muted);
+  opacity: 1;
+}
+:root #dcb-preview-overlay .dcbpv-list-find:focus-within {
+  border-color: var(--dcb-ice-link);
+}
+:root #dcb-preview-overlay .dcbpv-btn.warn {
+  color: var(--dcb-ice-danger);
+}
+:root #dcb-preview-overlay :is(.dcbpv-status-card, .dcbpv-comments-actions [data-act=compose], .dcbpv-vote-reaction:enabled) {
+  background-image: var(--dcb-ice-shine) !important;
+  box-shadow: var(--dcb-ice-cap);
+}
+:root #dcb-preview-overlay .dcbpv-tools :is(input[type=search], select) {
+  border-radius: 10px;
+  background: var(--dcb-ice-field);
+  box-shadow: var(--dcb-ice-cap);
+}
+:root #dcb-preview-overlay .dcbpv-composer {
+  border-color: var(--dcb-ice-line);
+  box-shadow: var(--dcb-ice-edge);
+  background-image: var(--dcb-ice-shine) !important;
+}
+:root #dcb-preview-overlay .dcbpv-composer:focus-within {
+  border-color: var(--dcb-ice-link);
+}
+:root #dcb-preview-overlay .dcbpv-quick {
+  --qm-bg: var(--dcb-ice-pane) !important;
+  --qm-fg: var(--dcb-ice-ink) !important;
+  --qm-border: var(--dcb-ice-line) !important;
+  --qm-hover: var(--dcb-ice-wash) !important;
+  --qm-active: var(--dcb-ice-selected) !important;
+  --qm-accent: var(--dcb-ice-link) !important;
+  --qm-shadow: var(--dcb-ice-edge) !important;
+}
+/* Leave reply actions clear of the shortcuts above a docked editor.
+   On narrow screens the actions already sit on their own line at the left. */
+@media (min-width: 541px) {
+  #dcb-preview-overlay .dcbpv-panel:has(.dcbpv-docked):has(.dcbpv-navigator:not([hidden])) :is(.dcbpv-comment-meta, .dcbpv-comments-header) {
+    padding-right: 44px !important;
+  }
+  #dcb-preview-overlay .dcbpv-panel:has(.dcbpv-docked):has(.dcbpv-quick[data-side=right]:not([hidden])) :is(.dcbpv-comment-meta, .dcbpv-comments-header) {
+    padding-right: min(164px, 30%) !important;
+  }
+}
+:root #dcb-preview-overlay .dcbpv-navigator:not(.dcbpv-quick) button {
+  color: var(--dcb-ice-link);
+  background: var(--dcb-ice-pane);
+  border-color: var(--dcb-ice-line);
+  box-shadow: var(--dcb-ice-edge);
+}
+:root #dcb-preview-overlay .dcbpv-navigator:not(.dcbpv-quick) button:hover {
+  background: var(--dcb-ice-selected);
+}
+:root #dcb-preview-overlay .dcbpv-navigator > button,
+:root #dcb-preview-overlay .dcbpv-qm-group > :is(.dcbpv-qm-actions, button) {
+  backdrop-filter: var(--dcb-ice-blur);
+}
+:root #dcb-preview-lite {
+  --lite-bg: var(--dcb-ice-pane);
+  --lite-fg: var(--dcb-ice-ink);
+  --lite-border: var(--dcb-ice-line);
+  --lite-muted: var(--dcb-ice-muted);
+  --lite-track: var(--dcb-ice-selected);
+  --lite-accent: var(--dcb-ice-link);
+  color-scheme: var(--dcb-ice-scheme);
+  animation-duration: 180ms;
+}
+:root #dcb-preview-lite .dcb-lite-reveal {
+  background: var(--dcb-ice-field);
+  border-radius: 8px;
+  box-shadow: var(--dcb-ice-cap);
+}
+
+/* Floating sheets sit over moving content. Keep blur off individual rows. */
+:root :is(#dcb-preview-lite, #dcb-media-info, #dcb-area-picker-toast,
+          #dcb-instant-block-toast, #dcb-instant-block-hover-hint, #dcb-gallery-quick-block-floating),
+:root #dcb-preview-overlay :is(.dcbpv-share-popup, .dcbpv-user-data-list),
+:root #dcb-user-memo-modal .dcb-user-memo-panel {
+  background: var(--dcb-ice-pane) !important;
+  background-image: var(--dcb-ice-shine) !important;
+  color: var(--dcb-ice-ink) !important;
+  border-color: var(--dcb-ice-line) !important;
+  box-shadow: var(--dcb-ice-edge), 0 12px 36px #07193724 !important;
+  border-radius: 18px !important;
+  backdrop-filter: var(--dcb-ice-blur);
+  color-scheme: var(--dcb-ice-scheme);
+}
+:root #dcb-preview-overlay .dcbpv-user-data-list a:not(:hover),
+:root #dcb-preview-overlay .dcbpv-share-popup h3,
+:root #dcb-user-memo-modal :is(.dcb-user-memo-textarea, .dcb-user-memo-field label) {
+  color: var(--dcb-ice-ink) !important;
+  background: transparent !important;
+}
+:root #dcb-user-memo-modal :is(.dcb-user-memo-close, .dcb-user-memo-meta, .dcb-user-memo-row label) {
+  color: var(--dcb-ice-muted) !important;
+}
+:root #dcb-user-memo-modal .dcb-user-memo-btn:not(.primary) {
+  background: var(--dcb-ice-field) !important;
+  color: var(--dcb-ice-ink) !important;
+}
+:root #dcb-user-memo-modal .dcb-user-memo-btn.danger {
+  color: var(--dcb-ice-danger) !important;
+}
+
+/* Inline tools use the same rim without adding a blur layer to the board. */
+:root :is(#dcb-board-tools, #dcb-write-tools),
+:root #dcb-board-tools .dcb-search {
+  --ink: var(--dcb-ice-ink);
+  --line: var(--dcb-ice-line);
+  --muted: var(--dcb-ice-muted);
+  --wash: var(--dcb-ice-wash);
+  --accent: var(--dcb-ice-link);
+  color: var(--ink);
+  color-scheme: var(--dcb-ice-scheme);
+}
+:root #dcb-board-tools > details,
+:root #dcb-board-tools .dcb-search,
+:root #dcb-write-tools {
+  background: var(--dcb-ice-shine), var(--dcb-ice-pane);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--dcb-ice-edge);
+}
+:root #dcb-board-tools > details:not(.dcb-search) {
+  margin: 6px 0;
+  padding: 5px 16px;
+}
+:root #dcb-board-tools :is(input, select, button:enabled:not(:hover)),
+:root #dcb-write-tools :is(input:not([type=file]), select, button:enabled),
+:root #dcb-media-info button {
+  color: var(--dcb-ice-ink);
+  border-color: var(--dcb-ice-line);
+  border-radius: 10px;
+  background: var(--dcb-ice-field);
+  box-shadow: var(--dcb-ice-cap);
+}
+:root #dcb-gallery-quick-block-native .dcb-gqb-action:enabled {
+  color: var(--dcb-ice-link) !important;
+  background: var(--dcb-ice-field) !important;
+  border-color: var(--dcb-ice-line) !important;
+  border-radius: 10px;
+  box-shadow: var(--dcb-ice-cap);
+}
+:root #dcb-gallery-quick-block-native .dcb-gqb-action:enabled:hover {
+  background: var(--dcb-ice-selected) !important;
+}
+:root #dcb-board-tools .dcb-search .dcb-query-bar button[aria-expanded=true],
+:root #dcb-gallery-quick-block-floating .dcb-gqb-floating-id,
+:root #dcb-write-tools input::file-selector-button,
+:root #dcb-write-tools :is(button:enabled, summary):hover {
+  color: var(--dcb-ice-link);
+  background: var(--dcb-ice-selected);
+}
+:root #dcb-board-tools .dcb-search .dcb-result button:not(:hover) {
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+}
+:root #dcb-preview-overlay .dcbpv-btn.primary,
+:root #dcb-user-memo-modal .dcb-user-memo-btn.primary,
+:root #dcb-board-tools .dcb-search button.dcb-search-site,
+:root #dcb-write-tools .dcb-file-controls button:enabled,
+:root #dcb-gallery-quick-block-floating .dcb-gqb-action:enabled {
+  color: white !important;
+  background: var(--dcb-ice-blue) !important;
+  border-color: transparent !important;
+  box-shadow: inset 0 1px #ffffff59, 0 3px 8px #1848b329;
+}
+:root #dcb-preview-overlay .dcbpv-btn.primary:hover,
+:root #dcb-board-tools .dcb-search button.dcb-search-site:hover,
+:root #dcb-write-tools .dcb-file-controls button:enabled:hover {
+  filter: brightness(.92);
+}
+
+/* Keep blocked galleries behind an opaque backdrop. */
+:root #dcb-access-guard-overlay {
+  background-image: var(--dcb-ice-shine);
+  box-shadow: var(--dcb-ice-edge), 0 16px 44px #05132924;
+}
+:root #dcb-instant-block-toast :is(.dcb-toast-title, .dcb-toast-token),
+:root #dcb-instant-block-hover-hint :is(.dcb-hover-title, .dcb-hover-body, .dcb-hover-action),
+:root #dcb-area-picker-guide,
+:root #dcb-area-picker-toast :is(.dcb-area-toast-title, .dcb-area-toast-selector) {
+  color: var(--dcb-ice-ink);
+}
+:root #dcb-area-picker-guide {
+  background: var(--dcb-ice-pane);
+  box-shadow: var(--dcb-ice-edge);
+  backdrop-filter: var(--dcb-ice-blur);
+}
+:root #dcb-instant-block-toast .dcb-toast-desc,
+:root #dcb-instant-block-hover-hint :is(.dcb-hover-subtitle, .dcb-hover-tip, .dcb-hover-token),
+:root #dcb-area-picker-toast .dcb-area-toast-desc {
+  color: var(--dcb-ice-muted);
+}
+
+/* The countdown uses light text on both site themes. */
+:root #dcb-auto-refresh-countdown {
+  background: linear-gradient(128deg, #d4ebff12, transparent 58%), #172437f5 !important;
+  box-shadow: inset 0 1px #dfefff59, 0 6px 18px #02071338 !important;
+  border-radius: 14px !important;
+  backdrop-filter: var(--dcb-ice-blur);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root #dcb-preview-overlay.dcbpv-enter .dcbpv-panel { animation-duration: 200ms; }
+  :root #dcb-preview-overlay :is(.dcbpv-composer, .dcbpv-list-find),
+  :root :is(#dcb-board-tools, #dcb-write-tools) button {
+    transition: border-color 150ms, box-shadow 150ms, background-color 150ms, filter 150ms;
+  }
+}

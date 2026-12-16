@@ -715,6 +715,7 @@
       '[data-dcb-frozen]{max-width:100%;cursor:pointer}');
     if(media.includes('img')) css.push('html:not([data-dcb-show-media]) [data-dcb-frozen]{display:none!important}');
     style.textContent=css.join('\n');
+    if(saved==='night') style.dataset.dcbNight='';
     document.head.append(style);
     const reset=()=>document.documentElement.removeAttribute('data-dcb-show-media');
     if(media.length && conf.boardKeys){

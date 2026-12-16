@@ -74,8 +74,10 @@
     button.replaceChildren(arrowText,icon("top"));
     comments.prepend(icon("comments"));
     const extra = document.createElement("style"); extra.textContent = `
-      :host{--qm-bg:#fff;--qm-fg:#30343b;--qm-border:#e0e3e8;--qm-hover:#f1f3f5;--qm-active:#e5edff;--qm-accent:#315fc6;--qm-shadow:0 4px 18px #18243a19,0 1px 3px #18243a12}
-      :host([data-theme=dark]){--qm-bg:#202226;--qm-fg:#e2e5e9;--qm-border:#3a3d44;--qm-hover:#30343b;--qm-active:#263b59;--qm-accent:#a3c4ff;--qm-shadow:0 4px 18px #0005}
+      :host{--qm-bg:var(--dcb-ice-pane,#fff);--qm-fg:var(--dcb-ice-ink,#30343b);--qm-border:var(--dcb-ice-line,#e0e3e8);--qm-hover:var(--dcb-ice-wash,#f1f3f5);--qm-active:var(--dcb-ice-selected,#e5edff);--qm-accent:var(--dcb-ice-link,#315fc6);--qm-shadow:var(--dcb-ice-edge,0 4px 18px #18243a19,0 1px 3px #18243a12)}
+      :host([data-theme=dark]){--qm-bg:var(--dcb-ice-pane,#202226);--qm-fg:var(--dcb-ice-ink,#e2e5e9);--qm-border:var(--dcb-ice-line,#3a3d44);--qm-hover:var(--dcb-ice-wash,#30343b);--qm-active:var(--dcb-ice-selected,#263b59);--qm-accent:var(--dcb-ice-link,#a3c4ff);--qm-shadow:var(--dcb-ice-edge,0 4px 18px #0005)}
+      .controls:not(.menu) button{background:var(--qm-bg);color:var(--qm-fg);border-color:var(--qm-border);box-shadow:var(--qm-shadow)}
+      .controls:not(.menu) button:hover{background:var(--qm-hover)}
       .legacy-controls{display:flex;flex-direction:column;gap:8px}
       .legacy-controls[hidden],.quick-group[hidden]{display:none!important}
       .quick-group{display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -111,6 +113,11 @@
       .controls.menu.horizontal.open .quick-group .launcher{width:var(--dcb-qm-size,36px);height:var(--dcb-qm-size,36px);border:0;box-shadow:none;border-radius:8px;align-self:center;background:transparent;margin-inline-start:4px}
       :host([data-side=left]) .controls.menu.horizontal.open .quick-group .launcher{margin-inline-start:0;margin-inline-end:4px}
       .status{grid-column:1/-1;color:var(--qm-fg);font:11px system-ui;overflow-wrap:anywhere}.status:empty{display:none}
+      .legacy-controls button,.menu .panel,.menu .launcher,.controls.menu.horizontal.open .quick-group{
+        backdrop-filter:var(--dcb-ice-blur, none);
+        background-image:var(--dcb-ice-shine, none);
+      }
+      .controls.menu.horizontal.open :is(.panel,.launcher){backdrop-filter:none}
       :host(:hover),:host(:focus-within){opacity:1!important}
     `; shadow.append(extra); quickGroup.append(panel,launcher);
     const menuButtons = new Map();

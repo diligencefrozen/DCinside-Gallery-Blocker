@@ -57,6 +57,19 @@ test('installed popup and options share the Lite delay, including zero, backup a
   const card = list.locator('#dcb-preview-lite');
   await list.locator('#post').hover();
   assert.equal(await card.evaluate(el=>el.style.getPropertyValue('--dcb-lite-delay')),'500000ms');
+  const liteTheme=()=>card.evaluate(el=>[getComputedStyle(el).colorScheme,getComputedStyle(el).borderRadius]);
+  assert.deepEqual(await liteTheme(),['light','18px']);
+  await list.evaluate(()=>document.body.classList.add('darkmode'));
+  assert.deepEqual(await liteTheme(),['dark','18px']);
+  const cdp=await context.newCDPSession(list);
+  await cdp.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-transparency',value:'reduce'}]});
+  assert.deepEqual(await card.evaluate(el=>{
+    const style=getComputedStyle(el);
+    return [style.backdropFilter,style.backgroundImage,style.backgroundColor];
+  }),['none','none','rgb(35, 53, 79)']);
+  await cdp.send('Emulation.setEmulatedMedia',{features:[]});
+  await cdp.detach();
+  await list.evaluate(()=>document.body.classList.remove('darkmode'));
   await slider(options).press('Home');
   await synced(0);
   assert.equal(await stored(),0);

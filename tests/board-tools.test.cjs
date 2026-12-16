@@ -9,6 +9,7 @@ for(const engine of [chromium,firefox]) test(engine.name()+' loaded rows, bookma
   const fixture=Array.from({length:3},(_,i)=>'<tr class="ub-content"><td class="gall_tit"><a href="/mini/board/view/?id=test&no='+i+'">item '+i+'</a></td><td class="gall_writer" data-uid="user'+(i%2)+'">writer</td><td><input type="checkbox" class="article_chkbox"></td></tr>').join('');
   await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<div class="write_div"><img alt="hidden"></div><table class="gall_list"><thead><tr><th class="chkbox_th">box</th></tr></thead><tbody>'+fixture+'</tbody></table>'}));
   await page.goto('https://gall.dcinside.com/mini/board/lists/?id=test');
+  await page.addStyleTag({path:'src/content/appearance/ice-glass.css'});
   await page.addScriptTag({path:'src/shared/settings-schema.js'});
   await page.evaluate(()=>{
     window.conf={boardSearch:true,boardBookmarks:true,screenImages:true,boardKeys:true,managerTools:true};
@@ -22,6 +23,10 @@ for(const engine of [chromium,firefox]) test(engine.name()+' loaded rows, bookma
   await page.addScriptTag({path:'src/content/tools/board-tools.js'});
   const tools=page.locator('#dcb-board-tools');
   assert.equal(await tools.locator('details').count(),1);
+  await page.evaluate(()=>document.documentElement.dataset.theme='dark');
+  assert.match(await tools.locator('.dcb-search').evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+  assert.equal(await tools.locator('.dcb-search summary').evaluate(el=>getComputedStyle(el).color),'rgb(238, 245, 255)');
+  await page.evaluate(()=>delete document.documentElement.dataset.theme);
   assert.equal(await page.locator('img').isVisible(),false);
   await page.keyboard.down('m');
   assert.equal(await page.locator('img').isVisible(),true);

@@ -17,6 +17,7 @@ for (const engine of [chromium,firefox]) test(engine.name()+' navigates cached p
   const icon=row(4).replace('post 4','<em class="icon_img icon_notice"></em>신고 게시판');
   await page.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:'<table class="gall_list">'+notice+pinned+icon+row(1)+row(2)+'</table>'}));
   await page.goto(list);
+  await page.addStyleTag({path:'src/content/appearance/ice-glass.css'});
   await page.addScriptTag({path:'src/shared/settings-schema.js'});
   await page.evaluate(()=>{
     const get=(d,cb)=>{
@@ -78,6 +79,9 @@ for (const engine of [chromium,firefox]) test(engine.name()+' navigates cached p
   await page.keyboard.press('j');
   await page.waitForURL(/no=2$/);
   assert.equal(await page.locator('.dcbpv-tab').count(),2);
+  const selectedTab=page.locator('.dcbpv-tab:has([aria-current])');
+  assert.match(await selectedTab.evaluate(el=>getComputedStyle(el).backgroundImage),/linear-gradient/);
+  assert.match(await page.locator('.dcbpv-list-pane').evaluate(el=>getComputedStyle(el).boxShadow),/inset/);
   assert.equal(await page.locator('.dcbpv-tab-bar button').count(),4);
   assert.ok((await page.locator('.dcbpv-tab button:last-child').first().boundingBox()).width<=26);
   await page.keyboard.press('PageUp');

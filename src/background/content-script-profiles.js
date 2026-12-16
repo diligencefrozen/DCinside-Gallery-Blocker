@@ -13,7 +13,7 @@
   if (globalThis.DCBContentScriptProfiles) return;
 
   globalThis.DCBContentScriptProfiles = Object.freeze({
-    version: 20,
+    version: 21,
     chrome: Object.freeze([
     {
         "id": "dcb-profile-chrome-write",
@@ -47,7 +47,8 @@
         "css": [
             "src/content/appearance/comment-author.css",
             "src/content/appearance/writer-layout.css",
-            "src/content/appearance/visited-posts.css"
+            "src/content/appearance/visited-posts.css",
+            "src/content/appearance/ice-glass.css"
         ],
         "runAt": "document_start"
     },
@@ -661,7 +662,8 @@
         "css": [
             "src/content/appearance/comment-author.css",
             "src/content/appearance/writer-layout.css",
-            "src/content/appearance/visited-posts.css"
+            "src/content/appearance/visited-posts.css",
+            "src/content/appearance/ice-glass.css"
         ],
         "runAt": "document_start",
         "allFrames": false

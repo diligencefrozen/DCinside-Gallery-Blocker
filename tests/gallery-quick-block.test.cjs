@@ -100,29 +100,28 @@ test('page button follows both settings UIs, themes, backup restore and browser 
         return [s.height, s.paddingLeft, s.borderRadius, s.fontWeight, s.backgroundColor, s.borderTopColor];
       };
       assert.deepEqual(await pageButton.evaluate(buttonStyle), [
-        '24px', '10px', '6px', '600', dark ? 'rgb(41, 45, 52)' : 'rgb(255, 255, 255)',
-        dark ? 'rgb(75, 82, 94)' : 'rgb(171, 180, 207)'
+        '24px', '10px', '10px', '600', dark ? 'rgba(180, 217, 255, 0.08)' : 'rgba(255, 255, 255, 0.72)',
+        dark ? 'rgba(179, 212, 255, 0.22)' : 'rgba(120, 154, 204, 0.3)'
       ]);
       await pageButton.hover();
       assert.equal(await pageButton.evaluate(el => getComputedStyle(el).backgroundColor),
-        dark ? 'rgb(56, 62, 72)' : 'rgb(238, 241, 250)');
+        dark ? 'rgb(48, 77, 121)' : 'rgb(213, 230, 255)');
       await choose(options, 'left-bottom');
       await checkPlacement(pages, 'left-bottom');
       const frameStyle = await gallery.locator(floating).evaluate(el => {
         const frame = getComputedStyle(el);
         const badge = getComputedStyle(el.querySelector('.dcb-gqb-floating-id'));
         return [frame.backgroundColor, frame.padding, frame.gap, frame.borderRadius,
-          frame.boxShadow, badge.padding, badge.borderRadius];
+          frame.boxShadow.includes("inset"), frame.backgroundImage.includes("linear-gradient"), badge.padding, badge.borderRadius];
       });
       assert.deepEqual(frameStyle, [
-        dark ? 'rgba(38, 41, 47, 0.96)' : 'rgba(255, 255, 255, 0.96)', '7px 8px', '6px', '10px',
-        dark ? 'rgba(0, 0, 0, 0.12) 0px 3px 10px 0px' : 'rgba(15, 23, 42, 0.09) 0px 3px 10px 0px',
-        '2px 6px', '4px'
+        dark ? 'rgba(23, 36, 55, 0.937)' : 'rgba(230, 239, 251, 0.925)', '7px 8px', '6px', '18px',
+        true, true, '2px 6px', '4px'
       ]);
       assert.deepEqual(await pageButton.evaluate(buttonStyle), [
-        '24px', '9px', '6px', '600', dark ? 'rgb(57, 65, 78)' : 'rgb(41, 54, 124)',
-        dark ? 'rgb(80, 88, 102)' : 'rgb(41, 54, 124)'
+        '24px', '9px', '6px', '600', 'rgba(0, 0, 0, 0)', 'rgba(0, 0, 0, 0)'
       ]);
+      assert.match(await pageButton.evaluate(el=>getComputedStyle(el).backgroundImage), /linear-gradient/);
       await pageButton.hover();
       assert.equal(await pageButton.evaluate(el => getComputedStyle(el).filter), 'brightness(0.96)');
       await choose(popup, 'hidden');

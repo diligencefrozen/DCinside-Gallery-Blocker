@@ -19,6 +19,7 @@ for(const [engine,type] of Object.entries({chromium,firefox}))test(engine+' prev
     }},storage:{sync:{get:(d,cb)=>cb(d)},local:{get:(d,cb)=>cb(d)},onChanged:{addListener(){}}}};
   });
   await page.addStyleTag({path:'src/content/appearance/writer-layout.css'});
+  await page.addStyleTag({path:'src/content/appearance/ice-glass.css'});
   await page.addScriptTag({path:'src/shared/dom-mutation-bus.js'});
   await page.addScriptTag({path:'src/content/user/writer-layout.js'});
   await page.addScriptTag({content:preview});
@@ -36,6 +37,14 @@ for(const [engine,type] of Object.entries({chromium,firefox}))test(engine+' prev
     await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;ux.renderPreview(post,{commentsPending:true})},theme);
     await page.waitForSelector('.dcbpv-status-card');
     assert.equal(await page.locator('iframe').count(),0,'loading presentation must not wake the composer');
+    const surface=await page.locator('.dcbpv-panel').evaluate(panel=>({
+      rim:getComputedStyle(panel).boxShadow,
+      tint:getComputedStyle(panel).backgroundImage,
+      paper:getComputedStyle(panel.querySelector('.dcbpv-scroll')).backgroundColor
+    }));
+    assert.match(surface.rim,/inset/);
+    assert.match(surface.tint,/linear-gradient/);
+    assert.equal(surface.paper, theme==='light'?'rgb(251, 252, 254)':'rgb(21, 31, 48)');
     const contrast=await page.evaluate(()=>{
       const card=document.querySelector('.dcbpv-status-card'),text=card.querySelector('small');
       const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);

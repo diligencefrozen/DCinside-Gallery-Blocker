@@ -99,6 +99,7 @@ const nativeDocument = require('./helpers/native-preview-document.cjs');
     await page.addScriptTag({content:backend+'\nwindow.backendTest={previewCommentInPage,handlePreviewCommentMessage};'});
     await page.addScriptTag({path:path.join(root,'src/shared/dom-mutation-bus.js')});
     await page.addStyleTag({path:path.join(root,'src/content/appearance/writer-layout.css')});
+    await page.addStyleTag({path:path.join(root,'src/content/appearance/ice-glass.css')});
     await page.addScriptTag({path:path.join(root,'src/content/user/writer-layout.js')});
     await page.addScriptTag({content:preview});
     const render = async (url=article()) => page.evaluate(({url,records})=>{

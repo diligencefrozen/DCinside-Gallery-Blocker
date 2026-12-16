@@ -183,6 +183,10 @@ async function previewCommentInPage(request) {
         color:var(--tool)!important;background:var(--field)!important;border:0!important;border-radius:10px!important;
         font:600 13px/1 system-ui,sans-serif!important;cursor:pointer
       }
+      #dcbpv-native-editor :is(.tx_dccon,.tx_txtcon,input[id^=name_],input[id^=password_]){
+        background-image:linear-gradient(135deg,#a5caff1f,transparent)!important;
+        box-shadow:inset 0 1px #cce5ff59,0 1px 3px #12295612
+      }
       #dcbpv-native-editor :is(.tx_dccon,.tx_txtcon):hover{box-shadow:inset 0 0 0 1px #6499fa77}
       #dcbpv-native-editor :is(.tx_dccon,.tx_txtcon)>em{display:none!important}
       #dcbpv-native-editor .tx_dccon::before{
@@ -208,6 +212,9 @@ async function previewCommentInPage(request) {
         transition:transform .16s,background .16s
       }
       @media(max-width:360px){#dcbpv-native-editor .repley_add{margin-left:auto!important}}
+      #dcbpv-native-editor .repley_add:enabled{
+        background:linear-gradient(145deg,#3572dc,#3154d9);box-shadow:inset 0 1px #ffffff59,0 3px 8px #1848b329
+      }
       #dcbpv-native-editor .repley_add:not(:disabled):hover{background:#2449bc;transform:translateY(-1px)}
       #dcbpv-native-editor .repley_add:not(:disabled):active{transform:translateY(1px)}
       #dcbpv-native-editor .repley_add:focus-visible{outline:3px solid #7ba7fa;outline-offset:2px}
@@ -231,7 +238,13 @@ async function previewCommentInPage(request) {
         box-sizing:border-box;inset:0;margin:auto;width:min(612px,calc(100% - 20px));max-width:none;
         height:min(var(--picker-height,420px),calc(100% - 20px));max-height:none;
         border:1px solid var(--line);border-radius:18px;padding:14px;overflow:hidden;
-        background:var(--paper);color:inherit;box-shadow:0 12px 54px #0a19353b
+        background:var(--paper);color:inherit;box-shadow:inset 0 1px #def0ff70,0 12px 54px #0a19353b
+      }
+      @media(prefers-reduced-transparency:no-preference){
+        #dcbpv-picker-dialog{
+          background:linear-gradient(124deg,#acd6ff1c,transparent 60%),color-mix(in srgb,var(--paper) 93%,transparent);
+          backdrop-filter:blur(18px) saturate(135%)
+        }
       }
       #dcbpv-picker-dialog[open]{display:flex;flex-direction:column;gap:10px}
       #dcbpv-picker-dialog::backdrop{background:#101a3029}

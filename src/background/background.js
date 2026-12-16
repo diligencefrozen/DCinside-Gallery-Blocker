@@ -350,7 +350,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           files: [
             "src/content/appearance/comment-author.css",
             "src/content/appearance/writer-layout.css",
-            "src/content/appearance/visited-posts.css"
+            "src/content/appearance/visited-posts.css",
+            "src/content/appearance/ice-glass.css"
           ]
         });
       } catch (_) {}
