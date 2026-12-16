@@ -43,3 +43,66 @@ for(const [engine,type]of Object.entries({chromium,firefox}))test(engine+' one t
   await page.setViewportSize({width:390,height:720});await assertLayout();
   await page.evaluate(()=>photoTest.closePreview());assert.deepEqual(errors,[]);
 });
+
+for (const engine of [chromium, firefox]) test(engine.name()+' full and Lite number lazy animations above positioned media', async t => {
+  const browser = await engine.launch({headless:true, executablePath:engine.executablePath()});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:1200,height:960}, reducedMotion:'reduce'});
+  page.setDefaultTimeout(7000);
+  const list = 'https://gall.dcinside.com/board/lists/?id=fixture';
+  const photo = 'https://dcimg1.dcinside.com/photo.jpg';
+  const gif = 'https://dcimg1.dcinside.com/viewimage.php?no=2';
+  await page.route('**/*', route => {
+    if (route.request().url() === photo) return route.fulfill({contentType:'image/svg+xml',
+      body:'<svg xmlns="http://www.w3.org/2000/svg" width="320" height="80"><rect width="320" height="80"/></svg>'});
+    return route.fulfill({contentType:'text/html', body:route.request().url() === list ? `
+      <style>.imgwrap img,.imgwrap video{position:relative;z-index:10}</style>
+      <table class="gall_list"><tr class="ub-content"><td class="gall_tit">
+        <a id="post" href="/board/view/?id=fixture&no=1">Article</a>
+      </td></tr></table>` : ''});
+  });
+  await page.goto(list);
+  await page.evaluate(html => {
+    const get = (defaults, cb) => {
+      const values = {...defaults, previewLiteEnabled:true, previewLiteDelay:0, previewEnabled:true};
+      cb?.(values);
+      return Promise.resolve(values);
+    };
+    window.chrome = {storage:{local:{get},sync:{get},onChanged:{addListener(){}}},
+      runtime:{sendMessage(message, cb){
+        cb?.({ok:true, status:200, finalUrl:message.url, text:message.method === 'POST' ? '{"comments":[]}' : html});
+      }}};
+    window.DCBRuntimeSettingsCache = {get,onChanged:chrome.storage.onChanged};
+  }, `<div class="gallview_head"><span class="title_subject">Article</span></div>
+    <div class="write_div">
+      <div class="imgwrap"><img data-original="${photo}"></div>
+      <div class="imgwrap"><video autoplay loop muted playsinline poster="${photo}"><source data-src="${gif}"></video></div>
+      <div class="imgwrap"><video autoplay loop muted playsinline data-src="https://other.example/movie.mp4"></video></div>
+    </div><span id="comment_total_1">0</span>`);
+  await page.addScriptTag({content:source});
+  for (const lite of [true,false]) {
+    const card = page.locator(lite ? '#dcb-preview-lite' : '#dcb-preview-overlay');
+    if (lite) await page.locator('#post').hover();
+    else await page.locator('#post').click({button:'right'});
+    const labels = card.locator('.dcbpv-photo-number');
+    await labels.nth(1).waitFor();
+    assert.deepEqual(await labels.allTextContents(), ['1','2']);
+    assert.equal(await card.locator('.dcbpv-photo video source').getAttribute('src'), gif);
+    assert.equal(await card.locator('video[data-src]').getAttribute('src'), null);
+    for (const label of await labels.all()) {
+      await label.scrollIntoViewIfNeeded();
+      const result = await label.evaluate(node => {
+        const badge = node.getBoundingClientRect();
+        const media = node.previousElementSibling.getBoundingClientRect();
+        node.style.pointerEvents = 'auto';
+        const onTop = node.contains(document.elementFromPoint(badge.left+10,badge.top+10));
+        node.style.removeProperty('pointer-events');
+        return [Math.round(badge.left-media.left),Math.round(badge.top-media.top),onTop];
+      });
+      assert.deepEqual(result,[8,8,true]);
+    }
+    await page.keyboard.press('Escape');
+    await page.mouse.move(1100,850);
+    await card.waitFor({state:'hidden'});
+  }
+});

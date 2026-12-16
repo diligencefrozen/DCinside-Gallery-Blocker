@@ -481,9 +481,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${OVERLAY_ID} .dcbpv-article :is(div,p,span,a,blockquote,ul,ol,li){max-width:100%;overflow-wrap:anywhere}
       #${OVERLAY_ID} .dcbpv-article pre{max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere}
       #${OVERLAY_ID} .dcbpv-article table{display:block;max-width:100%;overflow-x:auto}
-      #${OVERLAY_ID} .dcbpv-photo{display:block!important;position:relative!important;float:none!important;width:fit-content!important;max-width:100%;height:auto!important;margin:10px auto!important;padding:0!important;transform:none!important}
+      #${OVERLAY_ID} .dcbpv-photo{isolation:isolate;display:block!important;position:relative!important;float:none!important;width:fit-content!important;max-width:100%;height:auto!important;margin:10px auto!important;padding:0!important;transform:none!important}
       #${OVERLAY_ID} .dcbpv-photo > picture{display:block;max-width:100%}
-      #${OVERLAY_ID} .dcbpv-photo > img,#${OVERLAY_ID} .dcbpv-photo > video,#${OVERLAY_ID} .dcbpv-photo > picture > img{margin:0 auto}
+      #${OVERLAY_ID} .dcbpv-photo > img,#${OVERLAY_ID} .dcbpv-photo > video,#${OVERLAY_ID} .dcbpv-photo > picture > img{margin:0 auto;z-index:0!important}
       #${OVERLAY_ID} .dcbpv-photo-number{position:absolute!important;inset:8px auto auto 8px!important;display:grid!important;place-items:center;z-index:2;float:none!important;width:auto!important;min-width:24px;height:24px!important;margin:0!important;padding:0 6px!important;border:1px solid #ffffff73;border-radius:6px;background:#0f172ad9!important;color:#fff!important;pointer-events:none;box-shadow:0 1px 4px #0005;transform:none!important}
       #${OVERLAY_ID} .dcbpv-photo-index{display:block!important;position:static!important;float:none!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;background:none!important;color:inherit!important;font:700 12px/1 system-ui!important;text-indent:0!important;white-space:normal!important;transform:none!important}
       #${OVERLAY_ID} .dcbpv-photo-number::before,#${OVERLAY_ID} .dcbpv-photo-number::after,#${OVERLAY_ID} .dcbpv-photo-index::before,#${OVERLAY_ID} .dcbpv-photo-index::after{content:none!important}
@@ -1997,7 +1997,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     ].filter(Boolean).join(" ");
     const inImageWrap = !!node.closest?.(".imgwrap");
     const hasGifHook = /(?:mp4_overlay|change_gif)/i.test(nativeHook);
-    const hasImageFileMarker = inImageWrap && (!!node.getAttribute("data-fileno") || !!node.getAttribute("data-src"));
+    const hasImageFileMarker = inImageWrap && (!!node.getAttribute("data-fileno") || !!node.getAttribute("data-src") ||
+      !!node.querySelector('source[src*="/viewimage.php"],source[data-src*="/viewimage.php"]'));
     return hasGifHook || hasImageFileMarker;
   }
 
@@ -2012,6 +2013,21 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if (name === "data-gif" || name === "data-webp") return /\.(?:mp4|webm)(?:[?#]|$)/i.test(decodeMediaUrl(attr.value));
       return name === "data-dcbpv-animated" && /^(?:1|true|yes)$/i.test(attr.value.trim());
     });
+  }
+
+  function restoreLazyAnimationSource(video, baseUrl){
+    // The gallery's lazy loader does not run in a preview. Prefer a real
+    // <source> over data-src on the video, which may be a still image.
+    if (video.getAttribute("src")?.trim() || video.querySelector('source[src]:not([src=""])')) return;
+    let restored = false;
+    for (const source of [...video.querySelectorAll("source[data-src]"), video]) {
+      if (source === video && restored) break;
+      const url = dcMovieMediaUrl(source.getAttribute("data-src"), baseUrl);
+      if (!url || !/(?:\/viewimage\.php|\.(?:mp4|webm))$/i.test(new URL(url).pathname)) continue;
+      if (!restored) video.removeAttribute("src");
+      source.setAttribute("src", url);
+      restored = true;
+    }
   }
 
   function configureAnimatedPreviewVideo(video){
@@ -2151,6 +2167,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       }
       const animatedSticker = video.classList.contains("dcbpv-dccon");
       const animatedMedia = video.dataset.dcbpvAnimated === "1" || video.classList.contains(PREVIEW_ANIMATED_MEDIA_CLASS) || hasAnimatedMediaHint(video);
+      if (animatedMedia && !animatedSticker) restoreLazyAnimationSource(video, baseUrl);
       if (animatedMedia || animatedSticker) configureAnimatedPreviewVideo(video);
       else configureOrdinaryPreviewVideo(video);
       video.querySelectorAll("source[src]").forEach((source) => {
@@ -7637,9 +7654,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${LITE_ID} .dcbpv-youtube-player{background:#111;border-radius:0;overflow:hidden;aspect-ratio:16/9}
       #${LITE_ID} .dcbpv-youtube-wrap[data-dcbpv-youtube-shorts="1"] .dcbpv-youtube-player{aspect-ratio:9/16;max-height:60vh;margin:auto;width:fit-content;min-width:min(100%,180px)}
       #${LITE_ID} .dcbpv-youtube-player iframe{width:100%!important;height:100%!important;aspect-ratio:auto}
-      #${LITE_ID} .dcbpv-photo{display:block!important;position:relative!important;float:none!important;width:fit-content!important;max-width:100%;height:auto!important;margin:10px auto!important;padding:0!important;transform:none!important}
+      #${LITE_ID} .dcbpv-photo{isolation:isolate;display:block!important;position:relative!important;float:none!important;width:fit-content!important;max-width:100%;height:auto!important;margin:10px auto!important;padding:0!important;transform:none!important}
       #${LITE_ID} .dcbpv-photo > picture{display:block;max-width:100%}
-      #${LITE_ID} .dcbpv-photo > img,#${LITE_ID} .dcbpv-photo > video,#${LITE_ID} .dcbpv-photo > picture > img{margin:0 auto}
+      #${LITE_ID} .dcbpv-photo > img,#${LITE_ID} .dcbpv-photo > video,#${LITE_ID} .dcbpv-photo > picture > img{margin:0 auto;z-index:0!important}
       #${LITE_ID} .dcbpv-photo-number{position:absolute!important;inset:8px auto auto 8px!important;display:grid!important;place-items:center;z-index:2;float:none!important;width:auto!important;min-width:24px;height:24px!important;margin:0!important;padding:0 6px!important;border:1px solid #ffffff73;border-radius:6px;background:#0f172ad9!important;color:#fff!important;pointer-events:none;box-shadow:0 1px 4px #0005;transform:none!important}
       #${LITE_ID} .dcbpv-photo-index{display:block!important;position:static!important;float:none!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;background:none!important;color:inherit!important;font:700 12px/1 system-ui!important;text-indent:0!important;white-space:normal!important;transform:none!important}
       #${LITE_ID} .dcbpv-photo-number::before,#${LITE_ID} .dcbpv-photo-number::after,#${LITE_ID} .dcbpv-photo-index::before,#${LITE_ID} .dcbpv-photo-index::after{content:none!important}
