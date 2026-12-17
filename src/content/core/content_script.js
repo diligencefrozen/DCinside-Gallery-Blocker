@@ -6528,6 +6528,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const result = await fetchCommentsFromEndpoint(data.url,null,controller.signal,'reload',{info:request.info,single:true});
       if (!current()) return;
       if (!result.html && result.total !== 0) throw new Error('댓글 응답 오류');
+      // Identical responses must not replace live rows (media, selection and scroll).
+      if (data.commentsHTML === result.html && data.commentTotal === result.total && !data.commentError && !data.commentStatus) {
+        status.textContent = '댓글을 갱신했습니다. (변경 없음)';
+        return;
+      }
       if (request.badges) newCommentIds.set(data,freshCommentIds(data,result.html));
       else newCommentIds.delete(data);
       data.commentsHTML = result.html;
@@ -6586,6 +6591,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (reload) reload.textContent = commentReads.has(data) ? '댓글만 새로고침' : '새로고침';
 
     if (commentTitle) commentTitle.textContent = data.commentTitle || "댓글";
+    const scroller = overlay.querySelector('.dcbpv-scroll');
+    const scrollTop = scroller?.scrollTop;
     const previousCount = commentRoot.querySelectorAll(".dcbpv-comment-item[data-dcbpv-index]").length;
     mountCommentPage(commentRoot, previewCommentHtml(data, false), overlay, data, previousCount);
     delete commentRoot.dataset.dcbpvFiltered;
@@ -6599,6 +6606,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     applyPreviewFeatureBridge(overlay, data, trace);
     emitPreviewContent(commentRoot);
     if (!previewComposer) armPreviewComposer(data, overlay);
+    if (scroller) scroller.scrollTop = scrollTop;
     return true;
   }
 
@@ -6913,7 +6921,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     commentTimer=setTimeout(async()=>{
       if (!overlay.isConnected || currentPreviewData!==data || document.hidden || !reading.commentAuto) return;
       const button=overlay.querySelector('.dcbpv-comments-actions [data-act=reload]');
-      if (button && !previewComposer?.submitting && !previewComposer?.draft && !activeOpenPromise && !read.busy) {
+      const selection = window.getSelection();
+      const commentRoot = overlay.querySelector('.dcbpv-comment-html');
+      const interacting = commentRoot && (commentRoot.contains(document.activeElement) ||
+        (selection && !selection.isCollapsed && (commentRoot.contains(selection.anchorNode) || commentRoot.contains(selection.focusNode))));
+      if (button && !interacting && !previewComposer?.submitting && !previewComposer?.draft && !activeOpenPromise && !read.busy) {
         await refreshPreviewComments(data,button);
       }
       if (currentPreviewData===data && !data.commentStatus) scheduleCommentRead(overlay,data);
@@ -7572,6 +7584,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     stopCommentClock(state.card);
     clearTimeout(state.timer);
     clearTimeout(state.leaveTimer);
+    cancelAnimationFrame(state.layoutFrame || 0);
     clearTimeout(state.movieTimer);
     cancelAnimationFrame(state.photoFrame || 0);
     state.movieObserver?.disconnect();
@@ -8320,7 +8333,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     card.innerHTML='<div class="dcb-lite-header"><strong class="dcb-lite-label">미리보기 라이트</strong><span class="dcb-lite-status">대기 중</span></div><div class="dcb-lite-body"><div class="dcb-lite-wait"><span class="dcb-lite-orbit" aria-hidden="true"></span><span class="dcb-lite-wait-text"></span></div><div class="dcb-lite-skeleton" aria-hidden="true"><i></i><i></i></div></div><div class="dcb-lite-progress" aria-hidden="true"></div>';
     document.documentElement.appendChild(card);
     card.querySelector('.dcb-lite-wait-text').textContent=mode==='comments'?'댓글 미리보기 준비 중':'미리보기 준비 중';
-    const state={anchor,trigger,url,mode,card,abort:new AbortController(),timer:0,leaveTimer:0};
+    const state={anchor,trigger,url,mode,card,abort:new AbortController(),timer:0,leaveTimer:0,pointer:{x:event.clientX,y:event.clientY}};
     // Skipping the extra article gap does not skip the user's hover timer.
     state.hoverOnly=event.isTrusted && globalThis.DCBSettingsSchema?.usesLiteHoverDelayOnly(previewLiteDelay);
     if(delayMs===0 && event.isTrusted)state.point={x:event.clientX,y:event.clientY};
@@ -8353,29 +8366,58 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const hover=liteHoverTarget(target);
     return hover?.anchor===state.anchor && hover.mode===state.mode && hover.url===state.url;
   }
+  function litePointerTarget(state){
+    const point = state.pointer;
+    return point ? document.elementFromPoint(point.x,point.y) : null;
+  }
+  function liteStillEngaged(state){
+    return state.card.contains(document.activeElement) || liteContains(state,litePointerTarget(state));
+  }
+  function scheduleLiteLayout(state){
+    if(state.layoutFrame)return;
+    state.layoutFrame=requestAnimationFrame(()=>{
+      state.layoutFrame=0;
+      if(liteState!==state)return;
+      if(!liteAllowed(state.anchor)){cancelLitePreview();return;}
+      const target=litePointerTarget(state);
+      // A scroll or resize outside the card is not itself a dismissal. Keep
+      // the same DOM while the reader is still over it or using a control.
+      if(state.card.contains(target) || state.card.contains(document.activeElement))return;
+      if(liteContains(state,target)){positionLite(state);return;}
+      scheduleLiteLeave(state);
+    });
+  }
   function scheduleLiteLeave(state){
     if(!state.card.matches('[data-ready],[data-interactive]')){cancelLitePreview();return;}
     clearTimeout(state.leaveTimer);
     state.leaveTimer=setTimeout(()=>{
       state.leaveTimer=0;
-      if(liteState===state && !state.card.contains(document.activeElement))cancelLitePreview();
+      if(liteState===state && (!liteAllowed(state.anchor) || !liteStillEngaged(state)))cancelLitePreview();
     },300);
   }
+  document.addEventListener('pointermove',event=>{
+    if(liteState && event.pointerType==='mouse')liteState.pointer={x:event.clientX,y:event.clientY};
+  },{capture:true,passive:true});
   document.addEventListener('pointerover', event=>{
     if(event.pointerType!=='mouse' || event.buttons)return;
+    if(liteState)liteState.pointer={x:event.clientX,y:event.clientY};
     if(liteState && liteContains(liteState,event.target)){clearTimeout(liteState.leaveTimer);liteState.leaveTimer=0;return;}
     const hover=liteHoverTarget(event.target);
     if(hover)startLitePreview(hover,event);else if(liteState && !liteState.leaveTimer)scheduleLiteLeave(liteState);
   },true);
   document.addEventListener('pointerout',event=>{
+    if(liteState && event.pointerType==='mouse')liteState.pointer=event.relatedTarget?{x:event.clientX,y:event.clientY}:null;
     if(liteState && liteContains(liteState,event.target) && !liteContains(liteState,event.relatedTarget) &&
         !switchInstantTarget(liteState,event))scheduleLiteLeave(liteState);
   },true);
   document.addEventListener('pointerdown',event=>{if(liteState && !liteState.card.contains(event.target))cancelLitePreview();},true);
-  document.addEventListener('scroll',event=>{if(liteState && !liteState.card.contains(event.target))cancelLitePreview();},true);
+  document.addEventListener('scroll',event=>{if(liteState && !liteState.card.contains(event.target))scheduleLiteLayout(liteState);},true);
   document.addEventListener('visibilitychange',cancelLitePreview);
-  window.addEventListener('blur',()=>setTimeout(()=>{if(liteState && !liteState.card.contains(document.activeElement))cancelLitePreview();},0));
-  window.addEventListener('resize',cancelLitePreview);
+  window.addEventListener('blur',()=>{
+    const state=liteState;
+    if(state)setTimeout(()=>{if(liteState===state && (document.hidden || !liteStillEngaged(state)))cancelLitePreview();},0);
+  });
+  window.addEventListener('resize',()=>{if(liteState)scheduleLiteLayout(liteState);});
   window.addEventListener('pagehide',()=>{
     cancelLitePreview();
     clearTimeout(parkedImageTimer);
@@ -8397,10 +8439,15 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
   },true);
   document.addEventListener('dcb-userblock:refresh',cancelLitePreview);
+  const liteRelevantSyncKeys = new Set([...Object.keys(PREVIEW_FILTER_DEFAULTS),
+    'previewEnabled','previewLiteEnabled','previewLiteDelay','previewNoMedia','commentTools',
+    'blockedUids','dcbImageAccountRules','dcbImageBlockConfig','dcbImageBlockRecords','dcbDcconBlockState']);
   (globalThis.DCBRuntimeSettingsCache?.onChanged || chrome.storage.onChanged).addListener((changes, area) => {
-    if (area === 'sync' || area === 'local' && (changes?.blockedUids || changes?.dcbImageBlockRecords ||
-        changes?.dcbImageBlockConfig || changes?.[globalThis.DCBDcconBlockStore?.STATE_KEY] ||
-        globalThis.DCBUserBlockStore?.isRelevantChange?.(changes))) {
+    const relevantSync = area === 'sync' && Object.keys(changes || {}).some(key=>liteRelevantSyncKeys.has(key));
+    const relevantLocal = area === 'local' && (changes?.blockedUids || changes?.dcbImageBlockRecords ||
+        changes?.dcbImageBlockConfig || changes?.dcbDcconBlockState || changes?.[globalThis.DCBDcconBlockStore?.STATE_KEY] ||
+        globalThis.DCBUserBlockStore?.isRelevantChange?.(changes));
+    if (relevantSync || relevantLocal) {
       if (recoveryTimer) closePreview();
       cancelLitePreview();
     }
