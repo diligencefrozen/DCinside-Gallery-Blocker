@@ -487,34 +487,29 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${OVERLAY_ID} .dcbpv-photo-number{position:absolute!important;inset:8px auto auto 8px!important;display:grid!important;place-items:center;z-index:2;float:none!important;width:auto!important;min-width:24px;height:24px!important;margin:0!important;padding:0 6px!important;border:1px solid #ffffff73;border-radius:6px;background:#0f172ad9!important;color:#fff!important;pointer-events:none;box-shadow:0 1px 4px #0005;transform:none!important}
       #${OVERLAY_ID} .dcbpv-photo-index{display:block!important;position:static!important;float:none!important;width:auto!important;height:auto!important;margin:0!important;padding:0!important;background:none!important;color:inherit!important;font:700 12px/1 system-ui!important;text-indent:0!important;white-space:normal!important;transform:none!important}
       #${OVERLAY_ID} .dcbpv-photo-number::before,#${OVERLAY_ID} .dcbpv-photo-number::after,#${OVERLAY_ID} .dcbpv-photo-index::before,#${OVERLAY_ID} .dcbpv-photo-index::after{content:none!important}
-      #${OVERLAY_ID} .dcbpv-navigator{position:absolute;z-index:6;display:flex;flex-direction:column;gap:8px;width:44px;margin:0;padding:0;border:0;background:transparent}
+      #${OVERLAY_ID} .dcbpv-navigator{position:static;display:flex;flex:0 0 auto;align-items:center;gap:6px;max-width:100%;margin:0;padding:0;border:0;background:transparent}
       #${OVERLAY_ID} .dcbpv-navigator[hidden],#${OVERLAY_ID} .dcbpv-navigator button[hidden],#${OVERLAY_ID} .dcbpv-navigator [hidden]{display:none!important}
-      #${OVERLAY_ID} .dcbpv-navigator button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:44px;min-height:44px;margin:0;padding:3px;border:1px solid #627ab4;border-radius:50%;background:#263761;color:#fff;font:700 12px/1.15 system-ui;box-shadow:0 3px 12px #0003;cursor:pointer}
+      #${OVERLAY_ID} .dcbpv-navigator button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:44px;min-height:44px;margin:0;padding:3px;border:1px solid #627ab4;border-radius:12px;background:#263761;color:#fff;font:700 12px/1.15 system-ui;box-shadow:0 3px 12px #0003;cursor:pointer}
       #${OVERLAY_ID} .dcbpv-navigator .dcbpv-nav-top{font-size:25px}
       #${OVERLAY_ID} .dcbpv-navigator button:hover{background:#3553a0}
       #${OVERLAY_ID} .dcbpv-navigator .dcbpv-nav-count{max-width:38px;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-      #${OVERLAY_ID} .dcbpv-navigator.dcbpv-nav-compact{flex-direction:row;width:auto}
 
       /* Preview Quick Menu: local navigation, never the covered page's toolbar. */
       :root:has(> #${OVERLAY_ID}) #dcb-site-scroll-top{visibility:hidden!important;pointer-events:none!important}
-      #${OVERLAY_ID} .dcbpv-navigator.dcbpv-quick{--qm-size:36px;--qm-launch:44px;--qm-icon:20px;--qm-bg:#fff;--qm-fg:#30343b;--qm-border:#e0e3e8;--qm-hover:#f1f3f5;--qm-active:#e5edff;--qm-accent:#315fc6;--qm-shadow:0 4px 18px #18243a19,0 1px 3px #18243a12;flex-direction:row;align-items:flex-end;justify-content:flex-end;gap:6px;width:max-content;max-width:var(--qm-room,100%);flex-wrap:wrap}
-      #${OVERLAY_ID} .dcbpv-quick[data-side=left]{flex-direction:row-reverse;justify-content:flex-end}
-      #${OVERLAY_ID} .dcbpv-quick .dcbpv-qm-group{display:flex;align-items:flex-end;gap:6px;min-width:0;max-width:100%;flex-direction:column}
-      #${OVERLAY_ID} .dcbpv-quick[data-layout=horizontal] .dcbpv-qm-group{flex-direction:row;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-      #${OVERLAY_ID} .dcbpv-quick[data-layout=horizontal][data-side=left] .dcbpv-qm-group{flex-direction:row-reverse}
-      #${OVERLAY_ID} .dcbpv-quick button{display:flex;flex:none;align-items:center;justify-content:center;gap:2px;width:var(--qm-launch);height:var(--qm-launch);min-height:0;padding:0;border:1px solid var(--qm-border);border-radius:12px;background:var(--qm-bg);color:var(--qm-fg);font:600 11px/1.15 system-ui;box-shadow:var(--qm-shadow)}
-      #${OVERLAY_ID} .dcbpv-quick button:hover:not(:disabled){background:var(--qm-hover)}
-      #${OVERLAY_ID} .dcbpv-quick button:disabled{opacity:.34;cursor:default}
-      #${OVERLAY_ID} .dcbpv-quick svg{width:var(--qm-icon);height:var(--qm-icon);flex:none;pointer-events:none}
-      #${OVERLAY_ID} .dcbpv-quick .dcbpv-qm-actions{display:grid;grid-template-columns:repeat(2,minmax(0,var(--qm-size)));gap:3px;padding:5px;border:1px solid var(--qm-border);border-radius:12px;background:var(--qm-bg);box-shadow:var(--qm-shadow);max-width:100%;max-height:var(--qm-panel-height,40vh);overflow:auto;overscroll-behavior:contain}
-      #${OVERLAY_ID} .dcbpv-quick[data-layout=horizontal] .dcbpv-qm-actions{display:flex;flex-wrap:wrap;justify-content:flex-end}
-      #${OVERLAY_ID} .dcbpv-quick[data-layout=vertical] .dcbpv-qm-actions{grid-template-columns:var(--qm-size)}
-      #${OVERLAY_ID} .dcbpv-quick .dcbpv-qm-actions button{width:var(--qm-size);height:var(--qm-size);border:0;border-radius:8px;background:transparent;box-shadow:none}
-      #${OVERLAY_ID} .dcbpv-quick .dcbpv-qm-actions button[aria-pressed=true]{background:var(--qm-active);color:var(--qm-accent)}
+      #${OVERLAY_ID} .dcbpv-actions.dcbpv-quick{--qm-size:36px;--qm-launch:44px;--qm-icon:20px;--qm-bg:#fff;--qm-fg:#30343b;--qm-border:#e0e3e8;--qm-hover:#f1f3f5;--qm-active:#e5edff;--qm-accent:#315fc6;--qm-shadow:0 4px 18px #18243a19,0 1px 3px #18243a12}
+      #${OVERLAY_ID} .dcbpv-qm-group{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%}
+      #${OVERLAY_ID} .dcbpv-qm-actions[hidden]{display:none!important}
+      #${OVERLAY_ID} .dcbpv-actions.dcbpv-quick :is(.dcbpv-navigator,.dcbpv-qm-actions) button{display:flex;flex:none;align-items:center;justify-content:center;gap:2px;width:var(--qm-launch);height:var(--qm-launch);min-height:0;margin:0;padding:0;border:1px solid var(--qm-border);border-radius:12px;background:var(--qm-bg);color:var(--qm-fg);font:600 11px/1.15 system-ui;box-shadow:var(--qm-shadow);cursor:pointer}
+      #${OVERLAY_ID} .dcbpv-actions.dcbpv-quick :is(.dcbpv-navigator,.dcbpv-qm-actions) button:hover:not(:disabled){background:var(--qm-hover)}
+      #${OVERLAY_ID} .dcbpv-actions.dcbpv-quick :is(.dcbpv-navigator,.dcbpv-qm-actions) button:disabled{opacity:.34;cursor:default}
+      #${OVERLAY_ID} .dcbpv-actions.dcbpv-quick :is(.dcbpv-navigator,.dcbpv-qm-actions) svg{width:var(--qm-icon);height:var(--qm-icon);flex:none;pointer-events:none}
+      #${OVERLAY_ID} .dcbpv-qm-actions{position:static;order:-1;flex:0 0 100%;min-width:0;display:flex;flex-wrap:wrap;align-content:flex-start;justify-content:flex-end;gap:4px;padding:6px;border:1px solid var(--qm-border);border-radius:12px;background:var(--qm-bg);max-height:min(22dvh,144px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+      #${OVERLAY_ID} .dcbpv-actions.dcbpv-quick .dcbpv-qm-actions button{width:var(--qm-size);height:var(--qm-size);border:0;border-radius:8px;background:transparent;box-shadow:none}
+      #${OVERLAY_ID} .dcbpv-actions.dcbpv-quick .dcbpv-qm-actions button[aria-pressed=true]{background:var(--qm-active);color:var(--qm-accent)}
+      #${OVERLAY_ID} .dcbpv-qm-actions button[hidden]{display:none!important}
       #${OVERLAY_ID} .dcbpv-quick .dcbpv-nav-count{max-width:calc(var(--qm-launch) - 6px);font-size:10px}
-      #${OVERLAY_ID} .dcbpv-navigator:not(.dcbpv-quick) .dcbpv-qm-icon,#${OVERLAY_ID} .dcbpv-quick .dcbpv-nav-legacy{display:none!important}
-      #${OVERLAY_ID} .dcbpv-quick:hover,#${OVERLAY_ID} .dcbpv-quick:focus-within{opacity:1!important}
-      ${galleryDark} #${OVERLAY_ID} .dcbpv-quick{--qm-bg:#202226;--qm-fg:#e2e5e9;--qm-border:#3a3d44;--qm-hover:#30343b;--qm-active:#263b59;--qm-accent:#a3c4ff;--qm-shadow:0 4px 18px #0005}
+      #${OVERLAY_ID} .dcbpv-navigator:not(.dcbpv-quick) .dcbpv-qm-icon,#${OVERLAY_ID} .dcbpv-navigator.dcbpv-quick .dcbpv-nav-legacy{display:none!important}
+      ${galleryDark} #${OVERLAY_ID} .dcbpv-actions.dcbpv-quick{--qm-bg:#202226;--qm-fg:#e2e5e9;--qm-border:#3a3d44;--qm-hover:#30343b;--qm-active:#263b59;--qm-accent:#a3c4ff;--qm-shadow:0 4px 18px #0005}
 
       #${OVERLAY_ID} .dcbpv-html img,#${OVERLAY_ID} .dcbpv-html video,#${OVERLAY_ID} .dcbpv-html iframe{max-width:100%!important;width:auto!important;height:auto!important;border:0;vertical-align:top;object-fit:contain}
       #${OVERLAY_ID} .dcbpv-html img,#${OVERLAY_ID} .dcbpv-html video{display:block;margin:10px auto;border-radius:10px}
@@ -587,7 +582,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${OVERLAY_ID} button.dcbpv-vote-reaction{border:1px solid #dbe2ec;border-radius:8px;padding:7px 10px;background:transparent;color:inherit;font:inherit;cursor:pointer}
       #${OVERLAY_ID} .dcbpv-vote-reaction:disabled{opacity:.5;cursor:default}
       #${OVERLAY_ID} .dcbpv-panel{position:relative}
-      #${OVERLAY_ID} .dcbpv-composer.dcbpv-docked{position:absolute;z-index:5;left:16px;right:16px;bottom:var(--dcbpv-dock-bottom,70px);max-height:min(48dvh,480px);overflow:auto;margin:0;box-shadow:0 -6px 24px #0f172a26}
+      #${OVERLAY_ID} .dcbpv-composer.dcbpv-docked{position:absolute;z-index:5;left:16px;right:16px;bottom:var(--dcbpv-dock-bottom,70px);max-height:min(48dvh,480px,var(--dcbpv-dock-max-height,480px));overflow:auto;margin:0;box-shadow:0 -6px 24px #0f172a26}
       #${OVERLAY_ID} .dcbpv-scroll:has(.dcbpv-docked){overflow-anchor:none}
       #${OVERLAY_ID} .dcbpv-editor-space{margin-top:4px;width:100%}
       #${OVERLAY_ID} .dcbpv-picker-open>iframe:popover-open{
@@ -611,7 +606,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       #${OVERLAY_ID} .dcbpv-recommend-auth input{width:100px;min-width:0;max-width:100%;box-sizing:border-box}
       #${OVERLAY_ID} .dcbpv-recommend-auth :is(input,button){padding:6px;border:1px solid #94a3b8;border-radius:5px;color:inherit;background:transparent;font:inherit}
       #${OVERLAY_ID} .dcbpv-empty{padding:22px 0;text-align:center;border:0;color:#64748b;background:transparent}
-      #${OVERLAY_ID} .dcbpv-actions{display:flex;flex-shrink:0;gap:10px;flex-wrap:wrap;margin:0;padding:14px 26px;border-top:1px solid #e2e8f0;background:#fbfcfe}
+      #${OVERLAY_ID} .dcbpv-actions{display:flex;flex-shrink:0;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;margin:0;padding:14px 26px;border-top:1px solid #e2e8f0;background:#fbfcfe}
+      #${OVERLAY_ID} .dcbpv-actions:has(.dcbpv-navigator){max-height:55%;overflow:auto;overscroll-behavior:contain}
       #${OVERLAY_ID} .dcbpv-neighbors{display:flex;align-items:center;gap:8px;margin-inline-start:auto;color:var(--dcbpv-muted);font-size:13px;font-variant-numeric:tabular-nums}
       #${OVERLAY_ID} .dcbpv-neighbors button:disabled{opacity:.4;cursor:default}
       #${OVERLAY_ID} .dcbpv-btn{flex:0 0 auto;min-width:88px;border:1px solid #dbe2ec;border-radius:10px;background:transparent;color:#334155;padding:9px 20px;cursor:pointer;font-weight:600;font-size:13px;transition:.12s}
@@ -779,26 +775,26 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     state.frame = 0;
     state.scroll.removeEventListener("scroll",state.onScroll);
     window.removeEventListener("resize",state.invalidateBounds);
-    state.resize?.disconnect(); state.mutations.disconnect(); state.disposeQuick?.(); state.nav.remove();
+    state.resize?.disconnect(); state.mutations.disconnect(); state.disposeQuick?.(); state.nav.remove(); state.qmPanel.remove(); state.footer.classList.remove("dcbpv-quick");
   }
 
   function preparePreviewNavigator(overlay){
     if (document.hidden) return;
-    const scroll = overlay.querySelector(".dcbpv-scroll"), panel = overlay.querySelector(".dcbpv-panel");
-    if (!scroll || !panel) return;
+    const scroll = overlay.querySelector(".dcbpv-scroll"), panel = overlay.querySelector(".dcbpv-panel"), footer = overlay.querySelector(".dcbpv-actions");
+    if (!scroll || !panel || !footer) return;
     if (previewNavigator?.scroll === scroll) {
       if (previewNavigator.suspended) previewNavigator.observe();
       previewNavigator.schedule();
       return;
     }
     disposePreviewNavigator();
-    const nav = document.createElement("nav");
+    const nav = document.createElement("div");
     nav.className = "dcbpv-navigator"; nav.dataset.dcbOwned = "preview-navigation";
-    nav.setAttribute("aria-label","미리보기 이동"); nav.hidden = true;
+    nav.setAttribute("role","group"); nav.setAttribute("aria-label","미리보기 이동"); nav.hidden = true;
     nav.innerHTML = '<button type="button" class="dcbpv-nav-top" aria-label="미리보기 맨 위로 이동" title="맨 위로 이동">↑</button><button type="button" class="dcbpv-nav-comments"><span>댓글</span><span class="dcbpv-nav-count" hidden></span></button>';
-    panel.append(nav);
+    footer.insertBefore(nav,footer.querySelector(".dcbpv-neighbors"));
     const top = nav.firstElementChild, comments = nav.lastElementChild, count = comments.lastElementChild;
-    const state = {overlay,scroll,panel,nav,frame:0,watched:new WeakSet()};
+    const state = {overlay,scroll,panel,footer,nav,frame:0};
     // Use the same saved preferences, with actions scoped to this preview only.
     const qmConfig = globalThis.DCBQuickMenuConfig;
     const qmStorage = (globalThis.browser || globalThis.chrome)?.storage;
@@ -828,13 +824,19 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const group=document.createElement("div");group.className="dcbpv-qm-group";group.hidden=true;
     const qmPanel=document.createElement("div");qmPanel.className="dcbpv-qm-actions";qmPanel.id="dcbpv-quick-actions";qmPanel.setAttribute("role","group");qmPanel.setAttribute("aria-label","미리보기 퀵 메뉴 기능");qmPanel.hidden=true;
     const launcher=qmButton("menu","퀵 메뉴");launcher.className="dcbpv-qm-launcher";launcher.setAttribute("aria-expanded","false");launcher.setAttribute("aria-controls",qmPanel.id);
-    group.append(qmPanel,launcher);nav.prepend(group);
+    group.append(launcher);nav.prepend(group);
+    qmPanel.dataset.dcbOwned="preview-navigation";footer.prepend(qmPanel);state.qmPanel=qmPanel;
     const qmActions = {bottom:"미리보기 맨 아래로",back:"이전 스크롤 위치",list:"게시글 목록으로 복귀",refresh:"미리보기 게시글·댓글 새로 불러오기",...Object.fromEntries(qmFeatureIds.map(id=>[id,qmConfig.actions[id]]))};
     const qmButtons=new Map();
     const qmEnabled=()=>!!qmPrefs?.enabled && qmPrefs.scope!=="list";
     function setExpanded(value){
       if(qmExpanded===value)return;
-      qmExpanded=value;qmPanel.hidden=!value;launcher.setAttribute("aria-expanded",String(value));launcher.replaceChildren(qmIcon(value?"close":"menu"));state.schedule?.();
+      const position=scroll.scrollTop;
+      const restoreFocus=!value && qmPanel.contains(document.activeElement);
+      qmExpanded=value;qmPanel.hidden=!value;launcher.setAttribute("aria-expanded",String(value));launcher.replaceChildren(qmIcon(value?"close":"menu"));
+      syncDockBottom();scroll.scrollTop=position;
+      if(restoreFocus)launcher.focus({preventScroll:true});
+      state.schedule?.();
     }
     async function qmRun(id){
       if(!qmEnabled() || (id!=="top" && id!=="comments" && qmPrefs.hidden.includes(id)))return;
@@ -858,12 +860,15 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     for(const [id,label] of Object.entries(qmActions)){
       const b=qmButton(id,label);b.dataset.previewAction=id;b.addEventListener("click",()=>qmRun(id));qmButtons.set(id,b);
     }
-    launcher.addEventListener("click",()=>setExpanded(!qmExpanded));
+    launcher.addEventListener("click",event=>{
+      setExpanded(!qmExpanded);
+      if(qmExpanded && event.detail===0)qmPanel.querySelector("button:not([hidden]):enabled")?.focus({preventScroll:true});
+    });
     function applyQuick(raw){
       if(previewNavigator!==state || !qmConfig)return;
       qmPrefs=qmConfig.normalize(raw);setExpanded(false);
       for(const id of qmPrefs.order){const b=qmButtons.get(id);if(b){b.hidden=qmPrefs.hidden.includes(id);qmPanel.append(b);}}
-      state.invalidateBounds();
+      state.schedule();
     }
     const onQuickChange=(changes,area)=>{
       if(area==="sync"){
@@ -873,7 +878,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       }
       if(area==="local"&&changes.dcbImageBlockConfig)qmConfig.readSettings(globalThis.browser||globalThis.chrome).then(data=>{qmSettings.dcbImageBlockConfig=data.dcbImageBlockConfig;state.schedule();}).catch(()=>{});
     };
-    const dismissQuick=event=>{if(qmExpanded && !nav.contains(event.target))setExpanded(false);};
+    const dismissQuick=event=>{if(qmExpanded && !footer.contains(event.target))setExpanded(false);};
     state.quickKey=event=>{
       if(!qmEnabled() || event.defaultPrevented || event.isComposing || document.getElementById(SHARE_ID))return false;
       if(event.key==="Escape" && qmExpanded){setExpanded(false);launcher.focus({preventScroll:true});return true;}
@@ -882,9 +887,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if(!id || qmPrefs.hidden.includes(id) || (id==="back" && qmPrevious===null) || (id==="comments" && comments.hidden))return false;
       qmRun(id);return true;
     };
-    state.disposeQuick=()=>{qmStorage?.onChanged?.removeListener?.(onQuickChange);overlay.removeEventListener("pointerdown",dismissQuick,true);};
-    overlay.addEventListener("pointerdown",dismissQuick,true);
-    let placement;
+    state.disposeQuick=()=>{qmStorage?.onChanged?.removeListener?.(onQuickChange);overlay.removeEventListener("click",dismissQuick);};
+    overlay.addEventListener("click",dismissQuick);
+    const syncDockBottom = () => {
+      const value=`${footer.offsetHeight+8}px`;
+      if(panel.style.getPropertyValue("--dcbpv-dock-bottom")!==value)panel.style.setProperty("--dcbpv-dock-bottom",value);
+      const maxHeight=`${Math.max(0,scroll.clientHeight-16)}px`;
+      if(panel.style.getPropertyValue("--dcbpv-dock-max-height")!==maxHeight)panel.style.setProperty("--dcbpv-dock-max-height",maxHeight);
+    };
     scroll.id ||= "dcbpv-reading-scroll";
     top.setAttribute("aria-controls",scroll.id);
     let controlsDirty = true;
@@ -902,15 +912,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         target.id ||= "dcbpv-comments-section";
         if (comments.getAttribute("aria-controls") !== target.id) comments.setAttribute("aria-controls",target.id);
       }
-      nav.classList.toggle("dcbpv-quick",quick);group.hidden=!quick;
+      nav.classList.toggle("dcbpv-quick",quick);footer.classList.toggle("dcbpv-quick",quick);group.hidden=!quick;
       if(quick){
         const size={small:30,medium:36,large:44}[qmPrefs.size];
-        nav.dataset.side=qmPrefs.side;nav.dataset.layout=qmPrefs.layout;
-        nav.style.setProperty("--qm-size",size+"px");nav.style.setProperty("--qm-launch",(size+8)+"px");nav.style.setProperty("--qm-icon",({small:17,medium:20,large:23})[qmPrefs.size]+"px");
-        nav.style.opacity=String(qmPrefs.opacity/100);
+        // Floating-only side, gap, opacity and layout preferences do not apply inside the footer.
+        footer.style.setProperty("--qm-size",size+"px");footer.style.setProperty("--qm-launch",(size+8)+"px");footer.style.setProperty("--qm-icon",({small:17,medium:20,large:23})[qmPrefs.size]+"px");
         qmButtons.get("back").disabled=qmPrevious===null;
         for(const id of qmFeatureIds){const b=qmButtons.get(id);b.disabled=qmPending.has(id);b.setAttribute("aria-pressed",String(qmConfig.isOn(id,qmSettings)));}
-      }else{nav.style.opacity="";setExpanded(false);}
+      }else{setExpanded(false);}
     };
     const update = () => {
       state.frame = 0;
@@ -921,80 +930,38 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         controlsDirty = false;
         syncControls(quick);
       }
-      const hideTop = scroll.scrollTop < 120;
+      // Quick Menu controls remain in the footer, including at scrollTop=0.
+      // Legacy navigation keeps its original top-button visibility behavior.
+      const hideTop = !quick && scroll.scrollTop < 120;
       if (top.hidden !== hideTop) top.hidden = hideTop;
-      // Scrolling moves the contents inside this fixed panel, not the viewport
-      // itself. Re-measure when its layout changes or a dock needs collision checks.
-      const blockers = overlay.querySelectorAll(".dcbpv-composer:not([hidden])");
-      state.inlineEditor = Array.from(blockers).some(el => !el.classList.contains('dcbpv-docked'));
-      if (!placement || !state.resize) {
-        // The scroll and navigation elements share the positioned panel.
-        // Local offsets are stable even during the panel's entrance animation.
-        placement = {
-          right: Math.max(12, panel.clientWidth - scroll.offsetLeft - scroll.clientWidth + 12),
-          bottom: Math.max(12, panel.clientHeight - scroll.offsetTop - scroll.offsetHeight + 12),
-          available: scroll.offsetHeight - 24
-        };
-      }
-      let {bottom, available} = placement;
-      if (blockers.length) {
-        const reading = scroll.getBoundingClientRect(), right = reading.left + scroll.clientWidth;
-        let edge = reading.bottom;
-        for (const blocker of blockers) {
-          if (state.resize && !state.watched.has(blocker)) {state.watched.add(blocker);state.resize.observe(blocker);}
-          const rect = blocker.getBoundingClientRect();
-          if (!rect.width || !rect.height) continue;
-          if (blocker.classList.contains("dcbpv-picker-open")) {nav.hidden = true;return;}
-          // Inline editors only obstruct the shortcuts near the bottom of the reading area.
-          if (rect.bottom < reading.bottom - Math.max(nav.offsetHeight, 52) - 24) continue;
-          if (rect.right > (quick ? reading.left : right - 108) && rect.left < right && rect.bottom > reading.top) edge = Math.min(edge,rect.top - 8);
-        }
-        bottom += reading.bottom - edge;
-        available -= reading.bottom - edge;
-      }
-      nav.classList.toggle("dcbpv-nav-compact",available < 96);
-      if(quick){
-        const gap=qmPrefs.gap, launch={small:38,medium:44,large:52}[qmPrefs.size];
-        const offset=Math.max(0,gap-12);
-        const right=placement.right+offset,left=Math.max(12,scroll.offsetLeft+12)+offset;
-        nav.style.setProperty("--qm-room",Math.max(0,panel.clientWidth-right-left)+"px");
-        nav.style.setProperty("--qm-panel-height",Math.max(0,available-launch-12-offset)+"px");
-        nav.style.right=qmPrefs.side==="right"?right+"px":"auto";
-        nav.style.left=qmPrefs.side==="left"?left+"px":"auto";
-        nav.style.bottom=(bottom+offset)+"px";
-        nav.hidden=available<launch+offset;
-        if(!nav.hidden && nav.offsetHeight>available-offset && qmExpanded){setExpanded(false);}
-        if(!nav.hidden && nav.offsetHeight>available-offset)nav.hidden=true;
-      }else{
-        nav.hidden = available < 44 || top.hidden && comments.hidden;
-        nav.style.left="auto";nav.style.right = placement.right + "px";
-        nav.style.bottom = bottom + "px";
-      }
+      nav.hidden = !quick && top.hidden && comments.hidden;
+      syncDockBottom();
     };
     const scheduleLayout = () => {
       if (!state.frame && !state.suspended) state.frame = requestAnimationFrame(update);
     };
     state.schedule = () => { controlsDirty = true; scheduleLayout(); };
-    state.invalidateBounds = () => {placement = null; state.schedule();};
+    state.invalidateBounds = scheduleLayout;
     const move = (position,focus,save=true) => {
       if(qmEnabled() && save)qmPrevious=scroll.scrollTop;
       scroll.scrollTo({top:Math.max(0,position),behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
       if (focus) {if (!focus.matches("a,button,input,textarea,[tabindex]")) focus.tabIndex = -1;focus.focus({preventScroll:true});}
       state.schedule();
     };
-    top.addEventListener("click",event => {event.preventDefault();event.stopPropagation();move(0,overlay.querySelector(".dcbpv-title a"));});
+    top.addEventListener("click",event => {event.preventDefault();event.stopPropagation();setExpanded(false);move(0,overlay.querySelector(".dcbpv-title a"));});
     comments.addEventListener("click",event => {
-      event.preventDefault();event.stopPropagation();
+      event.preventDefault();event.stopPropagation();setExpanded(false);
       const target = overlay.querySelector(".dcbpv-comments");
       if (target) move(scroll.scrollTop + target.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 12,target.querySelector(".dcbpv-comments-title"));
     });
     state.mutations = new MutationObserver(changes => {
-      if (changes.some(change => change.target.matches?.(".dcbpv-composer,.dcbpv-composer-slot,.dcbpv-comments-title,.dcbpv-header,.dcbpv-actions"))) state.invalidateBounds();
+      if (changes.some(change => change.target.matches?.(".dcbpv-comments-title"))) state.schedule();
+      else if (changes.some(change => change.target.matches?.(".dcbpv-composer,.dcbpv-composer-slot,.dcbpv-header,.dcbpv-actions"))) state.invalidateBounds();
     });
     if (typeof ResizeObserver === "function") state.resize = new ResizeObserver(state.invalidateBounds);
     state.observe = () => {
       state.suspended = false;
-      placement = null;
+      controlsDirty = true;
       state.mutations.observe(panel,{subtree:true,childList:true,attributes:true,attributeFilter:["class","style"]});
       for (const node of [panel,scroll,overlay.querySelector(".dcbpv-header"),overlay.querySelector(".dcbpv-actions")]) if (node) state.resize?.observe(node);
     };
@@ -1002,15 +969,13 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       state.suspended = true;
       state.resize?.disconnect();
       state.mutations.disconnect();
-      state.watched = new WeakSet();
       if (state.frame) cancelAnimationFrame(state.frame);
       state.frame = 0;
     };
     state.observe();
-    // Only an inline editor moves relative to the floating shortcuts. Other
-    // scroll events only matter when the back-to-top button changes state.
+    // Footer geometry is independent of reading scroll position.
     state.onScroll = () => {
-      if (!placement || state.inlineEditor || top.hidden !== (scroll.scrollTop < 120)) scheduleLayout();
+      if (!qmEnabled() && top.hidden !== (scroll.scrollTop < 120)) scheduleLayout();
     };
     scroll.addEventListener("scroll",state.onScroll,{passive:true});
     window.addEventListener("resize",state.invalidateBounds,{passive:true});
@@ -5994,7 +5959,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if(dock&&!state.form.classList.contains('dcbpv-docked'))slot.style.minHeight=`${state.form.getBoundingClientRect().height}px`;
     state.form.classList.toggle('dcbpv-docked',dock);
     if(!dock)slot.style.minHeight='';
-    state.form.style.setProperty('--dcbpv-dock-bottom',`${overlay.querySelector('.dcbpv-actions').getBoundingClientRect().height+8}px`);
+    overlay.querySelector('.dcbpv-panel').style.setProperty('--dcbpv-dock-bottom',`${overlay.querySelector('.dcbpv-actions').offsetHeight+8}px`);
     overlay.querySelectorAll('[data-dcbpv-reply-active]').forEach(row=>row.removeAttribute('data-dcbpv-reply-active'));
     if(dock)overlay.querySelector(`[data-dcbpv-native-id='${CSS.escape(state.target)}']`)?.setAttribute('data-dcbpv-reply-active','');
     scroll.scrollTop=top;

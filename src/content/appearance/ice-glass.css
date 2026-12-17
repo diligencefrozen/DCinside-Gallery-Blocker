@@ -135,16 +135,6 @@
   --qm-accent: var(--dcb-ice-link) !important;
   --qm-shadow: var(--dcb-ice-edge) !important;
 }
-/* Leave reply actions clear of the shortcuts above a docked editor.
-   On narrow screens the actions already sit on their own line at the left. */
-@media (min-width: 541px) {
-  #dcb-preview-overlay .dcbpv-panel:has(.dcbpv-docked):has(.dcbpv-navigator:not([hidden])) :is(.dcbpv-comment-meta, .dcbpv-comments-header) {
-    padding-right: 44px !important;
-  }
-  #dcb-preview-overlay .dcbpv-panel:has(.dcbpv-docked):has(.dcbpv-quick[data-side=right]:not([hidden])) :is(.dcbpv-comment-meta, .dcbpv-comments-header) {
-    padding-right: min(164px, 30%) !important;
-  }
-}
 :root #dcb-preview-overlay .dcbpv-navigator:not(.dcbpv-quick) button {
   color: var(--dcb-ice-link);
   background: var(--dcb-ice-pane);
@@ -155,7 +145,8 @@
   background: var(--dcb-ice-selected);
 }
 :root #dcb-preview-overlay .dcbpv-navigator > button,
-:root #dcb-preview-overlay .dcbpv-qm-group > :is(.dcbpv-qm-actions, button) {
+:root #dcb-preview-overlay .dcbpv-qm-group > button,
+:root #dcb-preview-overlay .dcbpv-qm-actions {
   backdrop-filter: var(--dcb-ice-blur);
 }
 :root #dcb-preview-lite {
