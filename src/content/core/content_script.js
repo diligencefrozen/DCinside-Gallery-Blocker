@@ -78,6 +78,12 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   let previewUserBlockMutationPending = 0;
   let previewUserBlockRerenderPending = false;
   let previewFilterRerenderTimer = 0;
+  let previewFilterRevision = 0;
+  let appliedPreviewSettings = null;
+  // These choices belong to the open panel, never to a cached post.
+  let revealedArticle = null;
+  const revealedComments = new Map();
+  const uniqueCommentIds = new WeakMap();
   const previewMediaSettleTimers = new WeakMap();
   const previewMovieRequests = new Set();
   const previewMovieSources = new WeakMap();
@@ -247,8 +253,6 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   function schedulePreviewOpen(url, mode = "article"){
     cancelScheduledPreview();
     if (!url || !previewEnabled) return;
-    // Stop list updates before the activation delay and the first network read.
-    emitPreviewState(true);
     pendingPreviewUrl = url;
     previewActivationQueuedAt = previewNow();
     previewActivationTimer = setTimeout(() => {
@@ -260,7 +264,6 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       pendingPreviewUrl = "";
       previewActivationQueuedAt = 0;
       if (previewEnabled && nextUrl) openPreview(nextUrl, { mode });
-      else if (!previewScrollLock && !activeOpenPromise) emitPreviewState(false);
     }, PREVIEW_ACTIVATION_DELAY);
   }
 
@@ -279,7 +282,6 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
 
   function emitPreviewState(open){
-    if (window.isPreviewOpen === open) return;
     window.isPreviewOpen = !!open;
     document.dispatchEvent(new CustomEvent("dcb-preview-state", { detail: { open: !!open } }));
   }
@@ -999,6 +1001,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   let recoveryTimer = 0;
   function resetPreviewSurface(){
+    previewFilterRevision++;
+    appliedPreviewSettings = null;
+    revealedArticle = null;
+    revealedComments.clear();
     disposeCommentOrder(document.getElementById(OVERLAY_ID));
     clearTimeout(recoveryTimer);
     recoveryTimer = 0;
@@ -1075,12 +1081,15 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (!menu) closePreviewUserMenu(overlay);
     const revealButton = event.target.closest("[data-dcbpv-reveal]");
     if (revealButton && data) {
+      if (!event.isTrusted) return;
       const key = revealButton.dataset.dcbpvReveal;
       if (key === "article") {
         const body = overlay.querySelector(".dcbpv-article");
-        if (body?.dataset.dcbpvOriginalHtml) {
+        if (body?.contains(revealButton) && body.dataset.dcbpvOriginalHtml) {
+          revealedArticle = {title:data.title, html:data.articleHTML};
           body.innerHTML = body.dataset.dcbpvOriginalHtml;
           delete body.dataset.dcbpvFiltered;
+          delete body.dataset.dcbpvOriginalHtml;
           overlay.querySelector(".dcbpv-title a").textContent = data.title;
           emitPreviewContent(body);
           markRenderedPreviewRead(data, overlay);
@@ -1090,7 +1099,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         return;
       }
       const row = overlay.querySelector(`.dcbpv-comment-item[data-dcbpv-soft-key="${CSS.escape ? CSS.escape(key) : key}"]`);
-      row?.classList.remove("dcbpv-filter-hidden");
+      if (!row || row.dataset.dcbpvBlockedReason !== "keyword-hide" || row.dataset.dcbpvBlockedParent) return;
+      const id = uniqueCommentIds.get(row);
+      revealedComments.set(id ? 'id:' + id : key, {
+        signature: previewCommentSignature(row),
+        // Without a native ID the index is valid only for this exact list.
+        source: id ? null : data.commentsHTML
+      });
+      row.classList.remove("dcbpv-filter-hidden");
       revealButton.closest(".dcbpv-filter-note")?.remove();
       summarizeHiddenComments(overlay);
       updatePreviewThreadDesign(overlay);
@@ -5325,6 +5341,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return row.querySelector(".dcbpv-comment-body")?.innerText || row.textContent || "";
   }
 
+  function previewCommentSignature(row){
+    const {uid, nick, ip, dcbpvNativeParent} = row.dataset;
+    return JSON.stringify([uid, nick, ip, dcbpvNativeParent, row.querySelector('.dcbpv-comment-body')?.textContent]);
+  }
+
   function previewCommentIsReplyRow(row){
     if (!row || row.nodeType !== 1) return false;
     if (row.classList.contains("reply")) return true;
@@ -5514,7 +5535,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   // Keep layout/text measurable, but do not expose content before async settings
   // and user rules resolve. An older pass must never reveal a newer render.
   const previewFilterPasses = new WeakMap();
-  async function applyPreviewFeatureBridge(overlay, data, trace = activePreviewTrace, addedRows = null, commentRoot = null){
+  async function applyPreviewFeatureBridge(overlay, data, trace = activePreviewTrace, addedRows = null, {commentRoot, settings} = {}){
     if (!overlay || !data) return;
     const requestVersion = previewRequestVersion;
     const processStartedAt = previewNow();
@@ -5525,8 +5546,12 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     for (const scope of scopes) {
       const inert = previewFilterPasses.get(scope)?.inert ?? scope.inert;
       previewFilterPasses.set(scope, { pass, inert });
-      scope.setAttribute("data-dcbpv-filter-pending", "");
-      scope.inert = true;
+      // A settings update with a resolved snapshot finishes synchronously.
+      // Do not hide or blur already visible content for that pass.
+      if (!settings) {
+        scope.setAttribute("data-dcbpv-filter-pending", "");
+        scope.inert = true;
+      }
     }
     const isCurrent = () => requestVersion === previewRequestVersion && currentPreviewData === data
       && overlay.dataset.dcbpvUrl === data.url && overlay.isConnected
@@ -5542,7 +5567,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       for (const state of activePreviewVideos.values()) updatePreviewVideoPlayback(state);
     };
     try {
-    const conf = await previewSettings();
+    const conf = settings || await previewSettings();
     if (!isCurrent()) return;
     syncCommentClock(overlay,conf);
 
@@ -5603,7 +5628,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if (titleKw || bodyKw) replaceSectionWithNote(articleSection, filterNote("keyword-block", keywordLabel(titleKw || bodyKw)));
     }
 
-    if (filterArticle && conf.keywordHideEnabled) {
+    const articleRevealed = revealedArticle && revealedArticle.title === data.title && revealedArticle.html === data.articleHTML;
+    if (filterArticle && conf.keywordHideEnabled && !articleRevealed) {
       const titleKw = hideTargets.viewTitle ? matchKeyword(titleText, hideKeywords) : null;
       const bodyKw = hideTargets.viewBody ? matchKeyword(articleText, hideKeywords) : null;
       if (titleKw && titleLink) titleLink.textContent = "키워드 설정으로 가린 게시글";
@@ -5645,7 +5671,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       if (conf.keywordHideEnabled && hideTargets.comments && !row.classList.contains("dcbpv-filter-hidden")) {
         const kw = matchKeyword(text, hideKeywords);
         if (kw) {
-          row.dataset.dcbpvSoftKey = `comment-${row.dataset.dcbpvIndex || index}`;
+          const key = `comment-${row.dataset.dcbpvIndex || index}`;
+          const id = uniqueCommentIds.get(row);
+          const choice = revealedComments.get(id ? 'id:' + id : key);
+          if (choice && (id || choice.source === data.commentsHTML) && choice.signature === previewCommentSignature(row)) return;
+          row.dataset.dcbpvSoftKey = key;
           markPreviewCommentBlocked(row, "keyword-hide");
           row.insertAdjacentHTML("afterend", filterNote("keyword-hide", keywordLabel(kw), row.dataset.dcbpvSoftKey));
         }
@@ -5665,7 +5695,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     addPreviewPhase("processMs", processStartedAt, trace);
     if (lastPreviewTrace?.key === trace?.key) lastPreviewTrace = { ...trace };
     reveal();
-    if (filterArticle) markRenderedPreviewRead(data, overlay);
+    if (filterArticle) {
+      appliedPreviewSettings = conf;
+      markRenderedPreviewRead(data, overlay);
+    }
     } catch (_) {
       if (!isCurrent()) return;
       // A failed settings/filter pass must not fall back to displaying raw text.
@@ -6072,6 +6105,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     // Existing controls only need revisiting when an appended ID is duplicated.
     const affected = addedRows ? new Set([...addedRows, ...rows.filter(row => counts.get(row.dataset.dcbpvNativeId) > 1)]) : rows;
     affected.forEach(row=>{
+      const id=row.dataset.dcbpvNativeId;
+      if (id && counts.get(id) === 1) uniqueCommentIds.set(row,id);
+      else uniqueCommentIds.delete(row);
       const meta=row.querySelector(':scope > .dcbpv-comment-meta');
       if(!meta)return;
       let actions=meta.querySelector(':scope > .dcbpv-comment-actions');
@@ -6083,7 +6119,6 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         meta.appendChild(actions);
         if(time){time.classList.add('dcbpv-time');actions.appendChild(time);}
       }
-      const id=row.dataset.dcbpvNativeId;
       let reply=actions.querySelector('[data-act=compose-reply]');
       if(!/^[1-9]\d*$/.test(id||'')||row.matches('.deleted,.dory')||counts.get(id)!==1){
         reply?.remove();actions.querySelector('[data-act=compose-delete]')?.remove();return;
@@ -6605,7 +6640,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
   }
 
-  function updatePreviewComments(data,composerResult,refreshArticle = false){
+  function updatePreviewComments(data,composerResult,{refreshArticle = false, settings} = {}){
     const overlay = document.getElementById(OVERLAY_ID);
     if (!overlay || overlay.dataset.dcbpvUrl !== data.url) return false;
 
@@ -6624,7 +6659,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const scroller = overlay.querySelector('.dcbpv-scroll');
     const scrollTop = scroller?.scrollTop;
     const previousCount = commentRoot.querySelectorAll(".dcbpv-comment-item[data-dcbpv-index]").length;
-    mountCommentPage(commentRoot, previewCommentHtml(data, false), overlay, data, previousCount);
+    mountCommentPage(commentRoot, previewCommentHtml(data, data.commentsPending), overlay, data, previousCount);
     delete commentRoot.dataset.dcbpvFiltered;
     delete commentRoot.dataset.dcbpvOriginalHtml;
     // Apply ownership and timestamps to the new rows, once.
@@ -6636,7 +6671,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     // A pending first pass must still finish filtering the title and body.
     // Otherwise only the replaced comments need to be hidden and processed.
     const fullPass = refreshArticle || overlay.querySelector(".dcbpv-title[data-dcbpv-filter-pending],.dcbpv-article[data-dcbpv-filter-pending]");
-    applyPreviewFeatureBridge(overlay, data, trace, null, fullPass ? null : commentRoot);
+    applyPreviewFeatureBridge(overlay, data, trace, null, {commentRoot:fullPass ? null : commentRoot, settings});
     emitPreviewContent(commentRoot);
     if (!previewComposer) armPreviewComposer(data, overlay);
     if (scroller) scroller.scrollTop = scrollTop;
@@ -7189,7 +7224,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return template.innerHTML;
   }
 
-  function renderPreview(data, { commentsPending = false } = {}){
+  function renderPreview(data, { commentsPending = false, settings } = {}){
     mergePreviewRecommendationCounts(data);
     const renderStartedAt = previewNow();
     const trace = activePreviewTrace;
@@ -7214,7 +7249,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         existingOverlay.querySelector(".dcbpv-vote-down").textContent = data.counts.down || "0";
         existingOverlay.querySelector('.dcbpv-vote-member').textContent=data.counts.upMember?`(${data.counts.upMember})`:'';
       }
-      updatePreviewComments(data, null, true);
+      updatePreviewComments(data, null, {refreshArticle:true, settings});
       if (article) settlePreviewMedia(article, data.fetchedUrl || data.url);
       return;
     }
@@ -7291,6 +7326,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     preparePreviewPresentation(overlay);
     settlePreviewMedia(overlay, data.fetchedUrl || data.url, data.url, trace);
     applyPreviewFeatureBridge(overlay, data, trace);
+    emitPreviewState(true);
     emitPreviewContent(overlay);
     addPreviewPhase("renderMs", renderStartedAt, trace);
     void preparePreviewRecommendation(data);
@@ -7344,23 +7380,59 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     box.querySelector(".dcbpv-share-close")?.focus();
   }
 
+  const previewLabelKeys = ['previewRelativeTime','previewCommentBadges'];
+  const previewRuleKeys = [...Object.keys(PREVIEW_FILTER_DEFAULTS), 'blockedUids']
+    .filter(key => !previewLabelKeys.includes(key) && key !== 'includeGray' && key !== 'hideDCGray');
+  const sameSetting = (a,b) => a === b || JSON.stringify(a) === JSON.stringify(b);
+  const settingChanged = change => change && (!Object.hasOwn(change,'oldValue') || !sameSetting(change.oldValue,change.newValue));
+
+  function updatePreviewLabels(overlay, data, previous, next, authorUid){
+    if (previous.previewRelativeTime !== next.previewRelativeTime) {
+      syncCommentClock(overlay, next);
+      if (!next.previewRelativeTime) {
+        for (const time of overlay.querySelectorAll('.dcbpv-time[data-dcbpv-full-time]')) {
+          time.textContent = formatPreviewCommentTime(time.dataset.dcbpvFullTime);
+        }
+      }
+    }
+    if (previous.previewCommentBadges !== next.previewCommentBadges) {
+      const read = commentReads.get(data);
+      if (read) read.badges = next.previewCommentBadges || reading.commentTools;
+      if (next.previewCommentBadges) {
+        const uid = authorUid ?? previewWriterFromNode(overlay.querySelector('.dcbpv-author-name .gall_writer,.dcbpv-writer .gall_writer')).uid;
+        for (const row of overlay.querySelectorAll('.dcbpv-comment-item')) markCommentIdentity(row,uid,newCommentIds.get(data));
+      } else {
+        overlay.querySelectorAll('.dcbpv-comment-badge').forEach(badge => badge.remove());
+      }
+    }
+  }
+
   function schedulePreviewFilterRerender(delay = 40){
     if (previewFilterRerenderTimer) clearTimeout(previewFilterRerenderTimer);
 
+    const revision = ++previewFilterRevision;
     const data = currentPreviewData;
     const scheduledOverlay = document.getElementById(OVERLAY_ID);
     if (!data || !scheduledOverlay) return;
 
-    previewFilterRerenderTimer = setTimeout(() => {
+    previewFilterRerenderTimer = setTimeout(async () => {
       previewFilterRerenderTimer = 0;
-      if (currentPreviewData !== data || document.getElementById(OVERLAY_ID) !== scheduledOverlay) return;
+      // A store-ready event or a metadata write need not change a single rule.
+      // Compare effective settings before touching live content or focus.
+      const settings = await previewSettings().catch(() => null);
+      if (revision !== previewFilterRevision || currentPreviewData !== data || document.getElementById(OVERLAY_ID) !== scheduledOverlay) return;
+      const previous = appliedPreviewSettings;
+      if (previous && settings && previewRuleKeys.every(key => sameSetting(previous[key], settings[key]))) {
+        updatePreviewLabels(scheduledOverlay, data, previous, settings);
+        appliedPreviewSettings = settings;
+        return;
+      }
 
       const scrollTop = scheduledOverlay.querySelector(".dcbpv-scroll")?.scrollTop || 0;
-      renderPreview(data);
+      renderPreview(data, {settings});
       requestAnimationFrame(() => {
-        const currentOverlay = document.getElementById(OVERLAY_ID);
-        if (!currentOverlay) return;
-        const scroller = currentOverlay.querySelector(".dcbpv-scroll");
+        if (revision !== previewFilterRevision || currentPreviewData !== data || !scheduledOverlay.isConnected) return;
+        const scroller = scheduledOverlay.querySelector(".dcbpv-scroll");
         if (scroller) scroller.scrollTop = scrollTop;
       });
     }, delay);
@@ -7368,12 +7440,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   (globalThis.DCBRuntimeSettingsCache?.onChanged || chrome.storage.onChanged).addListener((changes, area) => {
     if (!currentPreviewData || area !== "sync" && area !== "local") return;
-    const keys = new Set([
-      "previewRelativeTime", "previewCommentBadges", "userBlockEnabled", "userBlockReplyMode", "includeGray", "hideDCGray", "blockedUids", "hideComment", "hideImgComment", "hideDccon", "hideTextCon",
-      "showUidBadge", "hideAnonymousEnabled", "hideForeignIpEnabled", "doryBlockEnabled", "keywordBlockEnabled", "blockedKeywords", "keywordBlockTargets",
-      "keywordBlockCategories", "keywordHideEnabled", "hiddenKeywords", "keywordHideTargets", "keywordHideCategories"
-    ]);
-    const knownSettingChanged = Object.keys(changes || {}).some((key) => keys.has(key));
+    const knownSettingChanged = Object.keys(changes || {}).some(key =>
+      (previewLabelKeys.includes(key) || previewRuleKeys.includes(key)) && settingChanged(changes[key]));
     const userBlockStoreChanged = area === "local"
       && !!globalThis.DCBUserBlockStore?.isRelevantChange?.(changes);
     if (!knownSettingChanged && !userBlockStoreChanged) return;
@@ -7399,7 +7467,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   async function openPreview(url, options = {}){
     cancelLitePreview();
     if (!url || !previewEnabled) return;
-    emitPreviewState(true);
+    if (options.force) {
+      revealedArticle = null;
+      revealedComments.clear();
+    }
     if (currentPreviewData && previewCacheKey(currentPreviewData.url) !== previewCacheKey(url)) newCommentIds.delete(currentPreviewData);
     const nextMode = options.mode === "comments" ? "comments" : options.mode === "article" ? "article" : fullPreviewMode;
     const modeChanged = nextMode !== fullPreviewMode;
@@ -7528,8 +7599,6 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         activeRequestKey = "";
         activeOpenPromise = null;
         clearPreviewLoadingTimer();
-      } else if (!previewScrollLock && !resumeArticleUrl) {
-        emitPreviewState(false);
       }
       const editor = previewComposer;
       // Keep an active native edit/confirmation in place, including composition
@@ -7550,7 +7619,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       settlePreviewMedia(overlay, data.fetchedUrl || data.url, data.url);
     }
   });
-  window.addEventListener("pagehide", () => { if (window.isPreviewOpen) closePreview(); });
+  window.addEventListener("pagehide", () => { if (currentPreviewData || activeOpenPromise || recoveryTimer) closePreview(); });
 
   function previewUrlFromTarget(target){
     if (!(target instanceof Element) || target.closest('[data-dcb-policy]')) return "";
@@ -8476,11 +8545,20 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     'previewEnabled','previewLiteEnabled','previewLiteDelay','previewNoMedia','commentTools',
     'blockedUids','dcbImageAccountRules','dcbImageBlockConfig','dcbImageBlockRecords','dcbDcconBlockState']);
   (globalThis.DCBRuntimeSettingsCache?.onChanged || chrome.storage.onChanged).addListener((changes, area) => {
-    const relevantSync = area === 'sync' && Object.keys(changes || {}).some(key=>liteRelevantSyncKeys.has(key));
+    if (!liteState && !recoveryTimer) return;
+    const keys = area === 'sync' ? Object.keys(changes || {}).filter(key=>liteRelevantSyncKeys.has(key) && settingChanged(changes[key])) : [];
     const relevantLocal = area === 'local' && (changes?.blockedUids || changes?.dcbImageBlockRecords ||
         changes?.dcbImageBlockConfig || changes?.dcbDcconBlockState || changes?.[globalThis.DCBDcconBlockStore?.STATE_KEY] ||
         globalThis.DCBUserBlockStore?.isRelevantChange?.(changes));
-    if (relevantSync || relevantLocal) {
+    if (liteState?.settings && keys.length && keys.every(key=>previewLabelKeys.includes(key))) {
+      const previous = liteState.settings;
+      const next = {...previous};
+      for (const key of keys) next[key] = changes[key].newValue ?? PREVIEW_FILTER_DEFAULTS[key];
+      updatePreviewLabels(liteState.card, null, previous, next, liteState.authorUid);
+      Object.assign(previous, next);
+      return;
+    }
+    if (keys.length || relevantLocal) {
       if (recoveryTimer) closePreview();
       cancelLitePreview();
     }
@@ -8490,22 +8568,23 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   globalThis.DCBRuntimeSettingsCache?.get?.(readingDefaults,syncReading);
   globalThis.DCBRuntimeSettingsCache?.onChanged?.addListener((changes,area)=>{
     if (area!=='sync') return;
-    if (changes.previewEnabled?.newValue===false && window.isPreviewOpen) closePreview();
-    if (Object.keys(readingDefaults).some(key=>changes[key])) {
+    if (changes.previewEnabled?.newValue===false && previewScrollLock) closePreview();
+    if (Object.keys(readingDefaults).some(key=>settingChanged(changes[key]))) {
       globalThis.DCBRuntimeSettingsCache.get(readingDefaults,values=>{
         syncReading(values);
-        if(changes.previewNoMedia || changes.commentTools) cancelLitePreview();
-        if(changes.previewNoMedia && currentPreviewData){
+        if(settingChanged(changes.previewNoMedia) || settingChanged(changes.commentTools)) cancelLitePreview();
+        if(settingChanged(changes.previewNoMedia) && currentPreviewData){
           const overlay=document.getElementById(OVERLAY_ID);
           const article=overlay?.querySelector('.dcbpv-article');
           if(article){
             article.innerHTML=readingArticle(currentPreviewData);
+            delete article.dataset.dcbpvFiltered;
             delete article.dataset.dcbpvOriginalHtml;
             applyPreviewFeatureBridge(overlay,currentPreviewData);
             settlePreviewMedia(article,currentPreviewData.fetchedUrl || currentPreviewData.url);
           }
         }
-        if (changes.commentTools && currentPreviewData) {
+        if (settingChanged(changes.commentTools) && currentPreviewData) {
           document.querySelector('#'+OVERLAY_ID+' .dcbpv-tools')?.remove();
           updatePreviewComments(currentPreviewData);
         }

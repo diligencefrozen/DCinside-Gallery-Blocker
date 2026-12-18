@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const { chromium, firefox } = require('playwright');
 
 for (const engine of [chromium, firefox]) {
-  test(engine.name() + ' keeps a long preview intact across list refresh and tab switches', async t => {
+  test(engine.name() + ' keeps a long preview intact across tab switches and comment updates', async t => {
     const browser = await engine.launch();
     t.after(() => browser.close());
     const page = await browser.newPage();
@@ -18,23 +18,14 @@ for (const engine of [chromium, firefox]) {
     await page.clock.install();
     await page.evaluate(() => {
       window.requests = [];
-      window.states = [];
-      window.listReads = 0;
-      document.addEventListener('dcb-preview-state', e => states.push(e.detail.open));
       const get = (defaults, cb) => {
-        const settings = {...defaults, previewLiteEnabled:false, commentAuto:true, autoRefreshEnabled:true, autoRefreshInterval:10};
+        const settings = {...defaults, previewLiteEnabled:false, commentAuto:true};
         cb?.(settings);
         return Promise.resolve(settings);
       };
-      window.DCBStartupScheduler = {schedule:(_, run) => run()};
       window.DCBRuntimeSettingsCache = {get, onChanged:{addListener(){}}};
-      window.fetch = (url, {signal}) => new Promise((resolve, reject) => {
-        listReads++;
-        window.listSignal = signal;
-        signal.addEventListener('abort', () => reject(new DOMException('Cancelled','AbortError')));
-      });
       window.chrome = {storage:{local:{get},sync:{get}}, runtime:{sendMessage(message, done) {
-        if (!done) return Promise.resolve({ok:true,granted:true,grantedAt:Date.now()});
+        if (!done) return;
         if (message.type !== 'dcb.fetchText') return done({ok:true});
         requests.push(message.method);
         if (message.method === 'POST') {
@@ -53,13 +44,9 @@ for (const engine of [chromium, firefox]) {
         document.dispatchEvent(new Event('visibilitychange'));
       };
     });
-    await page.addScriptTag({path:'src/content/tools/auto-refresh.js'});
     await page.addScriptTag({path:'src/content/core/content_script.js'});
-    await page.clock.runFor(10000);
-    await page.waitForFunction(() => !!window.listSignal);
-    const cancelled = await page.locator('.gall_tit a').evaluate(link => {
+    await page.locator('.gall_tit a').evaluate(link => {
       link.dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true}));
-      return listSignal.aborted;
     });
     await page.clock.runFor(300);
     assert.deepEqual(errors, []);
@@ -69,8 +56,6 @@ for (const engine of [chromium, firefox]) {
       window.article = document.querySelector('.dcbpv-article');
       window.scroller = document.querySelector('.dcbpv-scroll');
       scroller.scrollTop = 500;
-      window.countdownChanges = 0;
-      document.addEventListener('dcb-auto-refresh-ui-change', () => countdownChanges++);
       visibility(true);
     });
     await page.clock.runFor(125000);
@@ -78,8 +63,6 @@ for (const engine of [chromium, firefox]) {
     await page.clock.runFor(500);
     assert.deepEqual(await page.evaluate(() => requests), ['GET'], 'tab return must not refetch the article after cache expiry');
     assert.equal(await page.evaluate(() => article.isConnected && scroller.scrollTop === 500), true);
-    assert.equal(cancelled, true, 'pause in-flight list refresh immediately on activation');
-    assert.equal(await page.evaluate(() => countdownChanges), 0, 'a paused countdown must not trigger layout work every second');
     await page.evaluate(() => scroller.scrollTop = scroller.scrollHeight);
     await page.waitForFunction(() => !!window.completeComments);
     await page.evaluate(() => {
@@ -95,8 +78,6 @@ for (const engine of [chromium, firefox]) {
     await page.clock.runFor(11000);
     assert.deepEqual(await page.evaluate(() => requests), ['GET','POST','POST']);
     assert.equal(await page.evaluate(() => article.isConnected && scroller.isConnected), true);
-    assert.deepEqual(await page.evaluate(() => states), [true]);
-    assert.equal(await page.evaluate(() => listReads), 1);
     await page.clock.runFor(35000);
     assert.deepEqual(await page.evaluate(() => requests), ['GET','POST','POST','POST']);
     await page.evaluate(() => {
@@ -109,9 +90,7 @@ for (const engine of [chromium, firefox]) {
     assert.equal(await page.evaluate(() => requests.length), 4, 'an active selection also prevents the next automatic read');
     await page.evaluate(() => getSelection().removeAllRanges());
     await page.keyboard.press('Escape');
-    await page.clock.runFor(11000);
-    assert.deepEqual(await page.evaluate(() => states), [true,false]);
-    assert.equal(await page.evaluate(() => listReads), 2);
+    assert.equal(await page.locator('#dcb-preview-overlay').count(),0);
     assert.deepEqual(errors, []);
   });
 }

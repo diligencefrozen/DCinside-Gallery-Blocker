@@ -111,6 +111,9 @@ for (const engine of [chromium, firefox]) {
     await page.keyboard.press('Space');
     assert.match(await card.textContent(),/Secret one/);
     const firstRow=await card.locator('.dcbpv-comment-item').first().elementHandle();
+    await page.evaluate(()=>{update('previewRelativeTime',true);update('previewCommentBadges',true);});
+    assert.ok(await firstRow.evaluate(row=>row.isConnected),'changing display options keeps the revealed comment mounted');
+    assert.match(await card.textContent(),/Secret one/);
     await page.evaluate(()=>sendLast());
     assert.ok(await firstRow.evaluate(row=>row.isConnected),'later independent pages retain mounted comments');
     assert.match(await card.locator('.dcbpv-filter-summary').textContent(),/1개/);
