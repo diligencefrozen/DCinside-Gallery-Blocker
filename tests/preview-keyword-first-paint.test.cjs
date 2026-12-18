@@ -158,6 +158,10 @@ for (const [engine, type] of Object.entries({chromium, firefox})) {
     await page.evaluate(()=>{hold=true;pv.updatePreviewComments(post)});
     await page.waitForTimeout(80);
     assert.equal(await page.evaluate(()=>exposedFrames),0);
+    assert.equal(await page.locator('.dcbpv-article').evaluate(el=>el.inert || getComputedStyle(el).opacity==='0'),false,
+      'filtering replacement comments must leave the visible article readable');
+    assert.equal(await page.locator('.dcbpv-title').evaluate(el=>el.inert),false);
+    assert.equal(await page.locator('.dcbpv-comment-html').evaluate(el=>el.inert),true);
     await page.evaluate(()=>{capturing=false;pv.closePreview();release()});
     await page.waitForTimeout(50);
     assert.equal(await page.locator('#dcb-preview-overlay').count(),0);

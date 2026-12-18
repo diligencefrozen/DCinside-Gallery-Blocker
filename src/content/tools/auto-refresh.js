@@ -103,6 +103,7 @@
   let previewPauseGeneration = 0;
   let refreshController = null;
   let countdownElement = null;
+  let countdownHeadline, countdownStatus, countdownDot;
   let lastHref = location.href;
   let lastStatus = "대기 중";
   let consecutiveFailures = 0;
@@ -177,7 +178,17 @@
     ensureAnimation();
     countdownElement = document.createElement("div");
     countdownElement.id = COUNTDOWN_ID;
-    countdownElement.append(document.createElement('div'));
+    countdownElement.innerHTML = `
+      <div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <div data-countdown-dot style="width:8px;height:8px;border-radius:50%;animation:pulse 2s infinite"></div>
+          <span>자동 새로고침: <strong></strong></span>
+        </div>
+        <div style="margin-top:6px;color:#9ca3af;font-size:11px;line-height:1.35"></div>
+      </div>`;
+    countdownHeadline = countdownElement.querySelector("strong");
+    countdownStatus = countdownElement.firstElementChild.lastElementChild;
+    countdownDot = countdownElement.querySelector("[data-countdown-dot]");
     countdownElement.setAttribute("data-dcb-owned", "auto-refresh");
     countdownElement.style.cssText = `
       position: fixed;
@@ -223,7 +234,7 @@
     return lastStatus;
   }
 
-  function updateCountdown(){
+  function updateCountdown(visibilityChanged = false){
     if (!countdownElement) return;
     const pausedSeconds = temporaryPauseUntil > Date.now()
       ? Math.ceil((temporaryPauseUntil - Date.now()) / 1000)
@@ -231,35 +242,30 @@
     const headline = pausedSeconds > 0
       ? `일시 대기 · ${timeLabel(pausedSeconds)} 후 자동 재개`
       : (resumeCheckPending ? "재개 대기 중" : (refreshing ? "갱신 중" : timeLabel(remainingSeconds)));
-    const small = statusText() + rateText();
-    countdownElement.firstElementChild.innerHTML = `
-      <div style="display: flex; align-items: center; gap: 8px;">
-        <div style="
-          width: 8px;
-          height: 8px;
-          background: ${pausedSeconds > 0 || resumeCheckPending ? "#f0ad4e" : "#4f7cff"};
-          border-radius: 50%;
-          animation: pulse 2s infinite;
-        "></div>
-        <span>자동 새로고침: <strong>${headline}</strong></span>
-      </div>
-      <div style="margin-top:6px;color:#9ca3af;font-size:11px;line-height:1.35;"></div>
-    `;
-    countdownElement.firstElementChild.lastElementChild.textContent = small + (isTemporarilyPaused() ? "" : " · " + currentInterval() + "초 주기");
+    const small = statusText() + rateText() + (isTemporarilyPaused() ? "" : " · " + currentInterval() + "초 주기");
+    // A paused preview can stay open for minutes. Leave the countdown and
+    // neighboring floating controls alone until their displayed state changes.
+    const headlineChanged = countdownHeadline.textContent !== headline;
+    const statusChanged = countdownStatus.textContent !== small;
+    if (!headlineChanged && !statusChanged && !visibilityChanged) return;
+    if (headlineChanged) {
+      countdownHeadline.textContent = headline;
+      countdownDot.style.background = pausedSeconds > 0 || resumeCheckPending ? "#f0ad4e" : "#4f7cff";
+    }
+    if (statusChanged) countdownStatus.textContent = small;
     notifyCountdownChanged();
   }
 
   function showCountdown(){
     createCountdownUI();
-    if (countdownElement) {
-      countdownElement.style.display = autoRefreshEnabled ? "block" : "none";
-    notifyCountdownChanged();
-      updateCountdown();
-    }
+    const display = autoRefreshEnabled ? "block" : "none";
+    const changed = countdownElement.style.display !== display;
+    if (changed) countdownElement.style.display = display;
+    updateCountdown(changed);
   }
 
   function hideCountdown(){
-    if (countdownElement) {
+    if (countdownElement && countdownElement.style.display !== "none") {
       countdownElement.style.display = "none";
       notifyCountdownChanged();
     }
@@ -923,7 +929,6 @@
 
       if (shouldPause()) {
         resetCountdown();
-        showCountdown();
         return;
       }
 
@@ -1009,7 +1014,6 @@
     }
     if (autoRefreshEnabled) {
       resetCountdown();
-      showCountdown();
     }
   }
   document.addEventListener("dcb-preview-state", (event) => {

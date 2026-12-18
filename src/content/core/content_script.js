@@ -56,7 +56,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   let commentsObserver = null;
   let commentPageObserver = null;
   let mediaObserver = null;
-  let resumeCommentsUrl = "";
+  let resumeArticleUrl = "";
+  let pendingComments = null;
   let previewVote = null;
   let activeAbort = null;
   let activeRequestKey = "";
@@ -246,6 +247,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   function schedulePreviewOpen(url, mode = "article"){
     cancelScheduledPreview();
     if (!url || !previewEnabled) return;
+    // Stop list updates before the activation delay and the first network read.
+    emitPreviewState(true);
     pendingPreviewUrl = url;
     previewActivationQueuedAt = previewNow();
     previewActivationTimer = setTimeout(() => {
@@ -257,6 +260,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       pendingPreviewUrl = "";
       previewActivationQueuedAt = 0;
       if (previewEnabled && nextUrl) openPreview(nextUrl, { mode });
+      else if (!previewScrollLock && !activeOpenPromise) emitPreviewState(false);
     }, PREVIEW_ACTIVATION_DELAY);
   }
 
@@ -275,6 +279,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   }
 
   function emitPreviewState(open){
+    if (window.isPreviewOpen === open) return;
     window.isPreviewOpen = !!open;
     document.dispatchEvent(new CustomEvent("dcb-preview-state", { detail: { open: !!open } }));
   }
@@ -1172,7 +1177,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   function closePreview({ preserveSession = false } = {}){
     rememberScroll();
     if (!preserveSession && history.state?.dcbPreview === listSession) history.back();
-    resumeCommentsUrl = "";
+    resumeArticleUrl = "";
     newCommentIds.delete(currentPreviewData);
     suspendPreviewComposer();
     const overlay = resetPreviewSurface();
@@ -4325,17 +4330,50 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const section = document.querySelector(`#${OVERLAY_ID} .dcbpv-comments`);
     return new Promise((resolve, reject) => {
       if (signal.aborted) return reject(new DOMException("Aborted", "AbortError"));
-      if (!section || typeof IntersectionObserver !== "function") return resolve();
-      const cancel = () => { observer.disconnect(); reject(new DOMException("Aborted", "AbortError")); };
-      const observer = new IntersectionObserver(entries => {
-        if (!entries.some(entry => entry.isIntersecting)) return;
-        observer.disconnect();
+      const cleanup = () => {
+        observer?.disconnect();
+        document.removeEventListener("visibilitychange", observe);
         signal.removeEventListener("abort", cancel);
-        resolve();
-      }, { root: section.closest(".dcbpv-scroll"), rootMargin: "200px 0px" });
+      };
+      const cancel = () => { cleanup(); reject(new DOMException("Aborted", "AbortError")); };
+      const ready = () => { cleanup(); resolve(); };
+      const observer = section && typeof IntersectionObserver === "function" ? new IntersectionObserver(entries => {
+        if (!document.hidden && entries.some(entry => entry.isIntersecting)) ready();
+      }, { root: section.closest(".dcbpv-scroll"), rootMargin: "200px 0px" }) : null;
+      const observe = () => {
+        if (document.hidden) observer?.disconnect();
+        else if (observer) observer.observe(section);
+        else ready();
+      };
       signal.addEventListener("abort", cancel, { once: true });
-      observer.observe(section);
+      document.addEventListener("visibilitychange", observe);
+      observe();
     });
+  }
+
+  // Closing or switching posts cancels the whole read. Hiding the tab only
+  // interrupts the current comment attempt, leaving the article in place.
+  async function readVisibleComments(signal, read){
+    const phase = { signal, attempt: null };
+    pendingComments = phase;
+    const cancel = () => phase.attempt?.abort();
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      for (;;) {
+        await waitForCommentViewport(signal);
+        if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+        if (document.hidden) continue;
+        phase.attempt = new AbortController();
+        try {
+          return await read(phase.attempt.signal);
+        } catch (error) {
+          if (signal.aborted || !phase.attempt.signal.aborted || error?.name !== "AbortError") throw error;
+        }
+      }
+    } finally {
+      signal.removeEventListener("abort", cancel);
+      if (pendingComments === phase) pendingComments = null;
+    }
   }
 
   async function loadPreview(url, { force = false, onArticleReady = null } = {}){
@@ -4345,17 +4383,36 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (activeAbort) activeAbort.abort();
     activeAbort = new AbortController();
     const signal = activeAbort.signal;
+    const cacheMode = force ? "reload" : "default";
     // Reopening an article that was closed before its comments were requested
     // restores the compact article immediately. Read sources only on demand.
     if (cached?.commentsPending && onArticleReady) {
       onArticleReady(cached, { commentsPending: true });
-      await waitForCommentViewport(signal);
+      return readVisibleComments(signal, async attempt => {
+        const {data, mobileTotal} = await fetchPreviewArticle(url, attempt, cacheMode, true);
+        return finishPreviewComments(data, url, mobileTotal, cacheMode, attempt);
+      });
     }
 
+    const {data, mobileTotal} = await fetchPreviewArticle(url, signal, cacheMode, !!onArticleReady);
+    if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+    const finish = attempt => finishPreviewComments(data, url, mobileTotal, cacheMode, attempt);
+    if (!onArticleReady || !data || (!data.prepareComments && (data.commentsHTML || mobileTotal === 0)) || isWeakPreviewData(data)) {
+      return finish(signal);
+    }
+    // The live object stays stable for reading controls and pending filter
+    // passes. Only the compact copy may outlive a cancelled request.
+    data.commentsPending = true;
+    const snapshot = { ...data };
+    delete snapshot.prepareComments;
+    writePreviewCache(url, snapshot);
+    onArticleReady(data, { commentsPending: true });
+    return readVisibleComments(signal, finish);
+  }
+
+  async function fetchPreviewArticle(url, signal, cacheMode, deferComments){
     const mobileUrl = toMobileUrl(url);
-    const cacheMode = force ? "reload" : "default";
     let data = null;
-    let desktopCandidate = null;
     let mobileError = null;
     let mobileTotal = null;
 
@@ -4369,10 +4426,9 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         })();
 
         if (finalHost && finalHost !== "m.dcinside.com") {
-          desktopCandidate = parsePreviewDocument(mobileResponse.text, url, finalMobileUrl, "desktop", !!onArticleReady);
-          data = desktopCandidate;
+          data = parsePreviewDocument(mobileResponse.text, url, finalMobileUrl, "desktop", deferComments);
         } else {
-          data = parsePreviewDocument(mobileResponse.text, url, finalMobileUrl, "mobile", !!onArticleReady);
+          data = parsePreviewDocument(mobileResponse.text, url, finalMobileUrl, "mobile", deferComments);
           mobileTotal = data.commentTotal;
         }
       } catch (error) {
@@ -4392,7 +4448,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (!data || isWeakPreviewData(data) || !data.writerHTML) {
       try {
         const desktopResponse = await fetchText(url, signal, cacheMode);
-        const desktopData = parsePreviewDocument(desktopResponse.text, url, desktopResponse.finalUrl || url, "desktop", !!onArticleReady);
+        const desktopData = parsePreviewDocument(desktopResponse.text, url, desktopResponse.finalUrl || url, "desktop", deferComments);
         data = data ? mergePreviewData(data, desktopData) : desktopData;
       } catch (desktopError) {
         if (signal.aborted) throw new DOMException("Aborted", "AbortError");
@@ -4429,17 +4485,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       data.commentTitle = previewCommentTitle(mobileTotal);
     }
 
-    // Embedded comments are already final. Only paint a partial preview when
-    // a separate comments read could delay the article.
-    if ((data?.prepareComments || !data?.commentsHTML && mobileTotal !== 0) && data && !isWeakPreviewData(data) && onArticleReady) {
-      if (!cached?.commentsPending) {
-        const snapshot = { ...data, commentsPending: true };
-        delete snapshot.prepareComments;
-        writePreviewCache(url, snapshot);
-        onArticleReady(snapshot, { commentsPending: true });
-        await waitForCommentViewport(signal);
-      }
-    }
+    return {data, mobileTotal};
+  }
+
+  async function finishPreviewComments(data, url, mobileTotal, cacheMode, signal){
     if (data?.prepareComments) {
       data.commentsHTML = await data.prepareComments(signal);
       delete data.prepareComments;
@@ -4496,6 +4545,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
 
     if (signal.aborted) throw new DOMException("Aborted", "AbortError");
+    delete data.commentsPending;
     writePreviewCache(url, data);
     return data;
   }
@@ -5464,12 +5514,13 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   // Keep layout/text measurable, but do not expose content before async settings
   // and user rules resolve. An older pass must never reveal a newer render.
   const previewFilterPasses = new WeakMap();
-  async function applyPreviewFeatureBridge(overlay, data, trace = activePreviewTrace, addedRows = null){
+  async function applyPreviewFeatureBridge(overlay, data, trace = activePreviewTrace, addedRows = null, commentRoot = null){
     if (!overlay || !data) return;
     const requestVersion = previewRequestVersion;
     const processStartedAt = previewNow();
     ensurePreviewFilterStyle();
-    const scopes = addedRows || [...overlay.querySelectorAll(".dcbpv-title,.dcbpv-article,.dcbpv-comment-html")];
+    const scopes = addedRows || (commentRoot ? [commentRoot] :
+      [...overlay.querySelectorAll(".dcbpv-title,.dcbpv-article,.dcbpv-comment-html")]);
     const pass = {};
     for (const scope of scopes) {
       const inert = previewFilterPasses.get(scope)?.inert ?? scope.inert;
@@ -5495,13 +5546,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (!isCurrent()) return;
     syncCommentClock(overlay,conf);
 
-    const articleSection = overlay.querySelector(".dcbpv-article")?.closest(".dcbpv-section");
+    const filterArticle = !addedRows && !commentRoot;
+    const articleSection = filterArticle ? overlay.querySelector(".dcbpv-article")?.closest(".dcbpv-section") : null;
     const commentsSection = overlay.querySelector(".dcbpv-comments");
     const authorMeta = previewWriterFromNode(overlay.querySelector(".dcbpv-author-name .gall_writer,.dcbpv-writer .gall_writer"));
     const matcher = previewBlockMatcher(conf.blockedUids || []);
 
     const batchMemos = addedRows && typeof globalThis.DCBUserMemo?.refreshMany === "function";
-    for (const scope of addedRows || [overlay]) {
+    for (const scope of addedRows || [commentRoot || overlay]) {
       if (conf.showUidBadge) addUidBadges(scope);
       if (conf.showMemberIpInfo !== false) refreshPreviewMemberIpBadges(scope);
       if (!batchMemos) refreshPreviewUserMemos(scope);
@@ -5517,7 +5569,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       stopPreviewDcconObserver();
     }
 
-    if (conf.userBlockEnabled !== false && previewWriterBlocked(authorMeta, matcher)) {
+    if (filterArticle && conf.userBlockEnabled !== false && previewWriterBlocked(authorMeta, matcher)) {
       replaceSectionWithNote(articleSection, filterNote("user", authorMeta.uid || authorMeta.ip || authorMeta.nick));
     }
 
@@ -5539,19 +5591,19 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const blockTargets = conf.keywordBlockTargets || PREVIEW_FILTER_DEFAULTS.keywordBlockTargets;
     const hideTargets = conf.keywordHideTargets || PREVIEW_FILTER_DEFAULTS.keywordHideTargets;
     const titleText = data.title || "";
-    const needsArticleText = !addedRows && ((conf.keywordBlockEnabled && blockTargets.viewBody) || (conf.keywordHideEnabled && hideTargets.viewBody));
+    const needsArticleText = filterArticle && ((conf.keywordBlockEnabled && blockTargets.viewBody) || (conf.keywordHideEnabled && hideTargets.viewBody));
     const articleText = needsArticleText ? overlay.querySelector(".dcbpv-article")?.innerText || "" : "";
     const keywordLabel = keyword => keyword.pattern ? keyword.label : "사용자 지정 키워드";
-    const titleLink = overlay.querySelector(".dcbpv-title a");
+    const titleLink = filterArticle ? overlay.querySelector(".dcbpv-title a") : null;
 
-    if (conf.keywordBlockEnabled) {
+    if (filterArticle && conf.keywordBlockEnabled) {
       const titleKw = blockTargets.viewTitle ? matchKeyword(titleText, blockKeywords) : null;
       const bodyKw = blockTargets.viewBody ? matchKeyword(articleText, blockKeywords) : null;
       if (titleKw && titleLink) titleLink.textContent = "키워드 설정으로 가린 게시글";
       if (titleKw || bodyKw) replaceSectionWithNote(articleSection, filterNote("keyword-block", keywordLabel(titleKw || bodyKw)));
     }
 
-    if (conf.keywordHideEnabled) {
+    if (filterArticle && conf.keywordHideEnabled) {
       const titleKw = hideTargets.viewTitle ? matchKeyword(titleText, hideKeywords) : null;
       const bodyKw = hideTargets.viewBody ? matchKeyword(articleText, hideKeywords) : null;
       if (titleKw && titleLink) titleLink.textContent = "키워드 설정으로 가린 게시글";
@@ -5613,7 +5665,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     addPreviewPhase("processMs", processStartedAt, trace);
     if (lastPreviewTrace?.key === trace?.key) lastPreviewTrace = { ...trace };
     reveal();
-    if (!addedRows) markRenderedPreviewRead(data, overlay);
+    if (filterArticle) markRenderedPreviewRead(data, overlay);
     } catch (_) {
       if (!isCurrent()) return;
       // A failed settings/filter pass must not fall back to displaying raw text.
@@ -6465,7 +6517,15 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     return added;
   }
 
-  async function refreshPreviewComments(data,button){
+  function canAutoRefreshComments(overlay){
+    if (!reading.commentAuto || previewComposer?.submitting || previewComposer?.draft || previewComposer?.pickerOpen) return false;
+    const section = overlay.querySelector('.dcbpv-comments');
+    if (!section || section.contains(document.activeElement)) return false;
+    const selection = window.getSelection();
+    return !selection || selection.isCollapsed || !selection.rangeCount || !selection.getRangeAt(0).intersectsNode(section);
+  }
+
+  async function refreshPreviewComments(data,button,automatic = false){
     const request = commentReads.get(data);
     if (!request || request.busy || activeOpenPromise || !button.isConnected || document.hidden) return;
     let status = button.parentElement.querySelector('[role=status]');
@@ -6496,6 +6556,11 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       // Identical responses must not replace live rows (media, selection and scroll).
       if (data.commentsHTML === result.html && data.commentTotal === result.total && !data.commentError && !data.commentStatus) {
         status.textContent = '댓글을 갱신했습니다. (변경 없음)';
+        return;
+      }
+      // The reader may have started selecting or composing during the request.
+      if (automatic && !canAutoRefreshComments(button.closest('#' + OVERLAY_ID))) {
+        status.textContent = '';
         return;
       }
       if (request.badges) newCommentIds.set(data,freshCommentIds(data,result.html));
@@ -6540,7 +6605,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     }
   }
 
-  function updatePreviewComments(data,composerResult){
+  function updatePreviewComments(data,composerResult,refreshArticle = false){
     const overlay = document.getElementById(OVERLAY_ID);
     if (!overlay || overlay.dataset.dcbpvUrl !== data.url) return false;
 
@@ -6568,7 +6633,10 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     preparePreviewPresentation(overlay);
     const trace = activePreviewTrace;
     settlePreviewMedia(commentRoot, data.fetchedUrl || data.url, data.url, trace);
-    applyPreviewFeatureBridge(overlay, data, trace);
+    // A pending first pass must still finish filtering the title and body.
+    // Otherwise only the replaced comments need to be hidden and processed.
+    const fullPass = refreshArticle || overlay.querySelector(".dcbpv-title[data-dcbpv-filter-pending],.dcbpv-article[data-dcbpv-filter-pending]");
+    applyPreviewFeatureBridge(overlay, data, trace, null, fullPass ? null : commentRoot);
     emitPreviewContent(commentRoot);
     if (!previewComposer) armPreviewComposer(data, overlay);
     if (scroller) scroller.scrollTop = scrollTop;
@@ -6886,12 +6954,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     commentTimer=setTimeout(async()=>{
       if (!overlay.isConnected || currentPreviewData!==data || document.hidden || !reading.commentAuto) return;
       const button=overlay.querySelector('.dcbpv-comments-actions [data-act=reload]');
-      const selection = window.getSelection();
-      const commentRoot = overlay.querySelector('.dcbpv-comment-html');
-      const interacting = commentRoot && (commentRoot.contains(document.activeElement) ||
-        (selection && !selection.isCollapsed && (commentRoot.contains(selection.anchorNode) || commentRoot.contains(selection.focusNode))));
-      if (button && !interacting && !previewComposer?.submitting && !previewComposer?.draft && !activeOpenPromise && !read.busy) {
-        await refreshPreviewComments(data,button);
+      if (button && !activeOpenPromise && !read.busy && canAutoRefreshComments(overlay)) {
+        await refreshPreviewComments(data,button,true);
       }
       if (currentPreviewData===data && !data.commentStatus) scheduleCommentRead(overlay,data);
     },45000);
@@ -7150,7 +7214,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         existingOverlay.querySelector(".dcbpv-vote-down").textContent = data.counts.down || "0";
         existingOverlay.querySelector('.dcbpv-vote-member').textContent=data.counts.upMember?`(${data.counts.upMember})`:'';
       }
-      updatePreviewComments(data);
+      updatePreviewComments(data, null, true);
       if (article) settlePreviewMedia(article, data.fetchedUrl || data.url);
       return;
     }
@@ -7227,7 +7291,6 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     preparePreviewPresentation(overlay);
     settlePreviewMedia(overlay, data.fetchedUrl || data.url, data.url, trace);
     applyPreviewFeatureBridge(overlay, data, trace);
-    emitPreviewState(true);
     emitPreviewContent(overlay);
     addPreviewPhase("renderMs", renderStartedAt, trace);
     void preparePreviewRecommendation(data);
@@ -7336,6 +7399,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   async function openPreview(url, options = {}){
     cancelLitePreview();
     if (!url || !previewEnabled) return;
+    emitPreviewState(true);
     if (currentPreviewData && previewCacheKey(currentPreviewData.url) !== previewCacheKey(url)) newCommentIds.delete(currentPreviewData);
     const nextMode = options.mode === "comments" ? "comments" : options.mode === "article" ? "article" : fullPreviewMode;
     const modeChanged = nextMode !== fullPreviewMode;
@@ -7455,13 +7519,17 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       mediaObserver = null;
       for (const state of activePreviewVideos.values()) pausePreviewVideo(state);
       if (commentReads.get(data)?.busy) activeAbort?.abort();
-      if (activeOpenPromise) {
-        resumeCommentsUrl = activeRequestUrl;
+      if (pendingComments && pendingComments.signal === activeAbort?.signal) {
+        pendingComments.attempt?.abort();
+      } else if (activeOpenPromise) {
+        resumeArticleUrl = activeRequestUrl;
         previewRequestVersion++;
         activeAbort?.abort();
         activeRequestKey = "";
         activeOpenPromise = null;
         clearPreviewLoadingTimer();
+      } else if (!previewScrollLock && !resumeArticleUrl) {
+        emitPreviewState(false);
       }
       const editor = previewComposer;
       // Keep an active native edit/confirmation in place, including composition
@@ -7473,16 +7541,16 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       }
       return;
     }
-    if (resumeCommentsUrl) {
-      const url = resumeCommentsUrl;
-      resumeCommentsUrl = "";
+    if (resumeArticleUrl) {
+      const url = resumeArticleUrl;
+      resumeArticleUrl = "";
       void openPreview(url);
     } else if (overlay && data) {
       if (!previewComposer) armPreviewComposer(data, overlay);
       settlePreviewMedia(overlay, data.fetchedUrl || data.url, data.url);
     }
   });
-  window.addEventListener("pagehide", () => { if (currentPreviewData || activeOpenPromise || recoveryTimer) closePreview(); });
+  window.addEventListener("pagehide", () => { if (window.isPreviewOpen) closePreview(); });
 
   function previewUrlFromTarget(target){
     if (!(target instanceof Element) || target.closest('[data-dcb-policy]')) return "";
@@ -8422,7 +8490,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
   globalThis.DCBRuntimeSettingsCache?.get?.(readingDefaults,syncReading);
   globalThis.DCBRuntimeSettingsCache?.onChanged?.addListener((changes,area)=>{
     if (area!=='sync') return;
-    if (changes.previewEnabled?.newValue===false && previewScrollLock) closePreview();
+    if (changes.previewEnabled?.newValue===false && window.isPreviewOpen) closePreview();
     if (Object.keys(readingDefaults).some(key=>changes[key])) {
       globalThis.DCBRuntimeSettingsCache.get(readingDefaults,values=>{
         syncReading(values);

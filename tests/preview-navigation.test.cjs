@@ -4,7 +4,7 @@ const source=fs.readFileSync('src/content/core/content_script.js','utf8');
 const preview=source.slice(source.indexOf('(function dcBlockPostPreview(){')).replace(/\}\)\(\);\s*$/,
   'window.navTest={renderPreview,closePreview,updatePreviewComments,state:()=>previewNavigator};})();');
 
-for(const [engine,type]of Object.entries({chromium,firefox}))test(engine+' preview navigation uses its own scroll, verified totals and clear space above footer/editor',async t=>{
+for(const [engine,type]of Object.entries({chromium,firefox}))test(engine+' preview navigation uses its own scroll, verified totals and footer space below the editor',async t=>{
   const browser=await type.launch({headless:true,executablePath:type.executablePath()});t.after(()=>browser.close());
   const page=await browser.newPage({viewport:{width:1128,height:820},reducedMotion:'reduce'});page.setDefaultTimeout(7000);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
@@ -31,8 +31,16 @@ for(const [engine,type]of Object.entries({chromium,firefox}))test(engine+' previ
   });
   assert.deepEqual(sleepState,{idle:true,resumed:true});
   const clear=async()=>{
-    const rect=await nav.evaluate(node=>{const r=node.getBoundingClientRect(),scroll=document.querySelector('.dcbpv-scroll'),s=scroll.getBoundingClientRect(),header=document.querySelector('.dcbpv-header').getBoundingClientRect(),footer=document.querySelector('.dcbpv-actions').getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,contentRight:s.left+scroll.clientWidth,scrollTop:s.top,headerBottom:header.bottom,footerTop:footer.top}});
-    assert.ok(rect.top>=Math.max(rect.scrollTop,rect.headerBottom)+7,JSON.stringify(rect));assert.ok(rect.right<=rect.contentRight-7,JSON.stringify(rect));assert.ok(rect.bottom<=rect.footerTop-7,JSON.stringify(rect));
+    const rect=await nav.evaluate(node=>{
+      const r=node.getBoundingClientRect();
+      const footer=node.closest('.dcbpv-actions').getBoundingClientRect();
+      const scroll=document.querySelector('.dcbpv-scroll').getBoundingClientRect();
+      const dock=document.querySelector('.dcbpv-docked')?.getBoundingClientRect();
+      return {left:r.left-footer.left,right:footer.right-r.right,top:r.top-footer.top,
+        bottom:footer.bottom-r.bottom,scrollGap:footer.top-scroll.bottom,dockGap:dock?footer.top-dock.bottom:null};
+    });
+    assert.ok(Math.min(rect.left,rect.right,rect.top,rect.bottom,rect.scrollGap)>=-1,JSON.stringify(rect));
+    if(rect.dockGap!==null)assert.ok(rect.dockGap>=7,JSON.stringify(rect));
   };
   await clear();
   await comments.click();await page.waitForFunction(()=>document.querySelector('.dcbpv-scroll').scrollTop>500);
@@ -51,20 +59,21 @@ for(const [engine,type]of Object.entries({chromium,firefox}))test(engine+' previ
   await page.evaluate(()=>{post.commentTotal=0;navTest.updatePreviewComments(post)});
   await page.waitForFunction(()=>document.querySelector('.dcbpv-nav-count').textContent==='0');
   await page.evaluate(()=>{const dock=document.createElement('div');dock.className='dcbpv-composer dcbpv-docked';dock.style.height='130px';dock.textContent='고정 댓글 입력창';document.querySelector('.dcbpv-composer-slot').append(dock)});
-  await page.waitForFunction(()=>document.querySelector('.dcbpv-navigator').getBoundingClientRect().bottom<document.querySelector('.dcbpv-docked').getBoundingClientRect().top);
   await clear();
   await page.evaluate(()=>{const dock=document.querySelector('.dcbpv-docked');dock.style.height='auto';dock.innerHTML='<div style="height:130px">크기가 바뀌는 댓글 입력창</div>'});
-  await page.waitForFunction(()=>document.querySelector('.dcbpv-navigator').getBoundingClientRect().bottom<document.querySelector('.dcbpv-docked').getBoundingClientRect().top);
+  await clear();
   await page.evaluate(()=>document.querySelector('.dcbpv-docked > div').style.height='220px');
-  await page.waitForFunction(()=>document.querySelector('.dcbpv-navigator').getBoundingClientRect().bottom<document.querySelector('.dcbpv-docked').getBoundingClientRect().top);
+  await clear();
   fs.mkdirSync('test-results/preview-navigation',{recursive:true});
   await page.locator('.dcbpv-panel').screenshot({path:`test-results/preview-navigation/${engine}-docked.png`});
   await page.evaluate(()=>document.querySelector('.dcbpv-docked').classList.add('dcbpv-picker-open'));
-  await page.waitForFunction(()=>document.querySelector('.dcbpv-navigator').hidden);
-  await page.evaluate(()=>document.querySelector('.dcbpv-docked').remove());await nav.waitFor({state:'visible'});
-  await page.setViewportSize({width:390,height:720});await page.evaluate(()=>document.querySelector('.dcbpv-actions').style.minHeight='120px');
-  await page.waitForFunction(()=>document.querySelector('.dcbpv-navigator').getBoundingClientRect().bottom<document.querySelector('.dcbpv-actions').getBoundingClientRect().top);
+  assert.equal(await page.locator('.dcbpv-scroll').evaluate(el=>getComputedStyle(el).overflowY),'hidden');
   await clear();
+  await page.setViewportSize({width:390,height:720});await page.evaluate(()=>document.querySelector('.dcbpv-actions').style.minHeight='120px');
+  await page.waitForFunction(()=>document.querySelector('.dcbpv-docked').getBoundingClientRect().bottom<=document.querySelector('.dcbpv-actions').getBoundingClientRect().top-7);
+  await clear();
+  await page.evaluate(()=>document.querySelector('.dcbpv-docked').remove());
+  await nav.waitFor({state:'visible'});
   await page.locator('.dcbpv-panel').screenshot({path:`test-results/preview-navigation/${engine}-narrow.png`});
   const cleanup=await page.evaluate(async()=>{const old=navTest.state();old.scroll.dispatchEvent(new Event('scroll'));navTest.closePreview();old.scroll.dispatchEvent(new Event('scroll'));window.dispatchEvent(new Event('resize'));await new Promise(resolve=>requestAnimationFrame(resolve));return {empty:navTest.state()===null,count:document.querySelectorAll('.dcbpv-navigator').length,frame:old.frame}});
   assert.deepEqual(cleanup,{empty:true,count:0,frame:0});
