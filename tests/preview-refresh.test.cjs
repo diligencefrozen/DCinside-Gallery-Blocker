@@ -3,6 +3,73 @@ const assert = require('node:assert/strict');
 const { chromium, firefox } = require('playwright');
 
 for (const engine of [chromium, firefox]) {
+  test(engine.name() + ' refreshes embedded and initially empty comments without resetting a keyword reveal', async t => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({reducedMotion:'reduce'});
+    page.setDefaultTimeout(5000);
+    await page.route('**/*', route => route.fulfill({contentType:'text/html',body:
+      '<table class="gall_list"><tr class="ub-content"><td class="gall_tit"><a href="/board/view/?id=test&no=1">Article</a></td></tr></table>'}));
+    await page.goto('https://gall.dcinside.com/board/lists/?id=test');
+    await page.clock.install();
+    await page.evaluate(() => {
+      window.requests = [];
+      const get = (defaults, cb) => {
+        const settings = {...defaults, previewLiteEnabled:false, commentAuto:true,
+          keywordHideEnabled:true, hiddenKeywords:['금칙어']};
+        cb?.(settings);
+        return Promise.resolve(settings);
+      };
+      window.DCBRuntimeSettingsCache = {get, onChanged:{addListener(){}}};
+      window.chrome = {storage:{local:{get},sync:{get}}, runtime:{sendMessage(message, done) {
+        if (message.type !== 'dcb.fetchText') return done?.({ok:true});
+        requests.push(message.method === 'POST' ? new URL(message.url).pathname : message.method);
+        const no = message.method === 'POST' ? new URLSearchParams(message.body).get('no') : message.url.split('/').pop();
+        const embedded = no === '1';
+        const text = message.method === 'POST'
+          ? JSON.stringify({total_cnt:2,comments:[{no:'6',name:'Reader',memo:'Reply '+no+'-'+requests.length},
+              {no:'7',name:'Reader',memo:'금칙어 댓글'}]})
+          : '<meta property="og:title" content="금칙어 제목"><div class="gallview"><div class="gallview_head">' +
+            '<div class="gall_writer" data-nick="Writer" data-uid="writer">Writer</div></div>' +
+            '<div class="write_div"><p>금칙어 본문</p></div><input id="e_s_n_o" value="fixture">' +
+            '<div class="ginfo2"><a class="btn-commentgo" href="#comment_box"><b class="point-red">'+(embedded?1:0)+'</b></a></div>' +
+            (embedded ? '<div class="comment_wrap"><ul class="cmt_list"><li id="comment_li_5"><div class="cmt_info" data-no="5">' +
+              '<span class="gall_writer" data-nick="Reader">Reader</span><p class="usertxt">Embedded reply</p></div></li></ul></div>' : '') + '</div>';
+        done({ok:true,status:200,finalUrl:message.url,text});
+      }}};
+    });
+    await page.addScriptTag({path:'src/shared/keyword-matcher.js'});
+    await page.addScriptTag({path:'src/content/core/content_script.js'});
+    const link = page.locator('.gall_tit a');
+    const reload = page.locator('.dcbpv-comments-actions [data-act=reload]');
+    for (const no of [1,2]) {
+      await link.evaluate((a,no) => { a.href = '/board/view/?id=test&no='+no; requests.length = 0; }, no);
+      await link.click({button:'right'});
+      await page.clock.runFor(500);
+      await page.locator('[data-dcbpv-reveal="article"]').click();
+      const paragraph = await page.locator('.dcbpv-article p').elementHandle();
+      assert.deepEqual(await page.evaluate(() => requests), ['GET']);
+      assert.equal(await page.locator('.dcbpv-comment-item').count(), no === 1 ? 1 : 0);
+      await reload.click();
+      await page.clock.runFor(300);
+      assert.deepEqual(await page.evaluate(() => requests), ['GET','/board/comment/']);
+      assert.equal(await paragraph.evaluate(p => p.isConnected), true);
+      assert.match(await page.locator('.dcbpv-comments').innerText(), new RegExp('Reply '+no+'-2'));
+      await reload.evaluate(button => button.blur());
+      await page.clock.runFor(45000);
+      assert.deepEqual(await page.evaluate(() => requests), ['GET','/board/comment/','/board/comment/']);
+      assert.match(await page.locator('.dcbpv-comments').innerText(), new RegExp('Reply '+no+'-3'));
+      assert.equal(await page.locator('.dcbpv-comments [data-dcbpv-reveal]').count(), 1);
+      assert.equal(await paragraph.evaluate(p => p.isConnected), true);
+      assert.equal(await page.locator('.dcbpv-title a').innerText(), '금칙어 제목');
+      await page.locator('.dcbpv-header [data-act=reload]').click();
+      await page.clock.runFor(300);
+      assert.deepEqual(await page.evaluate(() => requests), ['GET','/board/comment/','/board/comment/','GET']);
+      assert.equal(await page.locator('[data-dcbpv-reveal="article"]').isVisible(), true);
+      await page.keyboard.press('Escape');
+    }
+  });
+
   test(engine.name() + ' keeps a long preview intact across tab switches and comment updates', async t => {
     const browser = await engine.launch();
     t.after(() => browser.close());

@@ -1136,12 +1136,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     if (act === "open") return window.open(data.url, "_blank", "noopener");
     if (act === "report" && data.reportUrl) return window.open(data.reportUrl, "_blank", "noopener");
     if (act === "reload") {
-      const button = overlay.querySelector(".dcbpv-comments-actions [data-act=reload]");
-      if (event.target === button && commentReads.has(data)) {
-        if (event.isTrusted) return refreshPreviewComments(data,button);
-        return;
+      const button = event.target.closest("[data-act=reload]");
+      if (button === overlay.querySelector(".dcbpv-header [data-act=reload]")) {
+        return openPreview(data.url, { force: true });
       }
-      return openPreview(data.url, { force: true });
+      if (event.isTrusted && button === overlay.querySelector(".dcbpv-comments-actions [data-act=reload]")) {
+        return refreshPreviewComments(data,button);
+      }
+      return;
     }
     if (act === "share") return showShare(data);
   }
@@ -4515,14 +4517,16 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const galleryType = previewGalleryTypeFromUrl(url);
       const needsRenderedFrame = needsComments && (galleryType === "mini" || galleryType === "person") && expectedCommentCountFromData(data) > 0;
 
+      // 처음부터 댓글이 포함됐거나 0개인 글도 이후에는 댓글만 요청할 수 있어야 한다.
+      const commentSourceHtml = data.desktopRawHtml || data.rawHtml || "";
+      const articleDoc = new DOMParser().parseFromString(commentSourceHtml, "text/html");
+      const info = previewRequestInfo(url, articleDoc);
+      commentReads.set(data, {info, expires:Date.now()+CACHE_TTL});
+
       // 미리보기 자체의 AJAX를 먼저 사용한다. 숨겨진 실제 디시 페이지를 띄우면
       // 그 페이지의 스크립트가 본문/댓글 요청을 추가로 발생시켜 같은 세션의
       // 원래 디시 사용 경험까지 서버 제한의 영향을 받을 수 있다.
       if (needsComments) {
-        const commentSourceHtml = data?.desktopRawHtml || data?.rawHtml || "";
-        const articleDoc = new DOMParser().parseFromString(commentSourceHtml, "text/html");
-        const info = previewRequestInfo(url, articleDoc);
-        commentReads.set(data, {info, expires:Date.now()+CACHE_TTL});
         const endpointResult = await fetchCommentsFromEndpoint(url, articleDoc, signal, cacheMode, {info});
         if (endpointResult?.debug) data.commentDebug = [...(data.commentDebug || []), ...endpointResult.debug];
         if (mobileTotal === null && Number.isSafeInteger(endpointResult?.total)) {
@@ -6562,14 +6566,14 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
 
   async function refreshPreviewComments(data,button,automatic = false){
     const request = commentReads.get(data);
-    if (!request || request.busy || activeOpenPromise || !button.isConnected || document.hidden) return;
+    if (request?.busy || activeOpenPromise || !button.isConnected || document.hidden) return;
     let status = button.parentElement.querySelector('[role=status]');
     if (!status) {
       status = document.createElement('span');
       status.setAttribute('role','status');
       button.before(status);
     }
-    if (Date.now() >= request.expires || ARTICLE_READ_NOTICES.has(data.commentStatus)) {
+    if (!request || Date.now() >= request.expires || ARTICLE_READ_NOTICES.has(data.commentStatus)) {
       status.textContent = '원문에서 최신 댓글을 확인해 주세요.';
       return;
     }
@@ -6652,9 +6656,6 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     const commentRoot = commentsSection?.querySelector(".dcbpv-comment-html");
     const commentTitle = commentsSection?.querySelector(".dcbpv-comments-title");
     if (!commentsSection || !commentRoot) return false;
-    const reload = commentsSection.querySelector('[data-act=reload]');
-    if (reload) reload.textContent = commentReads.has(data) ? '댓글만 새로고침' : '새로고침';
-
     if (commentTitle) commentTitle.textContent = data.commentTitle || "댓글";
     const scroller = overlay.querySelector('.dcbpv-scroll');
     const scrollTop = scroller?.scrollTop;
@@ -6665,7 +6666,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     // Apply ownership and timestamps to the new rows, once.
     if(composerResult&&previewComposer)applyComposerMetadata(previewComposer,composerResult,{newRows:true});
     else decoratePreviewReplyActions(overlay);
-    preparePreviewPresentation(overlay);
+    preparePreviewPresentation(refreshArticle ? overlay : commentsSection);
     const trace = activePreviewTrace;
     settlePreviewMedia(commentRoot, data.fetchedUrl || data.url, data.url, trace);
     // A pending first pass must still finish filtering the title and body.
@@ -7290,7 +7291,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
               <span class="dcbpv-thread-count"></span>
               <div class="dcbpv-comments-actions">
                 <button type="button" data-act="compose" aria-expanded="false" aria-controls="dcbpv-composer">댓글 입력창 열기</button>
-                <button type="button" data-act="reload">${commentReads.has(data) ? '댓글만 새로고침' : '새로고침'}</button>
+                <button type="button" data-act="reload">댓글만 새로고침</button>
               </div>
             </div>
             <article class="dcbpv-html dcbpv-comment-html">${commentEmptyHtml}</article>
