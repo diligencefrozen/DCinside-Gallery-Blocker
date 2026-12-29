@@ -38,7 +38,7 @@
       for (const [field, targetType] of [["word","keyword"],["id","uid"],["nick","nick"],["ip","ip"]]) {
         if (value[field] === undefined && !Object.keys(value).length) continue;
         if (typeof value[field] !== "string") { unsupportedIssue("차단 " + field + " 목록 형식이 변경되어 해당 항목을 보류했습니다: " + (range.galleryId || "전체")); continue; }
-        for (const token of value[field].split("||").filter(Boolean)) add({ kind: "block", ...range, enabled,
+        for (const token of value[field].split("||").filter(Boolean)) add({ kind: "block", ...range, enabled, nativeScopeModel:"pc-block",
           targetType, value: token, nativeTargetType: field, ...(targetType === "uid" ? { identityVerified: true } : {}) });
       }
     };
@@ -60,10 +60,15 @@
       onProgress({completed:index+1,total:jobs.length,records:records.length,galleries:galleries.size});
       if (index % 20 === 0) await new Promise(resolve => setTimeout(resolve, 0));
     }
-    if (!records.length) issue("이 브라우저의 디시 PC 저장소에서 가져올 차단·메모를 찾지 못했습니다. 다른 브라우저·프로필·기기의 기록은 포함되지 않습니다.");
-    if (galleries.size) issue("갤러리별 기록도 수집했습니다. 기존 확장의 적용 범위와 맞지 않는 항목은 아래에서 보류 사유를 표시합니다.");
+    const present = ["block_all","block_parts","user_memo"].filter(key=>snapshot.raw[key] !== null);
+    const counts = {global:0, gallery:0, memo:0};
+    for (const item of records) counts[item.kind === "memo" ? "memo" : item.scope]++;
+    const emptyReason = records.length ? "" : unsupported ? "unsupported" : present.length ? "empty" : "missing";
+    if (emptyReason === "missing") issue("선택한 창의 디시 PC 저장소에 차단·메모 항목이 없습니다. 기록을 등록한 브라우저 프로필과 창 모드를 확인하세요.");
+    if (emptyReason === "empty") issue("디시 PC 저장소를 확인했지만 저장된 차단·메모 목록이 비어 있습니다.");
+    if (emptyReason === "unsupported") issue("저장된 데이터가 있지만 읽을 수 있는 형식의 기록이 없습니다.");
     return {source:"dc-native",href:snapshot.href,records,issues,
-      coverage:{complete:unsupported===0,unsupportedGroups:unsupported,storage:"verified-record-keys",galleries:galleries.size,scope:"this-browser-pc-origin"}};
+      coverage:{counts,emptyReason,present,complete:unsupported===0,unsupportedGroups:unsupported,storage:"verified-record-keys",galleries:galleries.size,scope:"this-browser-pc-origin"}};
   }
   globalThis.DCBNativeRecords = Object.freeze({ parse });
 })();

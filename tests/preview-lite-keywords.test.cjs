@@ -52,10 +52,11 @@ for (const engine of [chromium, firefox]) {
             const first=new URLSearchParams(m.body).get('comment_page')==='1';
             const rows=first ? [
               ['21','first','Secret one <img src="/comment-image">'],
-              ['22','blocked-writer','Secret hard block'],
-              ['23','third','Secret three']
+              ['23','third','Secret three'],
+              ['22','blocked-writer','Secret hard block']
             ] : [['21','duplicate','Secret duplicate'],['','unknown','Secret missing ID'],['24','last','Visible comment']];
-            text=JSON.stringify({total_cnt:6,comments:rows.map(([no,user_id,memo])=>({no,user_id,name:user_id,memo,depth:'0'}))});
+            text=JSON.stringify({total_cnt:6,comments:rows.map(([no,user_id,memo])=>({no,user_id,name:user_id,memo,
+              depth:no==='23'?'1':'0',parent_no:no==='23'?'21':undefined}))});
             if(!first){window.sendLast=()=>cb({ok:true,status:200,text,finalUrl:m.url});return;}
           }
           cb({ok:true,status:200,text,finalUrl:m.url});
@@ -120,6 +121,21 @@ for (const engine of [chromium, firefox]) {
     assert.match(await card.textContent(),/Secret one/);
     assert.doesNotMatch(await card.textContent(),/Secret three|Secret duplicate|Secret hard block|Secret missing/);
     assert.equal(await reveal.count(),3);
+    // A slow policy check for one reply must not swallow another trusted click.
+    await page.evaluate(()=>{
+      const get=DCBRuntimeSettingsCache.get;
+      DCBRuntimeSettingsCache.get=(...args)=>{
+        DCBRuntimeSettingsCache.get=get;
+        return new Promise(resolve=>window.finishReplyCheck=()=>resolve(get(...args)));
+      };
+    });
+    await reveal.first().press('Enter');
+    await reveal.last().press('Space');
+    assert.match(await card.textContent(),/Secret missing ID/);
+    assert.doesNotMatch(await card.textContent(),/Secret three/);
+    await page.evaluate(()=>finishReplyCheck());
+    assert.match(await card.textContent(),/Secret three/);
+    assert.doesNotMatch(await card.textContent(),/Secret duplicate|Secret hard block/);
     await page.keyboard.press('Escape');
     await hover('#title');
     await tick(599);
@@ -261,6 +277,9 @@ for (const engine of [chromium, firefox]) {
     assert.equal(await card.locator('.dcb-lite-comments').getAttribute('aria-busy'),'false');
     assert.equal(await reveal.count(),1);
     assert.doesNotMatch(await card.textContent(),/secret tail/);
+    await reveal.evaluate(button=>button.scrollIntoView({block:'center'}));
+    await reveal.click();
+    assert.match(await card.textContent(),/secret tail/);
     assert.deepEqual((await reads()).slice(6),['GET','GET','POST','GET','GET','POST']);
     // Changing the setting closes the old card and discards its timer.
     const delay = seconds=>page.evaluate(value=>update('previewLiteDelay',value),seconds);

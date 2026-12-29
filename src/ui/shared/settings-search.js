@@ -115,6 +115,7 @@
     ['settingsSearchAreas','검색 영역 숨기기','화면 정리 뉴스 검색 결과 다음 추천'],
     ['settingsNotes','이용자 메모 관리','기록'],
     ['settingsDcRecords','디시 차단·메모 기록 가져오기','불러오기'],
+    ['scopedManager','갤러리별 차단 관리','갤별 차단 단어 닉네임 회원 ID IP'],
     ['settingsBackup','설정 백업과 복원','가져오기 내보내기 복구'],
     ['copyDiagnostics','진단 정보 복사','오류 문의 버그']
   ];

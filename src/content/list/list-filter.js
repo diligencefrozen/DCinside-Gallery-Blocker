@@ -427,7 +427,7 @@
     settings = {
       ...settings,
       keywordBlockEnabled: !!message.enabled,
-      blockedKeywords: Array.isArray(message.blockedKeywords) ? message.blockedKeywords : [],
+      blockedKeywords: globalThis.DCBRuntimeSettingsCache?.withGalleryKeywords?.(message.blockedKeywords) ?? message.blockedKeywords ?? [],
       keywordBlockTargets: {
         ...(settings.keywordBlockTargets || DEFAULTS.keywordBlockTargets),
         ...(message.targets || {})

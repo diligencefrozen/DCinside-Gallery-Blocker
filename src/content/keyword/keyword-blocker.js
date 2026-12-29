@@ -580,7 +580,7 @@
 
     applySettings({
       keywordBlockEnabled: message.enabled,
-      blockedKeywords: message.blockedKeywords,
+      blockedKeywords: globalThis.DCBRuntimeSettingsCache?.withGalleryKeywords?.(message.blockedKeywords) ?? message.blockedKeywords,
       keywordBlockTargets: message.targets
     });
   });

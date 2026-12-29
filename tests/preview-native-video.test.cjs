@@ -81,8 +81,8 @@ for(const [engine,type]of Object.entries({chromium,firefox}))test(engine+' nativ
   assert.equal(await video.locator('source').getAttribute('src'),mediaUrl);
   await page.evaluate(src=>document.querySelector('.dcbpv-article').insertAdjacentHTML('beforeend','<video id="dc_mv" src="'+src+'"></video><video class="dccon" src="'+src+'"></video><video data-dcbpv-animated="1" src="'+src+'"></video>'),mediaUrl);
   await page.waitForFunction(()=>document.querySelectorAll('.dcbpv-video-player').length===2);
-  assert.equal(await page.locator('video.dcbpv-dccon').evaluate(v=>!v.controls&&v.autoplay&&v.loop&&v.muted&&!v.closest('.dcbpv-video-player')),true);
-  assert.equal(await page.locator('video.dcbpv-animated-media:not(.dcbpv-dccon)').evaluate(v=>!v.controls&&v.autoplay&&v.loop&&v.muted&&!v.closest('.dcbpv-video-player')),true);
+  assert.deepEqual(await page.locator('video.dcbpv-animated-media').evaluateAll(videos=>videos.map(v=>
+    !v.controls&&!v.autoplay&&v.preload==='none'&&v.loop&&v.muted&&!v.closest('.dcbpv-video-player'))),[true,true]);
   assert.equal(await video.evaluateAll(nodes=>new Set(nodes.map(n=>n.id)).size),2,'multiple native videos receive distinct accessible targets');
   const mutations=await page.evaluate(()=>{const article=document.querySelector('.dcbpv-article'),observer=new MutationObserver(()=>{});observer.observe(article,{childList:true,subtree:true,attributes:true});for(let n=0;n<3;n++)videoTest.preparePreviewVideoControls(article,location.href);const count=observer.takeRecords().length;observer.disconnect();return count});
   assert.equal(mutations,0,'idempotent preparation avoids listener and DOM loops');
@@ -99,5 +99,36 @@ for(const [engine,type]of Object.entries({chromium,firefox}))test(engine+' nativ
   await retry.click();
   await assist.getByRole('button',{name:'재생'}).waitFor();
   assert.equal(await assist.getByRole('status').textContent(),'자동재생이 제한되었습니다. 재생을 눌러 주세요.');
-  await page.evaluate(()=>videoTest.closePreview());assert.deepEqual(errors,[]);
+  await page.evaluate(({url,src})=>{
+    videoTest.closePreview();
+    const articleHTML='<video class="dccon" src="'+src+'"></video>'+'<p>내용</p>'.repeat(80)
+      +'<video data-dcbpv-animated="1" src="'+src+'"></video>';
+    window.loopPost={url,title:'Animations',articleHTML,commentsHTML:'',counts:{}};
+    window.previewLiteEnabled=true;
+    document.body.innerHTML='<div class="gall_tit"><a href="'+url+'">Animations</a></div>';
+    chrome.runtime.sendMessage=(m,done)=>done?.({ok:true,status:200,finalUrl:url,
+      text:'<h3 class="title_subject">Animations</h3><div class="write_div">'+articleHTML+'</div><span id="comment_total_53168">0</span>'});
+  },{url:articleUrl,src:mediaUrl});
+  for(const lite of [false,true]){
+    if(lite)await page.locator('.gall_tit a').hover();
+    else await page.evaluate(()=>videoTest.renderPreview(loopPost));
+    const scroll=page.locator(lite?'.dcb-lite-body':'.dcbpv-scroll');
+    const loops=scroll.locator('video.dcbpv-animated-media');
+    await loops.nth(1).waitFor();
+    const playing=async index=>page.waitForFunction(index=>{
+      const videos=document.querySelectorAll('video.dcbpv-animated-media');
+      return videos[index]?.currentTime>0 && !videos[index].paused && videos[1-index].paused;
+    },index);
+    await playing(0);
+    assert.ok(await loops.first().evaluate(v=>v.classList.contains('dcbpv-dccon')));
+    assert.equal(await loops.nth(1).evaluate(v=>v.currentTime),0,'the offscreen loop has never started');
+    await loops.nth(1).evaluate(v=>v.scrollIntoView({block:'center'}));
+    await playing(1);
+    await scroll.evaluate(node=>node.scrollTop=0);
+    await playing(0);
+    const first=await loops.first().elementHandle();
+    await page.keyboard.press('Escape');
+    assert.ok(await first.evaluate(v=>!v.isConnected && v.paused && !v.hasAttribute('src')));
+  }
+  assert.deepEqual(errors,[]);
 });

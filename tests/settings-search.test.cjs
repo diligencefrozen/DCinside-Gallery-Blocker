@@ -29,6 +29,9 @@ test('settings search opens the original option and keyboard navigation reaches 
   assert.equal(await options.locator('.settings-search button').count(),2);
   await field.press('Escape');
   assert.equal(await field.inputValue(),'');
+  await field.fill('갤러리별 차단');
+  await field.press('Enter');
+  assert.equal(await options.evaluate(()=>document.activeElement.id),'scopedManager');
   await field.fill('<img onerror=alert(1)>');
   assert.equal(await options.locator('.settings-search img,.settings-search button').count(),0);
   assert.ok(await options.locator('.settings-search [role=status]').isVisible());

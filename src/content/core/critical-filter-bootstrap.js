@@ -338,7 +338,7 @@
       showMemberIpInfo: sync.showMemberIpInfo !== false
     };
     state.tokens = Array.isArray(data.tokens) ? data.tokens : [];
-    state.matcher = buildMatcher(state.tokens);
+    state.matcher = buildMatcher(state.tokens.concat(globalThis.DCBRuntimeSettingsCache?.galleryBlockTokens || []));
     state.memberIpSettingKnown = true;
     return true;
   }
@@ -347,6 +347,7 @@
     const generation = ++reloadGeneration;
     try {
       const stored = await chrome.storage.local.get({ [HOT_CACHE_KEY]: null });
+      await globalThis.DCBRuntimeSettingsCache?.localReady;
       if (generation !== reloadGeneration) return;
       const readyFromHotCache = applyHotRecord(stored?.[HOT_CACHE_KEY]);
 
@@ -434,5 +435,6 @@
 
   (globalThis.DCBRuntimeSettingsCache?.onChanged || chrome.storage.onChanged).addListener((changes, area) => {
     if (area === "local" && changes[HOT_CACHE_KEY]) loadState();
+    if (area === "sync" && changes.galleryBlockTokens) loadState();
   });
 })();

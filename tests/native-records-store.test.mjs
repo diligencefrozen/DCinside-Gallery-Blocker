@@ -47,6 +47,49 @@ function fixture() {
 const block = (targetType, value, extra = {}) => ({ kind: "block", source: "dc-native", scope: "global", galleryId: "", galleryType: "", enabled: true, targetType, value, ...extra });
 const memo = (value, text, extra = {}) => block("uid", value, { kind: "memo", identityVerified: true, memo: text, color: "#123abc", ...extra });
 
+test("verified PC blocks deduplicate within each scope, preserve OFF and protect edited rules during undo",async()=>{
+  const {store,data}=fixture();
+  const pc={nativeScopeModel:"pc-block",identityVerified:true};
+  const gallery={...pc,scope:"gallery",galleryId:"sample",galleryType:"unknown"};
+  const uid=block("uid","member1",gallery);
+  const nativeRecords=[uid,uid,block("nick","member1",gallery),
+    block("uid","member1",{...gallery,galleryType:"MI",enabled:false}),
+    block("uid","member1",{...gallery,galleryType:"PR"}),
+    block("keyword","globalOFF",{...pc,enabled:false}),
+    block("uid","member1",{...gallery,galleryType:"other"}),
+    block("uid","member1",{...gallery,galleryId:"*"})];
+  const result=await store.importRecords({nativeRecords});
+  assert.equal(result.scopedCount,5);
+  assert.equal(result.heldCount,2);
+  assert.equal(result.inactiveCount,2);
+  assert.deepEqual(data.sync.blockedKeywords,["기존"]);
+  assert.equal((await store.getAllTokensReadOnly()).length,0);
+  const original=data.local.dcbRecordsImportUndo.id;
+  assert.equal((await store.importRecords({nativeRecords})).scopedCount,0);
+  assert.equal(data.local.dcbRecordsImportUndo.id,original);
+  const scope="sample^MI",rule=(await store.readScoped()).get(scope)[0];
+  await store.editScoped({scope,rule,action:"toggle"});
+  await assert.rejects(store.editScoped({scope,rule,action:"delete"}),/변경/);
+  assert.equal((await store.importRecords({},true)).scopedCount,4);
+  assert.deepEqual(data.local[store.scopeIndex],[scope]);
+  assert.deepEqual(data.local[store.scopePrefix+scope],[{targetType:"uid",value:"member1",enabled:true}]);
+  assert.throws(()=>store.parseScopedBackup([["sample^bad",[rule]]]));
+  assert.throws(()=>store.parseScopedBackup([[scope,[{...rule,targetType:"ip",value:"192.0.2.1"}]]]));
+});
+
+test("reimporting global PC rules with different ON flags keeps existing rules and undo ownership",async()=>{
+  const {store,data}=fixture();
+  const pc={nativeScopeModel:"pc-block",identityVerified:true};
+  const off={...pc,enabled:false};
+  await store.importRecords({nativeRecords:[block("uid","member1",pc),block("keyword","off",off)]});
+  const id=data.local.dcbRecordsImportUndo.id;
+  const second=await store.importRecords({nativeRecords:[block("uid","member1",off),block("keyword","off",pc),block("keyword","기존",off)]});
+  assert.equal(second.scopedCount+second.keywordCount+second.blockCount+second.nativeCount,0);
+  assert.equal(data.local.dcbRecordsImportUndo.id,id);
+  assert.deepEqual(data.sync.blockedKeywords,["기존"]);
+  assert.equal((await store.readScoped()).get("*").length,1);
+});
+
 function backupFixture() {
   const state = fixture();
   const context = vm.createContext({

@@ -111,6 +111,49 @@ for (const engine of [chromium, firefox]) {
     await page.evaluate(()=>{preview.closePreview();change('keywordBlockEnabled',false);post.commentsHTML=comments(records);preview.renderPreview(post);});
     await button.waitFor();
     assert.equal(await row(41).isVisible(),false,'reopening the same cached post starts hidden');
+    await page.evaluate(()=>{
+      change('commentTools',true);
+      post.commentsHTML=comments([
+        records[0], {...records[1],depth:1,parent_no:'41'},
+        {no:'43',name:'Other',depth:1,parent_no:'41',memo:'금칙어 셋'},
+        {no:'44',name:'Other',memo:'일반 댓글'}
+      ]);
+      preview.updatePreviewComments(post);
+    });
+    const revealFor=id=>page.locator(`[data-dcbpv-native-id="${id}"] + .dcbpv-filter-note button`);
+    await page.locator('.dcbpv-order').selectOption('newest');
+    const fold=page.getByRole('checkbox',{name:'답글 접기'});
+    await fold.check();
+    assert.equal(await revealFor(42).isVisible(),false,'folded replies must not leave unresponsive buttons');
+    assert.equal(await revealFor(41).isVisible(),true);
+    await fold.uncheck();
+    await revealFor(42).click();
+    assert.ok(await row(42).isVisible(),'a matching reply can be revealed independently of its hidden parent');
+    assert.equal(await row(41).isVisible(),false);
+    assert.equal(await row(43).isVisible(),false);
+    await page.evaluate(()=>preview.updatePreviewComments(post));
+    await settled();
+    assert.ok(await row(42).isVisible(),'the same reply stays visible during a refresh');
+    await revealFor(41).click();
+    await revealFor(43).press('Enter');
+    assert.ok(await row(43).isVisible(),'a reply can also be opened after its parent');
+    await page.evaluate(()=>{
+      preview.closePreview();
+      change('keywordBlockEnabled',true);
+      change('blockedKeywords',['강제차단']);
+      change('blockedUids',['blocked']);
+      change('userBlockReplyMode','hide');
+      post.commentsHTML=comments([
+        {no:'51',name:'Author',memo:'강제차단'},
+        {no:'52',name:'Other',depth:1,parent_no:'51',memo:'금칙어 답글'},
+        {no:'53',name:'Author',user_id:'blocked',memo:'작성자 차단'},
+        {no:'54',name:'Other',depth:1,parent_no:'53',memo:'금칙어 답글'}
+      ]);
+      preview.renderPreview(post);
+    });
+    await settled();
+    assert.equal(await page.locator('.dcbpv-comments [data-dcbpv-reveal]').count(),0,'no dead controls under a hard block');
+    assert.equal(await page.locator('.dcbpv-comment-item:visible').count(),0);
     assert.deepEqual(errors,[]);
   });
 }

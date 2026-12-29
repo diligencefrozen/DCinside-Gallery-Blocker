@@ -53,12 +53,74 @@
 
   const galleryScope=globalThis.location?.hostname==='gall.dcinside.com' && location.pathname.includes('/board/')
     ? location.pathname.split('board/')[0]+(new URLSearchParams(location.search).get('id')||'') : '';
-  function effective(data){
-    const patch=galleryScope && data?.galleryProfiles && data.galleryOverrides?.[galleryScope];
+  // DC shares the bare ID between regular/minor boards and distinguishes
+  // mini/person with suffixes. Never infer the preview scope from its opener.
+  const prefix = "dcbScopedBlocksV1:";
+  function boardScope(url) {
+    if (!url) return null;
+    try {
+      const page = new URL(url,globalThis.location?.href);
+      const path = page.pathname.match(/^\/(?:(mgallery|mini|person)\/)?board\//);
+      const id = page.searchParams.get("id");
+      if (!path || page.hostname !== "gall.dcinside.com" || !id || !/^[a-z0-9_]{1,80}$/i.test(id)) return null;
+      return {
+        key:prefix + id + (path[1] === "mini" ? "^MI" : path[1] === "person" ? "^PR" : ""),
+        profile:page.pathname.split("board/")[0]+id
+      };
+    } catch { return null; }
+  }
+  const ownKey = boardScope(globalThis.location?.href)?.key;
+  const globalKey = prefix + "*";
+  const buckets = ownKey ? {[globalKey]:[],[ownKey]:[]} : {};
+  function compile(groups) {
+    const tokens = [], keywords = [];
+    for (const rules of Object.values(groups)) {
+      if (!Array.isArray(rules)) continue;
+      for (const rule of rules) {
+        if (rule?.enabled !== true || !rule.value || typeof rule.value !== "string") continue;
+        if (rule.targetType === "keyword") keywords.push(rule.value);
+        else if (rule.targetType === "nick") tokens.push("nick-exact:" + rule.value);
+        else if (["ip","uid"].includes(rule.targetType)) tokens.push(rule.value);
+      }
+    }
+    return {tokens,keywords};
+  }
+  let rules = compile({});
+  const withGalleryKeywords = (words, group = rules) => group.keywords.length
+    ? [...new Set([...(Array.isArray(words) ? words : []),...group.keywords])] : words;
+  function updateBuckets(changes) {
+    const diff = {};
+    if (!changes || !Object.keys(buckets).some(key=>changes[key])) return diff;
+    for (const key of Object.keys(buckets)) if (changes[key]) buckets[key] = changes[key].newValue || [];
+    const old = rules;
+    rules = compile(buckets);
+    if (JSON.stringify(old.tokens) !== JSON.stringify(rules.tokens))
+      diff.galleryBlockTokens = {oldValue:old.tokens,newValue:rules.tokens};
+    if (JSON.stringify(old.keywords) !== JSON.stringify(rules.keywords))
+      diff.blockedKeywords = {oldValue:state?.blockedKeywords,newValue:state?.blockedKeywords};
+    return diff;
+  }
+  async function getForPost(keys,url) {
+    await ready;
+    await waitForBatch();
+    const {key,profile} = boardScope(url) || {};
+    const group = key === ownKey ? rules : compile(key ? await api.storage.local.get([globalKey,key]) : {});
+    return {...select(keys,group,profile),galleryBlockTokens:group.tokens.slice()};
+  }
+  function affectsPost(changes,url) {
+    const key = boardScope(url)?.key;
+    return !!(key && (changes[globalKey] || changes[key]));
+  }
+  function effective(data,profile = galleryScope){
+    const patch=profile && data?.galleryProfiles && data.galleryOverrides?.[profile];
     return patch ? {...data,...patch} : data;
   }
   // Keep the shared mirror unmodified. Reconcile masked settings once per batch.
-  function scopedChanges(changes,area){
+  function scopedChanges(changes,area,previousRules = rules){
+    if (area === "sync" && changes.blockedKeywords && (previousRules.keywords.length || rules.keywords.length)) {
+      const {oldValue,newValue} = changes.blockedKeywords;
+      changes = {...changes,blockedKeywords:{oldValue:withGalleryKeywords(oldValue,previousRules),newValue:withGalleryKeywords(newValue)}};
+    }
     if(area!=='sync' || !galleryScope || !state || (!state.galleryProfiles && !changes.galleryProfiles)) return changes;
     const before={...state};
     for(const [key,change] of Object.entries(changes)) before[key]=change.oldValue;
@@ -71,8 +133,12 @@
     return result;
   }
 
-  function select(keys) {
-    const data = effective(state) || {};
+  function select(keys,group = rules,profile = galleryScope) {
+    let data = effective(state,profile) || {};
+    if (group.keywords.length && (keys == null || keys === "blockedKeywords" ||
+        (Array.isArray(keys) ? keys.includes("blockedKeywords") : Object.hasOwn(keys,"blockedKeywords")))) {
+      data = {...data,blockedKeywords:withGalleryKeywords(data.blockedKeywords,group)};
+    }
     if (keys == null) return clone(data);
     if (typeof keys === "string") return { [keys]: clone(data[keys]) };
     if (Array.isArray(keys)) {
@@ -152,8 +218,8 @@
     else setTimeout(reconcile, 0);
   }
 
-  function notify(changes, area) {
-    changes=scopedChanges(changes,area);
+  function notify(changes, area, previousRules) {
+    changes=scopedChanges(changes,area,previousRules);
     if (!Object.keys(changes).length) return;
     for (const [listener, entry] of listeners) {
       if (entry.scheduled) { mergeInto(entry.pending, changes, area); continue; }
@@ -164,7 +230,10 @@
   function finishBatch(epoch) {
     committedEpoch = epoch;
     applyingEpoch = null;
-    const batches = [...pendingChanges].map(([area,changes])=>[area,scopedChanges(changes,area)]);
+    const previousRules = rules;
+    const scopeDiff = updateBuckets(pendingChanges.get("local"));
+    if (Object.keys(scopeDiff).length) mergeChanges(scopeDiff,"sync");
+    const batches = [...pendingChanges].map(([area,changes])=>[area,scopedChanges(changes,area,previousRules)]);
     pendingChanges.clear();
     batchWaiters.splice(0).forEach((resolve) => resolve());
     // Each feature reconciles once per storage area, on a separate browser task.
@@ -247,6 +316,10 @@
     }
     const visibleChanges = { ...changes };
     delete visibleChanges[BATCH_KEY];
+    if (area === "local") {
+      const previousRules = rules;
+      notify(updateBuckets(visibleChanges),"sync",previousRules);
+    }
     notify(visibleChanges, area);
   }
 
@@ -254,10 +327,12 @@
     return applyingEpoch ? new Promise((resolve) => batchWaiters.push(resolve)) : Promise.resolve();
   }
 
-  async function load() {
+  async function loadLocal() {
     if (api?.storage?.local) {
       try {
-        const stored = await api.storage.local.get({ [HOT_KEY]: null, [BATCH_KEY]: null });
+        const stored = await api.storage.local.get({ [HOT_KEY]: null, [BATCH_KEY]: null, ...buckets });
+        for (const key of Object.keys(buckets)) buckets[key] = stored[key] || [];
+        rules = compile(buckets);
         const marker = stored?.[BATCH_KEY];
         if (marker?.phase === "committed") committedEpoch = marker.epoch;
         if (marker?.phase === "applying") {
@@ -265,10 +340,14 @@
           // Wake an interrupted MV3 worker; recovery serializes with live imports.
           try { Promise.resolve(api.runtime.sendMessage({ type: "dcb.settingsBatch.recover" })).catch(() => {}); } catch (_) {}
         }
-        if (acceptHot(stored?.[HOT_KEY])) return state;
+        return acceptHot(stored?.[HOT_KEY]);
       } catch (_) {}
     }
+    return false;
+  }
 
+  async function load() {
+    if (await localReady) return state;
     // Cold recovery only. Once written, later navigations use local snapshot.
     if (api?.storage?.sync) {
       try {
@@ -293,6 +372,8 @@
     if (!initialized) startupEvents.push([changes, area]);
     else receiveChanges(changes, area);
   });
+  // Critical filtering only needs local rules and must not wait for cold sync.
+  const localReady = loadLocal();
   const ready = load().then(() => {
     initialized = true;
     startupEvents.splice(0).forEach(([changes, area]) => receiveChanges(changes, area));
@@ -340,7 +421,10 @@
     HOT_KEY,
     VERSION,
     ready,
+    localReady,
     get,
+    getForPost, affectsPost, withGalleryKeywords,
+    get galleryBlockTokens() { return rules.tokens.slice(); },
     peek,
     onChanged: Object.freeze({
       addListener(listener) {

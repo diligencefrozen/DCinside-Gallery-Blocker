@@ -20,12 +20,34 @@ async function setup(type,t){
 for(const [name,type]of Object.entries({chromium,firefox}))test(name+' native format selection automatically reads all scopes, confirms merge and keeps undo',async t=>{
   const page=await setup(type,t);await page.locator('#memoImportFormat').selectOption('native');await page.waitForFunction(()=>document.querySelector('#recordsNativeProgress').value===100&&!document.querySelector('#recordsNativeAuto').disabled);
   assert.equal(await page.evaluate(()=>queries),0);assert.equal(await page.evaluate(()=>injections),1);assert.deepEqual(await page.evaluate(()=>created),[{url:bridge,active:false,windowId:1}]);assert.deepEqual(await page.evaluate(()=>removed),[1]);
-  assert.doesNotMatch(await page.locator('#settingsDcRecords').innerText(),/목록 창 열기|디시 페이지로 이동|설정 → 차단 설정/);assert.match(await page.locator('#officialMemoPreview').innerText(),/보류 1건.*충돌 1건/);
+  assert.doesNotMatch(await page.locator('#settingsDcRecords').innerText(),/목록 창 열기|디시 페이지로 이동|설정 → 차단 설정/);assert.match(await page.locator('#officialMemoPreview').innerText(),/보류 0건.*충돌 1건.*OFF 1건/);
   assert.deepEqual(await page.evaluate(()=>getUserMemos()),{'uid:memoowner':{memo:'기존 메모',color:'#999999'}});assert.equal(await page.locator('#officialMemoApply').isDisabled(),true);
   await page.locator('#recordsConfirm').check();await page.locator('#officialMemoApply').click();await page.waitForFunction(()=>!document.querySelector('#officialMemoUndo').hidden&&!document.querySelector('#officialMemoUndo').disabled);
   const state=await page.evaluate(async()=>({tokens:await getStoredUidList(),...memory}));assert.deepEqual(new Set(state.tokens),new Set(['nativefixture','nick-exact:검토닉','192.0']));assert.deepEqual(state.sync.blockedKeywords,['금지 단어']);assert.equal(state.local.userMemos['uid:memoowner'].memo,'기존 메모');assert.equal(state.local.userMemos['gallery:fixture:uid:memoowner'].memo,'갤 메모');assert.equal(state.sync.userBlockEnabled,false);assert.equal(state.sync.keywordBlockEnabled,false);
+  assert.equal(state.local['dcbScopedBlocksV1:fixture'][0].enabled,false);
   const journalId=state.local.dcbRecordsImportUndo.id;await page.locator('#recordsNativeRetry').click();await page.waitForFunction(()=>document.querySelector('#recordsNativeProgress').value===100&&!document.querySelector('#recordsNativeAuto').disabled);await page.locator('#recordsConfirm').check();await page.locator('#officialMemoApply').click();await page.waitForFunction(()=>document.querySelector('#officialMemoPreview').textContent.includes('가져옴'));assert.equal(await page.evaluate(()=>memory.local.dcbRecordsImportUndo.id),journalId);
   await page.locator('#officialMemoUndo').click();await page.waitForFunction(()=>document.querySelector('#officialMemoUndo').hidden);assert.deepEqual(await page.evaluate(()=>getStoredUidList()),[]);assert.equal((await page.evaluate(()=>getUserMemos()))['gallery:fixture:uid:memoowner'],undefined);await page.setViewportSize({width:420,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+});
+for(const [name,type]of Object.entries({chromium,firefox}))test(name+' distinguishes missing storage, empty lists, unsupported formats and held rows on retry',async t=>{
+  const page=await setup(type,t);
+  await page.locator('#recordsNativeAuto').click();
+  const done=()=>page.waitForFunction(()=>document.querySelector('#recordsNativeProgress').value===100&&!document.querySelector('#recordsNativeAuto').disabled);
+  await done();
+  await page.locator('#recordsConfirm').check();
+  for(const [parts,message] of [[null,/브라우저 프로필/],['{}',/목록이 비어/],['{"other":false}',/읽을 수 있는 형식/],
+    [JSON.stringify({fixture:{on:1,ip:'192.0.2.1',id:'',nick:'',word:''}}),/모두 보류/]]){
+    await page.evaluate(parts=>{window.nativeRaw={block_all:null,block_parts:parts,user_memo:null};},parts);
+    await page.locator('#recordsNativeRetry').click();
+    await done();
+    assert.match(await page.locator('#officialMemoPreview').innerText(),message);
+    assert.ok(await page.locator('#officialMemoApply').isDisabled());
+    if(!parts?.includes('192.0')){
+      assert.match(await page.locator('#recordsNativeProgressText').innerText(),/0건/);
+      assert.ok(await page.locator('#recordsSelection').isHidden());
+      assert.equal(await page.locator('#recordsScopes input').count(),0);
+    }
+  }
+  assert.equal(await page.evaluate(()=>memory.local.dcbRecordsImportUndo),undefined);
 });
 for(const [name,type]of Object.entries({chromium,firefox}))test(name+' failed native read retries automatically without asking users to open a site modal',async t=>{
   const page=await setup(type,t);await page.evaluate(()=>readMode='malformed');await page.locator('#recordsNativeAuto').click();await page.waitForFunction(()=>!document.querySelector('#recordsNativeAuto').disabled);assert.match(await page.locator('#recordsNativeProgressText').innerText(),/불러오기 실패/);assert.doesNotMatch(await page.locator('#settingsDcRecords').innerText(),/목록 창|페이지로 이동/);assert.equal(await page.locator('#officialMemoApply').isDisabled(),true);

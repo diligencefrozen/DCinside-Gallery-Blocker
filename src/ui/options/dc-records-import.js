@@ -7,6 +7,31 @@
   const scopeChoice = el("recordsScope"), reset = el("recordsReset");
   const nativeContext = el("recordsNativeContext"), contextHelp = el("recordsNativeContextHelp");
   const nativeControls = ["recordsNativeAuto", "recordsNativeRetry"].map(el);
+  const selection = el("recordsSelection");
+  const typeNames = { keyword:"차단 단어", uid:"회원 ID", id:"식별 코드", nick:"닉네임", ip:"IP", memo:"메모" };
+  const groupId = record => record.scope === "global" ? "*" : record.galleryId +
+    (["MI","PR"].includes(record.galleryType) ? "^"+record.galleryType : "");
+  const itemType = record => record.kind === "memo" ? "memo" : record.targetType;
+  function buildSelection(records) {
+    for (const [id,identify] of [["recordsScopes",groupId],["recordsTypes",itemType]]) {
+      const counts = new Map();
+      for (const record of records) {
+        const key = identify(record);
+        counts.set(key,(counts.get(key)||0)+1);
+      }
+      const fragment = document.createDocumentFragment();
+      for (const [key,count] of counts) {
+        const label = document.createElement("label"), box = document.createElement("input");
+        box.type = "checkbox"; box.value = key; box.checked = true; box.disabled = busy;
+        const name = id === "recordsTypes" ? typeNames[key] : key === "*" ? "전체 갤러리" : key.replace(/\^MI$/," (미니)").replace(/\^PR$/," (인물)");
+        label.append(box,name+" ("+count+"건)");
+        fragment.append(label);
+      }
+      el(id).replaceChildren(fragment);
+    }
+    selection.hidden = !records.length;
+  }
+  const checked = id => new Set([...el(id).querySelectorAll("input:checked")].map(box=>box.value));
   let revision = 0, pending, labels = [], offset = 0, busy = false, inputTimer;
   let nativeSource = null;
   let autoCancelled = false, autoTabId = null, autoWindowId = null;
@@ -35,7 +60,7 @@
   }
 
   function updateButtons() {
-    const hasBlocks = pending && (pending.blocks.length || pending.keywords?.length);
+    const hasBlocks = pending && (pending.blocks.length || pending.keywords?.length || pending.scopedCount);
     apply.disabled = busy || !pending || !(pending.entries.size || hasBlocks) || (hasBlocks && !confirm.checked);
     undo.disabled = busy;
   }
@@ -62,6 +87,12 @@
     offset = 0;
     nextPage();
     updateButtons();
+    if (!nativeSource) {
+      selection.hidden = true;
+      el("recordsCoverage").textContent = "";
+      el("recordsScopes").replaceChildren();
+      el("recordsTypes").replaceChildren();
+    }
     status.textContent = "목록을 붙여넣거나 파일을 선택하면 분류 결과가 여기에 표시됩니다.";
     try {
       if (format.value === "native") {
@@ -102,47 +133,69 @@
   }
 
   async function previewNative(version) {
-    const plan = DCBUserBlockStore.planNativeRecords(nativeSource.records);
-    const [memos, tokens, keywordData] = await Promise.all([
-      getUserMemos(), getStoredUidList(), chrome.storage.sync.get({ blockedKeywords: [] })
+    const scopes = checked("recordsScopes"), types = checked("recordsTypes");
+    const records = nativeSource.records.filter(record=>scopes.has(groupId(record)) && types.has(itemType(record)));
+    const plan = DCBUserBlockStore.planNativeRecords(records);
+    const [memos, tokens, keywordData, buckets] = await Promise.all([
+      getUserMemos(), getStoredUidList(), chrome.storage.sync.get({ blockedKeywords: [], keywordBlockEnabled:false, userBlockEnabled:true }),
+      DCBUserBlockStore.readScoped([...new Set(["*",...plan.scoped.map(row=>row.scopeKey)])])
     ]);
     if (revision !== version) return;
+    DCBUserBlockStore.reconcileGlobalBlocks(plan,buckets.get("*"),tokens,keywordData.blockedKeywords);
+    const scoped = new Map([...buckets].map(([key,rules])=>[key,new Set(rules.map(DCBUserBlockStore.scopedId))]));
     const stored = new Set(tokens.map(DCBUserBlockStore.makeBlockKey));
-    const keywords = new Set(keywordData.blockedKeywords.map(value => String(value).normalize("NFKC").toLowerCase()));
+    const keywordId = value => DCBUserBlockStore.scopedId({targetType:"keyword",value});
+    const keywords = new Set(keywordData.blockedKeywords.map(keywordId));
     let conflicts = 0, duplicates = plan.duplicates;
-    const typeNames = { keyword: "차단 단어", uid: "회원 식별자", id: "식별 코드", nick: "닉네임", ip: "IP" };
-    const galleryTypes = {G:"일반",M:"마이너",MI:"미니",PR:"인물"};
+    const galleryTypes = {G:"일반",M:"마이너",MI:"미니",PR:"인물",unknown:"일반·마이너"};
+    let applicable = 0;
     for (const row of plan.rows) {
       const record = row.record;
       let exists = false, conflict = false;
       if (row.status === "applicable") {
-        if (record.kind === "memo") {
+        if (row.rule) exists = scoped.get(row.scopeKey).has(DCBUserBlockStore.scopedId(row.rule));
+        else if (record.kind === "memo") {
           const key = row.memoKey;
           if (Object.hasOwn(memos, key)) {
             conflict = memos[key]?.memo !== record.memo || memos[key]?.color !== record.color;
             exists = !conflict;
           }
-        } else if (record.targetType === "keyword") exists = keywords.has(row.keyword.normalize("NFKC").toLowerCase());
+        } else if (record.targetType === "keyword") exists = keywords.has(keywordId(row.keyword));
         else exists = stored.has(DCBUserBlockStore.makeBlockKey(row.token));
       }
       if (exists) duplicates++;
+      if (row.status === "applicable" && !exists && !conflict) applicable++;
       if (conflict) conflicts++;
       if (row.status === "duplicate" && row.reason.includes("충돌")) conflicts++;
       labels.push([
-        record.scope === "gallery" ? "갤러리: " + record.galleryId + " (" + (galleryTypes[record.galleryType] || "종류 미확인") + ")" : record.scope === "global" ? "모든 갤러리" : "범위 미확인",
+        record.scope === "gallery" ? "갤러리: " + record.galleryId + (record.kind === "memo" ? "" : " (" + (galleryTypes[record.galleryType] || "종류 미확인") + ")") : record.scope === "global" ? "모든 갤러리" : "범위 미확인",
         record.kind === "memo" ? "메모" : "차단", typeNames[record.targetType] || "유형 미확인", record.value,
         record.memo, record.color, record.enabled === true ? "디시 ON" : record.enabled === false ? "디시 OFF" : "상태 미확인",
-        row.status === "held" ? "보류: " + row.reason : row.status === "duplicate" ? "중복: " + row.reason : conflict ? "충돌 · 기본 유지" : exists ? "기존 중복" : "적용 가능"
+        row.status === "held" ? "보류: " + row.reason : row.status === "duplicate" ? "중복: " + row.reason : conflict ? "충돌 · 기본 유지" : exists ? "기존 중복" : row.rule?.enabled === false ? "비활성으로 저장" : "적용 가능"
       ].filter(Boolean).join(" · "));
     }
     labels.push(...(nativeSource.issues || []).map(issue => "수집 참고 · " + (typeof issue === "string" ? issue : issue.message || issue.reason || JSON.stringify(issue))));
     offset = 0;
     nextPage();
-    const applicable = plan.rows.filter(row => row.status === "applicable").length;
+    const inactive = plan.scoped.filter(row=>!row.rule.enabled).length;
+    const {counts,present,emptyReason} = nativeSource.coverage;
+    const notes = ["원본 전체 차단 "+counts.global+"건 · 갤러리별 차단 "+counts.gallery+"건 · 메모 "+counts.memo+"건"];
+    if (!present.includes("block_parts")) notes.push("선택한 창에 갤러리별 차단 저장 항목이 없습니다.");
+    const warnings = [];
+    if (!keywordData.keywordBlockEnabled && (plan.keywords.length || plan.scoped.some(row=>row.rule.enabled && row.rule.targetType==="keyword")))
+      warnings.push("저장한 단어는 키워드 차단을 켜면 적용됩니다.");
+    if (!keywordData.userBlockEnabled && (plan.tokens.length || plan.scoped.some(row=>row.rule.enabled && row.rule.targetType!=="keyword")))
+      warnings.push("저장한 이용자 규칙은 사용자 차단을 켜면 적용됩니다.");
+    el("recordsCoverage").textContent = notes.concat(warnings).join(" ");
     status.textContent = (nativeSource.sourceContextLabel ? nativeSource.sourceContextLabel + " 기록 · " : "") + "적용 가능 " + applicable + "건 · 보류 " + plan.held.length + "건 · 충돌 " + conflicts + "건 · 중복 " + duplicates +
-      "건 · 메모 " + plan.memos.length + "건 · 이용자 차단 " + plan.tokens.length + "건 · 차단 단어 " + plan.keywords.length + "건";
-    el("recordsConfirmLabel").hidden = !(plan.tokens.length || plan.keywords.length);
-    pending = { entries: new Map(plan.memos), blocks: plan.tokens, keywords: plan.keywords, nativeRecords: nativeSource.records };
+      "건 · 메모 " + plan.memos.length + "건 · 전체 이용자 차단 " + plan.tokens.length + "건 · 전체 차단 단어 " + plan.keywords.length +
+      "건 · 범위별 차단 " + plan.scoped.length + "건 (OFF " + inactive + "건)";
+    if (emptyReason) status.textContent = nativeSource.issues.at(-1).message;
+    else if (!records.length) status.textContent = "선택한 기록이 없습니다. 가져올 갤러리와 항목을 선택하세요.";
+    else if (duplicates === records.length) status.textContent += " · 선택한 기록이 모두 이미 등록되어 있습니다.";
+    else if (plan.held.length === records.length) status.textContent += " · 선택한 항목이 모두 보류되었습니다. 아래에서 사유를 확인하세요.";
+    el("recordsConfirmLabel").hidden = !(plan.tokens.length || plan.keywords.length || plan.scoped.length);
+    pending = { entries: new Map(plan.memos), blocks: plan.tokens, keywords: plan.keywords, scopedCount:plan.scoped.length, nativeRecords: records, warnings };
     updateButtons();
   }
 
@@ -199,12 +252,16 @@
       collected.sourceContextLabel = sourceContext.label;
       step(90, "중복·충돌과 적용 범위를 확인하고 있습니다…");
       nativeSource = collected;
+      buildSelection(collected.records);
       await preview();
       if (!pending) throw Error("미리보기를 만들지 못했습니다. 기존 기록 상태를 확인한 뒤 다시 불러오세요.");
-      step(100, "불러오기 완료 · " + sourceContext.label + " 기록 · 갤러리 " + collected.coverage.galleries + "개 · 기록 " + collected.records.length + "건. " +
+      if (!collected.records.length) step(100,"가져올 기록 0건 · "+status.textContent+" 같은 프로필의 디시 PC 웹에서 목록을 확인하거나 백업·붙여넣기를 이용하세요.");
+      else step(100, "불러오기 완료 · " + sourceContext.label + " 기록 · 갤러리 " + collected.coverage.galleries + "개 · 기록 " + collected.records.length + "건. " +
         (collected.coverage.complete ? "" : "일부 범위의 구조를 확인하지 못했습니다. ") + "아래 미리보기와 보류 사유를 확인해 주세요.");
     } catch (error) {
       nativeSource = null; pending = null;
+      selection.hidden = true;
+      labels = []; offset = 0; nextPage();
       label.textContent = error.message === "IMPORT_CANCELLED" ? "불러오기를 중지했습니다. 기존 기록은 유지됩니다." : "불러오기 실패 · " + error.message + " · 공식 메모 백업 또는 목록 붙여넣기도 이용할 수 있습니다.";
       status.textContent = label.textContent;
     } finally {
@@ -215,6 +272,7 @@
     }
   }
   function setControlsDisabled(value) {
+    selection.querySelectorAll("input,button").forEach(control=>{control.disabled=value;});
     [file, format, kind, scope, scopeChoice, paste, replace, confirm, reset, nativeContext, ...nativeControls].forEach(control => { control.disabled = value; });
   }
 
@@ -225,6 +283,7 @@
     updateButtons();
     try {
       const reviewLabels = pending?.nativeRecords ? labels.filter(label => label.includes("보류:") || label.startsWith("수집 참고")) : [];
+      const warnings = pending?.warnings || [];
       let payload = {};
       if (!revert) {
         payload = pending.nativeRecords ? { nativeRecords: pending.nativeRecords, replace: replace.checked }
@@ -232,12 +291,17 @@
       }
       const result = await sendUserBlockMutation(revert ? "dcb.recordsUndo" : "dcb.recordsImport", payload);
       if (!result?.ok) throw Error(result?.message || "저장 실패");
-      if (revert || result.blockCount || result.memoCount || result.keywordCount || result.nativeCount) undo.hidden = revert;
+      if (revert || result.blockCount || result.memoCount || result.keywordCount || result.nativeCount || result.scopedCount) undo.hidden = revert;
       paste.value = file.value = "";
       nativeSource = null;
+      el("recordsNativeProgressField").hidden = true;
       await preview();
-      status.textContent = "메모 " + result.memoCount + "건 · 차단 " + result.blockCount + "건 " + (revert ? "취소됨" : "가져옴");
+      const total = result.memoCount + result.blockCount + (result.keywordCount || 0) + (result.scopedCount || 0);
+      status.textContent = "총 " + total + "건 " + (revert ? "취소됨" : "가져옴") + " · 메모 " + result.memoCount + "건 · 전체 차단 " + result.blockCount + "건";
       if (result.keywordCount) status.textContent += " · 차단 단어 " + result.keywordCount + "건";
+      if (result.scopedCount) status.textContent += " · 범위별 차단 " + result.scopedCount + "건" + (result.inactiveCount ? " (OFF "+result.inactiveCount+"건)" : "");
+      if (!total && !revert) status.textContent += " · 새로 추가된 항목이 없습니다. 기존 중복·충돌 항목은 유지됩니다.";
+      if (total && !revert && warnings.length) status.textContent += " " + warnings.join(" ");
       if (!revert && reviewLabels.length) { labels = reviewLabels; offset = 0; nextPage(); status.textContent += " · 보류·수집 참고는 아래에 남겨 두었습니다."; }
       await renderMemoList();
       refreshUidList();
@@ -253,6 +317,12 @@
   for (const control of [kind, scopeChoice]) control.addEventListener("change", preview);
   reset.onclick = () => {paste.value = file.value = ""; nativeSource = null; el("recordsNativeProgressField").hidden = true; void preview();};
   el("recordsNativeAuto").onclick = autoImportNative;
+  selection.onchange = () => { if (!busy) void preview(); };
+  for (const id of ["recordsSelectAll","recordsSelectNone"]) el(id).onclick = () => {
+    if (busy) return;
+    selection.querySelectorAll("input").forEach(box=>{box.checked=id==="recordsSelectAll";});
+    void preview();
+  };
   el("recordsNativeRetry").onclick = autoImportNative;
   el("recordsNativeCancel").onclick = () => { autoCancelled = true; el("recordsNativeProgressText").textContent = "불러오기를 중지하는 중입니다…"; };
   window.addEventListener("pagehide", () => {

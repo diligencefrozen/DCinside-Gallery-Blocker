@@ -23,8 +23,9 @@
 | ON 전역 이용자 차단·단어 | 기존 로컬 v2/키워드 경로에 병합 |
 | 전역 메모 | 기존 메모 키에 본문·색상 보존 |
 | 자동 수집한 갤러리별 메모 | 원래 갤러리 ID 범위 유지 |
-| 갤러리별 차단 | 보류. 전역으로 승격하지 않음 |
-| OFF/상태 미확인 차단, 불확실한 식별자, 지원하지 않는 IP 범위 | 사유 표시 및 보류 |
+| 디시 PC 갤러리별 차단 | 일반·마이너는 갤러리 ID, 미니는 `^MI`, 인물은 `^PR` 접미부로 구분해 저장 |
+| OFF 차단 | 비활성으로 저장. 갤러리별 차단 관리에서 개별 전환 가능 |
+| 상태·범위 미확인 차단, 불확실한 식별자, 지원하지 않는 IP 범위 | 사유 표시 및 보류 |
 
 갤러리별 메모는 사이트 자체가 `userMemoData[galleryId]`로 구분하고 별도 갤러리 종류를 저장하지 않는다. 자동 수집은 이 검증된 모델을 `nativeScopeModel:'gallery-id'`로 표시하고 기존 `gallery:<id>:uid/ip:<value>` 키에 저장한다. 미확인 DOM에서 가져온 종류별 메모를 같은 범위로 임의 확정하는 것은 허용하지 않는다. 닉네임을 UID로 바꾸거나 IP 범위를 늘리지 않는다. 필터 ON/OFF는 유지한다.
 
@@ -64,6 +65,6 @@ node --test --test-concurrency=1 tests/records-installed.test.cjs
 
 전체 로그는 `test-results/native-auto/full-browser.log`, 자동 미리보기는 `test-results/native-auto/preview.png`, 상단 이동 화면은 `test-results/site-scroll-top/`에 있다.
 
-자동 수집은 **현재 브라우저 프로필의 HTTPS 디시 PC 저장소** 대상이다. 다른 브라우저·프로필·기기·HTTP 출처·공식 앱에만 있는 기록이나 서버 계정의 전체 목록 조회를 보장하지 않는다. 실제 데이터가 등록된 사용자 로그인 프로필 검증은 남아 있으며, 사이트 저장 형식 변경 시 안전하게 중지하거나 보류한다. 갤러리별 차단 적용은 아직 지원하지 않으며, 확장→사이트 기록 쓰기와 실시간 동기화는 구현하지 않았다. 디시 자체 외부 링크 경고 강제 OFF는 앞선 구현을 유지하고 브라우저 보안 설정은 변경하지 않는다.
+자동 수집은 **현재 브라우저 프로필의 HTTPS 디시 PC 저장소** 대상이다. 다른 브라우저·프로필·기기·HTTP 출처·공식 앱에만 있는 기록이나 서버 계정의 전체 목록 조회를 보장하지 않는다. 0건이면 저장 항목 없음, 빈 목록, 지원하지 않는 형식을 구분해 안내한다. 실제 데이터가 등록된 사용자 로그인 프로필 검증은 남아 있으며, 사이트 저장 형식 변경 시 안전하게 중지하거나 보류한다. 갤러리별 차단은 확장 내부에 저장하고 디시 원본에 쓰거나 실시간 동기화하지 않는다. 디시 자체 외부 링크 경고 강제 OFF는 앞선 구현을 유지하고 브라우저 보안 설정은 변경하지 않는다.
 
 추가 확장 권한은 없다. 변경 소스: `src/content/dc-native-records-auto.js`, `src/shared/dc-native-records.js`, `src/content/dc-native-records-collector.js`, `src/ui/options/dc-records-import.js`, `src/ui/options/options.html`, `src/shared/storage/user-block-store.js`, `src/content/tools/scroll-top.js`, `manifest.json`. 관련 테스트와 README·개인정보 안내·릴리스 노트도 갱신했다.

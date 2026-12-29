@@ -21,6 +21,18 @@ async function reviewBackup(input) {
   if (tokens !== null) {
     add('사용자 차단',{area:'users',before:tokens.sort(),incoming:DCBUserBlockStore.normalizeList(input.blockedUids).sort()});
   }
+  const store = DCBUserBlockStore;
+  if (input.scopedBlocks) {
+    const index = (await chrome.storage.local.get(store.scopeIndex))[store.scopeIndex];
+    const ids = [...new Set([...(index || []), ...input.scopedBlocks.keys()])];
+    const current = await chrome.storage.local.get(ids.map(id=>store.scopePrefix+id));
+    const group = '갤러리별 차단과 전체 OFF 기록';
+    add(group,{area:'local',key:store.scopeIndex,before:index,incoming:[...input.scopedBlocks.keys()].sort(),index:true});
+    for (const id of ids) {
+      const key = store.scopePrefix+id;
+      add(group,{area:'local',key,before:current[key],incoming:input.scopedBlocks.get(id)||[],scoped:true});
+    }
+  }
   for (const area of ['sync','local']) {
     const stored = area === 'sync' ? sync : local;
     for (const [key,incoming] of Object.entries(input[area])) {
@@ -34,7 +46,7 @@ async function reviewBackup(input) {
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.checked = true;
-    const size = items.reduce((n,item) => n + (item.area === 'users' || lists.has(item.key)
+    const size = items.reduce((n,item) => n + (item.index ? 0 : item.scoped || item.area === 'users' || lists.has(item.key)
       ? item.incoming.length : item.key === 'userMemos' ? Object.keys(item.incoming).length : 1),0);
     label.append(checkbox,group+' ('+size+'개)');
     groups.append(label);
@@ -49,7 +61,7 @@ async function reviewBackup(input) {
     let conflicts = 0, changes = 0, additions = 0, removals = 0;
     for (const {checkbox,items} of controls) {
       if (!checkbox.checked) continue;
-      for (const {area,key,before,incoming} of items) {
+      for (const {area,key,before,incoming,index,scoped} of items) {
         let next = incoming;
         // The position and both clocks form a single preference.
         if (!replace && (key === QUICK_BLOCK_POSITION_KEY || key === QUICK_BLOCK_POSITION_SAVED_AT_KEY)
@@ -57,7 +69,22 @@ async function reviewBackup(input) {
           if (!backupValueEqual(before,incoming)) conflicts++;
           continue;
         }
-        if (area === 'users' || lists.has(key)) {
+        if (index) {
+          if (!replace) next = [...new Set([...(before||[]),...incoming])].sort();
+          if (!next.length && !before) continue;
+        } else if (scoped) {
+          const previous = new Map((before || []).map(rule=>[store.scopedId(rule),rule]));
+          const merged = new Map(incoming.map(rule=>[store.scopedId(rule),rule]));
+          for (const [id,rule] of merged) {
+            if (!previous.has(id)) additions++;
+            else if (previous.get(id).enabled !== rule.enabled) conflicts++;
+          }
+          for (const [id,rule] of previous) {
+            if (!replace) merged.set(id,rule);
+            else if (!merged.has(id)) removals++;
+          }
+          next = [...merged.values()];
+        } else if (area === 'users' || lists.has(key)) {
           const previous = Array.isArray(before) ? before : [];
           next = area === 'users' ? DCBUserBlockStore.normalizeList(replace ? incoming : previous.concat(incoming)).sort()
             : [...new Set(replace ? incoming : previous.concat(incoming))];

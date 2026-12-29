@@ -129,6 +129,53 @@ test('a sync change during the local commit is mirrored once without replaying u
   assert.equal(fixture.committedBatchSettings,null);
 });
 
+test('gallery blocks read only the requested scopes and keep global, live and batched changes separate',async()=>{
+  const location=new URL('https://gall.dcinside.com/board/lists/?id=alpha');
+  const global='dcbScopedBlocksV1:*', key='dcbScopedBlocksV1:alpha', mini=key+'^MI';
+  const words=value=>[{targetType:'keyword',value,enabled:true}];
+  const data={blockedKeywords:['all'],galleryProfiles:true,keywordBlockEnabled:true,
+    galleryOverrides:{'/mini/alpha':{keywordBlockEnabled:false}}};
+  const local={dcbRuntimeSettingsHotCacheV1:{version:1,data},[global]:words('restored'),[key]:words('board'),[mini]:words('mini')};
+  const reads=[],events=[];
+  let receive;
+  const runtime={URL,location,URLSearchParams,setTimeout,structuredClone,console,chrome:{
+    storage:{local:{get:async keys=>{
+      const requested=Array.isArray(keys)?keys:Object.keys(keys);
+      reads.push(requested);
+      return Object.fromEntries(requested.map(k=>[k,structuredClone(local[k])]));
+    }},onChanged:{addListener:fn=>receive=fn}},runtime:{onMessage:{addListener(){}}}
+  }};
+  vm.runInNewContext(source,runtime);
+  vm.runInNewContext(read('src/shared/runtime-settings-cache.js'),runtime);
+  const cache=runtime.DCBRuntimeSettingsCache;
+  const settings=await cache.get(null);
+  assert.deepEqual(settings.blockedKeywords,['all','restored','board']);
+  assert.equal(reads.length,1);
+  assert.ok(reads[0].includes(key)&&!reads[0].includes(mini));
+  const preview=await cache.getForPost(null,'/mini/board/view/?id=alpha&no=9');
+  assert.deepEqual(preview.blockedKeywords,['all','restored','mini']);
+  assert.equal(preview.keywordBlockEnabled,false);
+  assert.equal(settings.keywordBlockEnabled,true);
+  assert.deepEqual([...reads[1]],[global,mini]);
+  cache.onChanged.addListener((changes,area)=>{
+    if(area==='sync'&&changes.blockedKeywords)events.push(structuredClone(changes.blockedKeywords));
+  });
+  receive({[mini]:{newValue:[]}},'local');
+  assert.equal(events.length,0);
+  receive({[key]:{newValue:words('added')}},'local');
+  assert.deepEqual(events.pop(),{oldValue:['all','restored','board'],newValue:['all','restored','added']});
+  const marker=phase=>({dcbSettingsBatchV1:{newValue:{epoch:'1:test',phase}}});
+  receive(marker('applying'),'local');
+  receive({[key]:{newValue:[]}},'local');
+  receive({blockedKeywords:{oldValue:['all'],newValue:['new']}},'sync');
+  assert.equal(events.length,0);
+  receive(marker('committed'),'local');
+  await new Promise(resolve=>setTimeout(resolve,10));
+  assert.deepEqual(events,[{oldValue:['all','restored','added'],newValue:['new','restored']}]);
+  assert.deepEqual((await cache.get(null)).blockedKeywords,['new','restored']);
+  assert.deepEqual(data.blockedKeywords,['all']);
+});
+
 for (const hot of [true,false]) test('runtime settings normalize '+(hot?'hot':'cold')+' reads and live events in memory only',async()=>{
   let receive;
   const raw = {previewLiteEnabled:'bad',repeatCommentsCount:99,blockedKeywords:['keep',42],autoRefreshInterval:45};

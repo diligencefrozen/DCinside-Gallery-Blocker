@@ -709,9 +709,11 @@
   // This is deliberately stricter than the legacy paste importer. The native
   // website's opaque identification code is not evidence of a member UID.
   function planNativeRecords(records) {
-    if (!Array.isArray(records) || records.length > 20000 || JSON.stringify(records).length > 4194304)
+    // The PC reader limits raw storage to 4 MB. Normalized rows repeat the
+    // scope and identity fields for each token in a delimited list.
+    if (!Array.isArray(records) || records.length > 20000 || JSON.stringify(records).length > 16777216)
       throw Error("직접 가져오기 목록이 너무 크거나 형식이 올바르지 않습니다.");
-    const plan = { memos: [], tokens: [], keywords: [], rows: [], held: [], duplicates: 0, metadata: [] };
+    const plan = { memos: [], tokens: [], keywords: [], scoped: [], rows: [], held: [], duplicates: 0, metadata: [] };
     const seen = new Map();
     for (const raw of records) {
       const record = {
@@ -729,6 +731,10 @@
         record.memo = raw.memo;
         record.color = raw.color;
       }
+      // Only the PC storage reader establishes the exact block_parts scope.
+      // Legacy DOM captures cannot be promoted to a gallery or global rule.
+      const pcBlock = record.kind === "block" && raw.nativeScopeModel === "pc-block";
+      const scoped = pcBlock && (record.scope === "gallery" || record.enabled === false);
       let reason = "", token, memoKey, keyword;
       if (record.source !== "dc-native" || !["block", "memo"].includes(record.kind) ||
           !["global", "gallery"].includes(record.scope) || !record.value || record.value.length > 500 ||
@@ -738,11 +744,12 @@
         reason = "갤러리 ID를 확인할 수 없음";
       else if (record.scope === "global" && record.galleryId)
         reason = "전체 범위에 갤러리 ID가 함께 있음";
-      else if (record.kind === "block" && record.scope === "gallery")
-        reason = "갤러리별 차단은 아직 지원하지 않습니다";
+      else if (record.kind === "block" && record.scope === "gallery" &&
+          (!pcBlock || !["unknown","MI","PR"].includes(record.galleryType)))
+        reason = "디시 PC 갤러리 차단 범위를 확인할 수 없음";
       else if (record.kind === "memo" && record.scope === "gallery" && record.nativeScopeModel !== "gallery-id")
         reason = "갤러리 종류를 포함한 메모 범위를 기존 저장 키로 보존할 수 없어 보류";
-      else if (record.kind === "block" && record.enabled !== true)
+      else if (record.kind === "block" && record.enabled !== true && !(pcBlock && record.enabled === false))
         reason = record.enabled === false ? "디시에서 OFF인 규칙" : "디시 차단 활성 상태를 확인할 수 없음";
       else if (record.targetType === "id") reason = "식별 코드와 회원 UID의 대응이 확인되지 않음";
       else if (record.targetType === "uid" && (!record.identityVerified || !/^[a-z0-9._-]{2,64}$/i.test(record.value) ||
@@ -768,6 +775,10 @@
       const key = JSON.stringify([record.kind, record.scope, record.galleryId, record.galleryType, record.targetType,
         keyword ? keywordKey(keyword) : token ? makeBlockKey(token) : record.value]);
       const row = { record, key, status: reason ? "held" : "applicable", reason, token, memoKey, keyword };
+      if (scoped && !reason) {
+        row.scopeKey = record.scope === "global" ? "*" : record.galleryId + (record.galleryType === "unknown" ? "" : "^" + record.galleryType);
+        row.rule = { targetType:record.targetType, value:keyword || record.value, enabled:record.enabled };
+      }
       if (reason) plan.held.push(row);
       else if (seen.has(key)) {
         plan.duplicates++;
@@ -775,6 +786,11 @@
         row.reason = sameValue(record, seen.get(key)) ? "수집 목록 내 중복" : "수집 목록 내 같은 식별자의 값 충돌: 첫 항목 유지";
       } else {
         seen.set(key, record);
+        if (row.rule) {
+          plan.scoped.push(row);
+          plan.rows.push(row);
+          continue;
+        }
         plan.metadata.push([key, record]);
         if (memoKey) plan.memos.push([memoKey, { ...record, type: record.targetType,
           scope: record.scope === "global" ? "global" : record.galleryId,
@@ -785,6 +801,101 @@
       plan.rows.push(row);
     }
     return plan;
+  }
+
+  // A page needs only its own bucket and any re-enabled global OFF rules.
+  // The index is used only for management and backup, never on the page path.
+  const scopeIndex = "dcbScopedBlockIndexV1";
+  const scopePrefix = "dcbScopedBlocksV1:";
+  const validScope = scope => typeof scope === "string" && /^(?:\*|[a-zA-Z0-9_]{1,80}(?:\^(?:MI|PR))?)$/.test(scope);
+  const scopedId = rule => rule.targetType + ":" + (rule.targetType === "keyword" ? keywordKey(rule.value) : rule.value.toLowerCase());
+  // Global ON rules use the existing lists. OFF rules live in the editable
+  // local bucket. Re-importing after a DC switch change must respect both.
+  function reconcileGlobalBlocks(plan, localRules, tokens, words) {
+    const localIds = new Set(localRules.map(scopedId));
+    const tokenKeys = new Set(tokens.map(makeBlockKey)), wordKeys = new Set(words.map(keywordKey));
+    const duplicates = new Set();
+    for (const row of plan.rows) {
+      const {record,token,keyword} = row;
+      if (row.status !== "applicable" || record.kind !== "block" || record.scope !== "global") continue;
+      const exists = row.rule ? (keyword ? wordKeys.has(keywordKey(keyword)) : tokenKeys.has(makeBlockKey(token)))
+        : localIds.has(scopedId(record));
+      if (!exists) continue;
+      row.status = "duplicate";
+      row.reason = "기존 전체 차단의 켜짐 상태 유지";
+      duplicates.add(row.key);
+      plan.duplicates++;
+    }
+    if (!duplicates.size) return;
+    plan.scoped = plan.scoped.filter(row=>!duplicates.has(row.key));
+    plan.metadata = plan.metadata.filter(([key])=>!duplicates.has(key));
+    const active = plan.rows.filter(row=>row.status === "applicable" && !row.rule);
+    plan.tokens = active.filter(row=>row.token).map(row=>row.token);
+    plan.keywords = active.filter(row=>row.keyword).map(row=>row.keyword);
+  }
+  function validateRule(scope, rule) {
+    if (!validScope(scope) || typeof rule?.enabled !== "boolean" || !["uid","ip","nick","keyword"].includes(rule.targetType))
+      throw Error("갤러리 차단 형식 오류");
+    const [galleryId,galleryType="unknown"] = scope.split("^");
+    // Route disabled global entries through the same validation, without
+    // promoting a re-enabled global rule to the legacy token store.
+    const result = planNativeRecords([{kind:"block",source:"dc-native",nativeScopeModel:"pc-block",identityVerified:true,
+      scope:scope === "*" ? "global" : "gallery",galleryId:scope === "*" ? "" : galleryId,galleryType,
+      enabled:scope !== "*" && rule.enabled,targetType:rule.targetType,value:rule.value}]);
+    if (!result.scoped.length) throw Error(result.held[0]?.reason || "잘못된 차단 규칙입니다.");
+    return {...result.scoped[0].rule,enabled:rule.enabled};
+  }
+  function parseScopedBackup(entries) {
+    if (!Array.isArray(entries)) throw Error("갤러리 차단 백업 형식 오류");
+    const groups = new Map();
+    for (const pair of entries) {
+      if (!Array.isArray(pair) || pair.length !== 2 || !validScope(pair[0]) || !Array.isArray(pair[1]) || groups.has(pair[0]))
+        throw Error("갤러리 차단 범위 오류");
+      const [id,rows] = pair;
+      const rules = new Map();
+      for (const row of rows) {
+        const rule = validateRule(id,row);
+        if (!rules.has(scopedId(rule))) rules.set(scopedId(rule),rule);
+      }
+      if (rules.size) groups.set(id,[...rules.values()]);
+    }
+    return groups;
+  }
+  async function readScoped(scopes) {
+    const ids = scopes ?? (await storageGet("local",scopeIndex))[scopeIndex] ?? [];
+    if (!Array.isArray(ids) || !ids.every(validScope)) throw Error("갤러리 차단 범위 오류");
+    const data = ids.length ? await storageGet("local",ids.map(id=>scopePrefix+id)) : {};
+    return new Map(ids.map(id=>[id,data[scopePrefix+id] || []]));
+  }
+  function scopePatch(index, groups) {
+    const ids = new Set(index || []);
+    const patch = {};
+    for (const [scope, rules] of groups) {
+      if (rules.length) ids.add(scope);
+      else ids.delete(scope);
+      patch[scopePrefix+scope] = rules;
+    }
+    patch[scopeIndex] = [...ids].sort();
+    return patch;
+  }
+  async function editScoped({scope,rule,action}) {
+    const clean = validateRule(scope,rule);
+    const index = (await storageGet("local",scopeIndex))[scopeIndex];
+    const groups = await readScoped([scope]);
+    const rules = groups.get(scope);
+    const pos = rules.findIndex(item=>scopedId(item) === scopedId(clean));
+    if (action === "add") {
+      if (pos >= 0) throw Error("이 범위에 같은 규칙이 있습니다.");
+      rules.push(clean);
+    } else {
+      if (pos < 0 || ["targetType","value","enabled","importId"].some(key=>rules[pos][key] !== rule[key]))
+        throw Error("목록이 변경되었습니다. 새로고침 후 다시 시도하세요.");
+      if (action === "delete") rules.splice(pos,1);
+      else if (action === "toggle") rules[pos] = {...clean,enabled:!clean.enabled};
+      else throw Error("잘못된 차단 작업입니다.");
+    }
+    await storageSet("local",scopePatch(index,groups));
+    return {ok:true};
   }
 
   // local and sync cannot share an atomic write. A durable pending record is
@@ -841,17 +952,27 @@
   async function importRecords({ memos = [], tokens = [], replace = false, nativeRecords }, undo = false) {
     await recoverRecordsImport();
     const native = !undo && nativeRecords !== undefined ? planNativeRecords(nativeRecords) : null;
-    if (native) { memos = native.memos; tokens = native.tokens; }
+    if (native) {
+      const disabled = native.scoped.filter(row=>row.scopeKey === "*");
+      const [groups,existing,settings] = await Promise.all([
+        native.tokens.length || native.keywords.length ? readScoped(["*"]) : new Map(),
+        disabled.some(row=>row.token) ? getAllTokensReadOnly() : [],
+        disabled.some(row=>row.keyword) ? storageGet("sync",{blockedKeywords:[]}) : {}
+      ]);
+      reconcileGlobalBlocks(native,groups.get("*") || [],existing,settings.blockedKeywords || []);
+      memos = native.memos;
+      tokens = native.tokens;
+    }
     await migrateLegacyToBuckets();
     const journalKey = "dcbRecordsImportUndo";
-    const state = await storageGet("local", ["userMemos", META_KEY, journalKey, NATIVE_METADATA_KEY, KEYWORD_OWNERS_KEY]);
+    const state = await storageGet("local", ["userMemos", META_KEY, journalKey, NATIVE_METADATA_KEY, KEYWORD_OWNERS_KEY, scopeIndex]);
     const journal = undo ? state[journalKey] : { id: crypto.randomUUID(), memos: [], tokens: [], keywords: [], native: [] };
     if (!journal) throw Error("취소할 가져오기가 없습니다.");
     const list = normalizeList(undo ? journal.tokens : tokens);
     const keys = [...new Set(list.map(token => bucketKeyForBlockKey(makeBlockKey(token))))];
     const buckets = keys.length ? await storageGet("local", keys) : {};
     const patch = {};
-    const nativeByToken = new Map(native?.rows.filter(row => row.status === "applicable" && row.token)
+    const nativeByToken = new Map(native?.rows.filter(row => row.status === "applicable" && row.token && !row.rule)
       .map(row => [makeBlockKey(row.token), row.record]));
     let blockCount = 0, memoCount = 0, keywordCount = 0, nativeCount = 0;
     const stamp = now();
@@ -913,6 +1034,33 @@
       }
     }
     if (nativeCount) patch[NATIVE_METADATA_KEY] = metadata;
+    let scopedCount = 0, inactiveCount = 0;
+    const scopes = undo ? journal.scopes || [] : [...new Set(native?.scoped.map(row=>row.scopeKey))];
+    if (scopes.length) {
+      const groups = await readScoped(scopes);
+      const changed = new Map();
+      if (undo) {
+        for (const [scope,rules] of groups) {
+          const kept = rules.filter(rule=>rule.importId !== journal.id);
+          if (kept.length !== rules.length) changed.set(scope,kept);
+          scopedCount += rules.length - kept.length;
+        }
+      } else {
+        const seen = new Map([...groups].map(([id,rules])=>[id,new Set(rules.map(scopedId))]));
+        for (const {scopeKey,rule} of native.scoped) {
+          const key = scopedId(rule);
+          if (seen.get(scopeKey).has(key)) continue;
+          seen.get(scopeKey).add(key);
+          const rules = groups.get(scopeKey);
+          rules.push({...rule,importId:journal.id});
+          changed.set(scopeKey,rules);
+          if (!rule.enabled) inactiveCount++;
+          scopedCount++;
+        }
+        journal.scopes = [...changed.keys()];
+      }
+      if (scopedCount) Object.assign(patch,scopePatch(state[scopeIndex],changed));
+    }
     let keywordChange;
     if ((undo && journal.keywords?.length) || native?.keywords.length) {
       const { blockedKeywords = [] } = await storageGet("sync", { blockedKeywords: [] });
@@ -938,11 +1086,11 @@
         patch[KEYWORD_OWNERS_KEY] = owners;
       }
     }
-    if (undo || memoCount || blockCount || keywordCount || nativeCount) {
+    if (undo || memoCount || blockCount || keywordCount || nativeCount || scopedCount) {
       patch[journalKey] = undo ? null : journal;
       await commitRecordsPatch(patch, keywordChange);
     }
-    return { ok: true, memoCount, blockCount, keywordCount, nativeCount, heldCount: native?.held.length || 0 };
+    return { ok: true, memoCount, blockCount, keywordCount, nativeCount, scopedCount, inactiveCount, heldCount: native?.held.length || 0 };
   }
 
   async function clearAllTokens() {
@@ -991,7 +1139,8 @@
     toggleToken,
     clearAllTokens,
     importRecords,
-    planNativeRecords,
+    planNativeRecords, reconcileGlobalBlocks,
+    scopeIndex, scopePrefix, scopedId, parseScopedBackup, readScoped, editScoped,
     recoverRecordsImport,
     invalidateKeywordImportOwnership,
     consumeRecordsKeywordChange,

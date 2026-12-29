@@ -1323,6 +1323,7 @@
     } catch (_) {
       conf.blockedUids = [];
     }
+    if (conf.userBlockEnabled) conf.blockedUids = conf.blockedUids.concat(globalThis.DCBRuntimeSettingsCache.galleryBlockTokens || []);
     return conf;
   }
 
@@ -1531,7 +1532,7 @@
     }
 
     if (area === "sync") {
-      if (changes.userBlockEnabled || changes.userBlockReplyMode || changes.includeGray || changes.hideDCGray || changes.blockedUids) {
+      if (changes.galleryBlockTokens || changes.userBlockEnabled || changes.userBlockReplyMode || changes.includeGray || changes.hideDCGray || changes.blockedUids) {
         if (changes.blockedUids) invalidateBlockedUidsCache();
         scheduleApply(0);
       }

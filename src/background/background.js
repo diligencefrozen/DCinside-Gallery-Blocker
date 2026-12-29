@@ -3482,6 +3482,7 @@ async function mutateUserBlockList(message) {
   }
 
   if (message.type === "dcb.memoPatch") return DCBUserBlockStore.patchMemos(message.entries);
+  if (message.type === "dcb.scopedBlockEdit") return DCBUserBlockStore.editScoped(message);
   if (message.type === "dcb.recordsImport" || message.type === "dcb.recordsUndo") {
     return DCBUserBlockStore.importRecords(message, message.type === "dcb.recordsUndo");
   }
@@ -3584,7 +3585,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  const records = msg?.type === "dcb.recordsImport" || msg?.type === "dcb.recordsUndo";
+  const records = ["dcb.recordsImport","dcb.recordsUndo","dcb.scopedBlockEdit"].includes(msg?.type);
   if (records && _sender.url?.split("#")[0] !== chrome.runtime.getURL("src/ui/options/options.html")) return;
   if (!records && !["dcb.memoPatch", "dcb.userBlockAdd", "dcb.userBlockSetAll", "dcb.userBlockClear"].includes(msg?.type)) return;
 

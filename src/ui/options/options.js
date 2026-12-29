@@ -791,6 +791,8 @@ async function exportSettings() {
     local[IMAGE_BLOCK_AUTHOR_TARGET_KEY] = normalizeImageAuthorTargets(local[IMAGE_BLOCK_AUTHOR_TARGET_KEY]);
     local[DCCON_BLOCK_STATE_KEY] = normalizeDcconBlockState(local[DCCON_BLOCK_STATE_KEY]);
     local.blockedUids = Array.isArray(blockedUids) ? blockedUids : [];
+    local.scopedBlocks = [...await DCBUserBlockStore.readScoped()].map(([key,rules]) =>
+      [key,rules.map(({targetType,value,enabled})=>({targetType,value,enabled}))]);
 
     const payload = {
       version: 8,
@@ -878,8 +880,10 @@ function parseBackupPayload(raw) {
       throw new Error("invalid blockedUids");
     }
 
-    if (!Object.keys(sync).length && !Object.keys(local).length && !blockedUids?.length) throw new Error("empty");
-    return { sync: DCBDcbestSettings.normalizePatch(sync), local, blockedUids };
+    const scopedBlocks = Object.hasOwn(localSource,"scopedBlocks")
+      ? DCBUserBlockStore.parseScopedBackup(localSource.scopedBlocks) : null;
+    if (!Object.keys(sync).length && !Object.keys(local).length && !blockedUids?.length && !scopedBlocks) throw new Error("empty");
+    return { sync: DCBDcbestSettings.normalizePatch(sync), local, blockedUids, scopedBlocks };
   }
 
   // 7.3.38 이하 백업 파일도 그대로 불러올 수 있게 유지한다.

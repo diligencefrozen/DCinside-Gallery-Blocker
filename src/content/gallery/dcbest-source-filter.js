@@ -1692,7 +1692,7 @@
     if (message?.type === "DCB_KEYWORD_BLOCK_LIVE") {
       applyLiveKeywordPatch({
         keywordBlockEnabled: !!message.enabled,
-        blockedKeywords: Array.isArray(message.blockedKeywords) ? message.blockedKeywords : [],
+        blockedKeywords: globalThis.DCBRuntimeSettingsCache?.withGalleryKeywords?.(message.blockedKeywords) ?? message.blockedKeywords ?? [],
         keywordBlockTargets: message.targets || DEFAULTS.keywordBlockTargets
       });
       return;

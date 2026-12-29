@@ -1036,6 +1036,15 @@
 #settingsDcRecords .dcb-records-steps>li{display:list-item;list-style:decimal;margin:8px 0;padding:0;border:0;border-radius:0;background:none;line-height:1.75}
 #recordsNativeProgress{width:100%;height:18px;accent-color:var(--accent)}
 #settingsDcRecords [hidden]{display:none!important}
+#settingsDcRecords .records-choices{display:flex;flex-wrap:wrap;gap:8px 16px;max-height:200px;overflow:auto;margin:10px 0}
+#settingsDcRecords .records-choices label{display:flex;align-items:center;gap:6px;min-width:0;overflow-wrap:anywhere}
+#settingsDcRecords .records-choices input{flex:none}
+#settingsDcRecords .records-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin:12px 0}
+#settingsDcRecords .records-grid label{min-width:0}
+#settingsDcRecords .records-grid :is(input,select){display:block;margin-top:6px}
+#scopedRows{padding:0;max-height:360px;overflow:auto}
+#scopedRows li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid #30363d}
+#scopedRows li span{flex:1;min-width:100px;overflow-wrap:anywhere}
 #dcbestInput { min-width:0; flex:1; }
 #dcbestItems { max-height:18rem; overflow:auto; }
 #dcbestItems li { display:flex; gap:.5rem; align-items:center; justify-content:space-between; overflow-wrap:anywhere; }
@@ -1913,6 +1922,7 @@
 
   <section class="card keyword-panel" id="settingsKeywords">
     <h2>🔎 키워드 차단 모드</h2>
+    <p class="note">특정 갤러리에서만 차단할 단어는 <a href="#scopedManager">갤러리별 차단 관리</a>에서 추가하세요.</p>
 
     <div class="row" style="justify-content:space-between;align-items:center">
       <div>
@@ -2084,6 +2094,7 @@
 
   <section class="card" id="settingsUsers">
     <h2>사용자 차단</h2>
+    <p class="note">특정 갤러리에서만 차단할 사용자는 <a href="#scopedManager">갤러리별 차단 관리</a>에서 추가하세요.</p>
 
     <div class="quick-guide-card" role="note" aria-label="빠른 이용자 차단 안내">
       <span class="quick-guide-icon">↗</span>
@@ -2486,7 +2497,19 @@
         <button type="button" id="recordsNativeCancel">불러오기 중지</button>
       </div>
       <button type="button" id="recordsNativeRetry">다시 불러오기</button>
-      <p class="note">기본은 기존 기록에 병합합니다. OFF 차단·갤러리별 차단·식별할 수 없는 항목은 사유를 표시하고 보류합니다. 자동 불러오기를 지원하지 않는 환경에서는 공식 메모 백업이나 목록 붙여넣기를 이용할 수 있습니다.</p>
+      <p class="note">갤러리별 차단은 해당 갤러리에만 저장하고 OFF 항목은 꺼진 채로 가져옵니다. 기존 차단의 켜짐 상태를 유지합니다. 식별할 수 없는 항목은 보류합니다.</p>
+      <p id="recordsCoverage" class="note"></p>
+      <details id="recordsSelection" hidden>
+        <summary>가져올 갤러리와 항목 선택</summary>
+        <div class="dcb-records-actions">
+          <button type="button" id="recordsSelectAll">전체 선택</button>
+          <button type="button" id="recordsSelectNone">선택 해제</button>
+        </div>
+        <h4>범위</h4>
+        <div id="recordsScopes" class="records-choices"></div>
+        <h4>항목</h4>
+        <div id="recordsTypes" class="records-choices"></div>
+      </details>
 
     </div>
     <div id="memoScopeLabel" class="dcb-records-step">
@@ -2520,12 +2543,34 @@
       <label id="recordsReplaceLabel"><input type="checkbox" id="officialMemoReplace"> 같은 이용자의 기존 메모를 가져온 내용으로 바꾸기</label>
       <p class="note" id="recordsMergeHelp">기본값은 기존 메모 유지입니다.</p>
       <p class="note">백업 파일은 자동으로 다운로드하지 않습니다. 필요할 때 <a href="#settingsBackup">통합 백업에서 직접 저장</a>하세요.</p>
-      <label id="recordsConfirmLabel" hidden><input type="checkbox" id="recordsConfirm"> 미리보기의 차단 대상을 모든 갤러리에 적용하는 데 동의합니다</label>
+      <label id="recordsConfirmLabel" hidden><input type="checkbox" id="recordsConfirm"> 미리보기에 표시된 범위로 차단 기록을 가져옵니다</label>
       <div class="dcb-records-actions">
         <button type="button" id="officialMemoApply" disabled>가져오기</button>
         <button type="button" id="recordsReset">입력 지우기</button>
         <button type="button" id="officialMemoUndo" hidden>방금 가져온 기록 되돌리기</button>
       </div>
+    </div>
+    <div class="dcb-records-step">
+      <h3 id="scopedManager">갤러리별 차단 관리</h3>
+      <p class="note">PC 웹의 일반·마이너는 같은 갤러리 ID를 사용합니다. 미니·인물은 따로 관리합니다. 가져온 전체 OFF 기록도 여기서 켜거나 삭제할 수 있습니다.</p>
+      <p class="note">이 규칙은 <a href="#settingsUsers">사용자 차단</a>과 <a href="#settingsKeywords">키워드 차단</a>의 켜짐 상태 및 적용 대상을 따릅니다.</p>
+      <details id="scopedAddPanel">
+        <summary>새 갤러리 차단 추가</summary>
+        <div class="records-grid">
+          <label>갤러리 종류<select id="scopedKind"><option value="">일반·마이너</option><option value="^MI">미니</option><option value="^PR">인물</option></select></label>
+          <label>갤러리 ID<input type="text" id="scopedGallery" maxlength="80" placeholder="주소의 id= 뒤 값"></label>
+          <label>차단 유형<select id="scopedType"><option value="uid">회원 ID</option><option value="nick">닉네임 정확 일치</option><option value="ip">IP 앞 두 자리</option><option value="keyword">차단 단어</option></select></label>
+          <label>차단 값<input type="text" id="scopedValue" maxlength="500"></label>
+        </div>
+        <button type="button" id="scopedAdd">이 갤러리에 추가</button>
+      </details>
+      <div class="records-grid">
+        <label>저장된 범위<select id="scopedView"><option value="">모든 범위</option></select></label>
+        <label>규칙 검색<input id="scopedSearch" type="text" placeholder="갤러리 ID 또는 차단 값"></label>
+      </div>
+      <p id="scopedStatus" class="note" role="status"></p>
+      <ul id="scopedRows"></ul>
+      <button type="button" id="scopedMore" hidden>100건 더 보기</button>
     </div>
   </section>
 
@@ -2571,6 +2616,7 @@
 <script src="../shared/settings-search.js"></script>
 <script src="diagnostics.js"></script>
 <script src="dc-records-import.js"></script>
+<script src="scoped-blocks.js"></script>
 <script src="../shared/dccon-block-options.js"></script>
 <script src="../shared/keyword-hide-ui.js"></script>
 <script src="../shared/image-account-settings-ui.js"></script>

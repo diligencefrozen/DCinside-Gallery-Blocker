@@ -292,7 +292,7 @@ let browser;
   assert.equal(normalized.wrappers, 1, 'media normalization is idempotent');
   assert.deepEqual(normalized.video, [
     { controls: true, autoplay: false, loop: true, muted: true },
-    { controls: false, autoplay: true, loop: true, muted: true }
+    { controls: false, autoplay: false, loop: true, muted: true }
   ]);
   assert.equal(normalized.invalid, '');
   assert.equal(normalized.unrelated, '');
