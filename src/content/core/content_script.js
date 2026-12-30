@@ -7052,6 +7052,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
       const mode=tools.querySelector('select').selectedIndex;
       const fold=tools.querySelector('[type=checkbox]').checked;
       const rows=[...section.querySelectorAll('.dcbpv-comment-item')];
+      let matches=0;
       const counts=new Map(),children=new Map(),hidden=new Set();
       const collapsed=foldedThreads.get(data) || new Set();
       foldedThreads.set(data,collapsed);
@@ -7100,6 +7101,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         row.toggleAttribute('data-dcb-popular',counts.get(row.dataset.dcbpvNativeId)>=5);
         row.toggleAttribute('data-dcb-filtered',!match || hidden.has(row) || (fold && (row.dataset.dcbpvNativeParent || previewCommentIsReplyRow(row))) ||
           (!!query && !body?.textContent.toLowerCase().includes(query)));
+        if (!row.matches('[data-dcb-filtered],[data-dcb-policy],.dcbpv-filter-hidden,[hidden]')) matches++;
         if (body && body.textContent.length>300 && !body.nextElementSibling?.matches('.dcbpv-expand')) {
           body.classList.add('dcbpv-short');
           const button=readingButton('더 보기',()=>{
@@ -7109,6 +7111,8 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
           body.after(button);
         }
       }
+      tools.querySelector('[role=status]').textContent=query || mode
+        ? (matches ? '댓글 '+matches+'개' : '조건에 맞는 댓글이 없습니다.') : '';
     };
     tools.oninput=filter;
     filter();
@@ -8556,10 +8560,22 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
     liteCache.clear();
     expirePreviewCaches();
   });
+  // Escape clears the current search before dismissing the reader.
+  function clearReadingSearch(event,root) {
+    const field=event.target;
+    if (event.key!=='Escape' || !root.contains(field) || !field.value ||
+        !field.matches('.dcbpv-list-find input[type=search],.dcbpv-tools input[type=search]')) return false;
+    event.preventDefault();
+    event.stopPropagation();
+    field.value='';
+    field.dispatchEvent(new Event('input',{bubbles:true}));
+    return true;
+  }
   document.addEventListener('keydown',event=>{
     const state=liteState;
     if(!state || event.isComposing || event.keyCode===229 || (event.key==='Escape' && event.repeat))return;
     if(event.key==='Escape'){
+      if(clearReadingSearch(event,state.card))return;
       if(state.card.contains(document.activeElement))state.anchor.closest('a')?.focus({preventScroll:true});
       cancelLitePreview();
     }else if(event.key==='Tab' && !event.shiftKey && (state.anchor.contains(event.target) || event.target===document.body)){
@@ -8708,6 +8724,7 @@ globalThis.DCBRuntimeSettingsCache.get({ previewEnabled: true, previewLiteEnable
         return;
       }
       if (closePreviewUserMenu(overlay,true)) return;
+      if (clearReadingSearch(event,overlay)) return;
       closePreview();
     }
   });

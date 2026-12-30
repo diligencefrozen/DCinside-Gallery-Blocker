@@ -52,6 +52,7 @@
     ['settingsHistory','설정 변경 이력 기록','로컬 기록 및 모니터링'],
     ['conditionalEnabled','조건부 규칙 적용','조건부 차단 규칙'],
     ['conditionalPeek','흐림·경고 위에 마우스를 올려 잠시 보기','조건부 차단 규칙'],
+    ['previewEnabled','미리보기 켜기','페이지 미리보기 우클릭 댓글'],
     ['previewHistory','주소창·뒤로 가기 연동','게시글 탐색 및 댓글'],
     ['previewLeft','제목 좌클릭으로 미리보기','게시글 탐색 및 댓글'],
     ['previewRow','행의 빈 곳을 눌러 열기','게시글 탐색 및 댓글'],
@@ -73,7 +74,6 @@
     ['settingsMotion','설정 화면 모션','애니메이션 전환 효과'],
     ['previewLiteEnabled','미리보기 라이트','호버 마우스 600ms 0.6초 이번만 보기'],
     ['previewLiteDelayNum','라이트 대기 시간','미리보기 마우스오버 마우스 호버 지연 시간 초 즉시 500초'],
-    ['previewEnabled','페이지 미리보기','우클릭 댓글'],
     ['previewRelativeTime','댓글 상대 시간','몇 분 전 작성 시각'],
     ['autoRefreshNewPosts','새 글 수와 읽은 글 구분선','탭 제목 새로고침'],
     ['previewCommentBadges','글쓴이와 새 댓글 표시','작성자 미리보기 배지'],
@@ -146,7 +146,8 @@
     const focus = target.disabled ? row : target;
     if (focus.tabIndex < 0) focus.tabIndex = -1;
     focus.focus({preventScroll:true});
-    row.scrollIntoView({block:'center'});
+    const large = row.matches('section,.card') || row.getBoundingClientRect().height > innerHeight * .8;
+    row.scrollIntoView({block:large ? 'start' : 'center'});
   }
   function choose(id) {
     if (popup) {
@@ -163,9 +164,17 @@
     const query = input.value.toLowerCase().trim();
     if (!query) return;
     const terms = query.split(/\s+/);
+    const compact = terms.join('');
+    const matches = [];
     for (const [id,label,aliases=''] of entries) {
-      const text = (label+' '+aliases).toLowerCase().replace(/\s/g,'');
+      const title = label.toLowerCase().replace(/\s/g,'');
+      const text = title + aliases.toLowerCase().replace(/\s/g,'');
       if (!terms.every(term=>text.includes(term))) continue;
+      const rank = title === compact ? 0 : title.startsWith(compact) ? 1 :
+        terms.every(term=>title.includes(term)) ? 2 : 3;
+      matches.push({id,label,rank});
+    }
+    for (const {id,label} of matches.sort((a,b)=>a.rank-b.rank)) {
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = label;
@@ -194,9 +203,13 @@
     } else if (event.target === input && event.key === 'Enter') {
       event.preventDefault();
       results.firstElementChild?.click();
-    } else if (event.target === input && event.key === 'ArrowDown' && results.firstElementChild) {
+    } else if (event.key === 'ArrowDown' && results.firstElementChild) {
       event.preventDefault();
-      results.firstElementChild.focus();
+      const next = event.target === input ? results.firstElementChild : event.target.nextElementSibling;
+      next?.focus();
+    } else if (event.key === 'ArrowUp' && results.contains(event.target)) {
+      event.preventDefault();
+      (event.target.previousElementSibling || input).focus();
     }
   });
   if (!popup && location.hash.startsWith('#find-')) {

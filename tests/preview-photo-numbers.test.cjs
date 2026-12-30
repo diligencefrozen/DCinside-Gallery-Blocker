@@ -9,6 +9,8 @@ for(const [name,type] of Object.entries({chromium,firefox}))test(name+' preview 
   const page=await browser.newPage({viewport:{width:1080,height:900}});page.setDefaultTimeout(7000);
   const errors=[];page.on('pageerror',error=>errors.push(error.message));
   await page.route('**/*',route=>{
+    if(route.request().url().endsWith('/photo-one.jpg'))
+      return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="4800"><rect width="800" height="4800" fill="#b6c8df"/></svg>'});
     if(/\.(?:jpg|png|gif)(?:\?|$)/.test(route.request().url())||route.request().url().includes('/dccon.php'))
       return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320"><rect width="640" height="320" fill="#b6c8df"/></svg>'});
     return route.fulfill({contentType:'text/html; charset=utf-8',body:'<!doctype html><html><body></body></html>'});
@@ -50,16 +52,45 @@ for(const [name,type] of Object.entries({chromium,firefox}))test(name+' preview 
   await viewer.waitFor();
   assert.equal(await viewer.getByRole('status').textContent(),'3 / 3');
   assert.equal(await viewer.getByRole('button',{name:'다음 사진'}).isDisabled(),true);
+  const size=()=>viewer.locator('img').evaluate(async img=>{
+    await img.decode();
+    const stage=img.parentNode;
+    return [img.width,img.height,stage.clientWidth,stage.clientHeight,stage.scrollTop];
+  });
+  assert.deepEqual((await size()).slice(0,2),[640,320],'opening never enlarges a small photo');
+  await page.setViewportSize({width:2495,height:923});
+  assert.deepEqual((await size()).slice(0,2),[640,320],'wide windows preserve intrinsic dimensions');
   await viewer.getByRole('button',{name:'확대',exact:true}).click();
-  assert.equal(await viewer.locator('img').evaluate(img=>img.style.width),'125%');
+  assert.equal((await size())[0],800,'zoom starts from the displayed size');
+  await viewer.getByRole('button',{name:'축소'}).click();
+  assert.equal((await size())[0],640);
+  await viewer.getByRole('button',{name:'너비 맞춤'}).click();
   await page.keyboard.press('ArrowLeft');
   assert.equal(await viewer.getByRole('link').getAttribute('href'),'https://dcimg1.dcinside.com/photo-one.jpg');
+  for(const viewport of [{width:2495,height:923},{width:1080,height:900},{width:390,height:540}]){
+    await page.setViewportSize(viewport);
+    const [w,h,sw,sh,top]=await size();
+    assert.ok(w<=sw && Math.abs(h-sh)<=1 && Math.abs(w*6-h)<=3 && top===0,'tall image fits below the toolbar');
+  }
+  await viewer.getByRole('button',{name:'너비 맞춤'}).click();
+  const [w,h,sw,sh]=await size();
+  assert.ok(w===sw && h>sh);
+  await viewer.locator('main').evaluate(el=>el.scrollTop=200);
+  await viewer.getByRole('button',{name:'화면 맞춤'}).click();
+  assert.ok((await size())[1]<=sh);
+  await viewer.getByRole('button',{name:'확대',exact:true}).click();
+  await page.keyboard.press('0');
+  const fitted=await size();
+  assert.equal(fitted[4],0);
+  assert.ok(fitted[1]<=fitted[3]);
+  await page.setViewportSize({width:1080,height:900});
   await page.keyboard.press('Escape');
   assert.equal(await viewer.count(),0);
   assert.equal(await photo.evaluate(el=>document.activeElement===el),true);
   await page.locator('img[alt="첫 사진"]').evaluate(el=>el.hidden=true);
   await photo.click();
   assert.equal(await viewer.getByRole('status').textContent(),'2 / 2');
+  assert.deepEqual((await size()).slice(0,2),[640,320]);
   await photo.evaluate(el=>el.style.visibility='hidden');
   await viewer.waitFor({state:'detached'});
   await photo.evaluate(el=>el.style.visibility='');

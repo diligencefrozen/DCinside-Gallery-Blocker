@@ -1,8 +1,7 @@
 .ice-options .options-content {gap:30px}
 .ice-options .settings-nav {
   padding:20px 13px 15px;
-  background-color:#18263b;
-  backdrop-filter:blur(20px);
+  backdrop-filter:var(--frost);
 }
 .ice-options .settings-nav-title {font-size:14px;padding:3px 12px 14px}
 .ice-options .settings-nav-list {gap:4px}
@@ -14,13 +13,38 @@
   letter-spacing:-.02em;
 }
 .ice-options .settings-nav-list a:hover {background:#ffffff12;color:var(--ink)}
-.ice-options .settings-nav-list a.active {background: #568ffa40;box-shadow:var(--cap);color:var(--ink);font-weight:650}
 .ice-options .settings-nav-list a::before {display:none}
 .ice-options .settings-nav-list a.active svg {color:var(--ice-link);fill:#58d8fe26}
+.ice-options .settings-nav-list a.active {
+  background:var(--tile),#477ed342;
+  box-shadow:var(--cap);color:var(--ink);font-weight:650
+}
 .ice-options .settings-nav-list a:active {transform:scale(.975)}
 .ice-options .card {padding:28px 32px}
 .ice-options .card h1 {color:#8bb7ff;font-weight:690;letter-spacing:-.045em;margin-bottom:4px}
 .ice-options .card h2 {letter-spacing:-.035em}
+.ice-options .card :is(.setting-row,.keyword-target-item,.image-risk-rule,.font-size-row,.quick-guide-card,.lite-delay) {
+  background:var(--tile);border-color:transparent;box-shadow:var(--cap)
+}
+.ice-options .setting-copy span {color:var(--sub)}
+.ice-options .keyword-status {scroll-margin-bottom:24px}
+.ice-options .card :is(input[type=text],input[type=number],input[type=search],select,textarea) {
+  background-color:#08132699;border-color:var(--line);box-shadow:var(--well)
+}
+.ice-options .card :is(select option,select optgroup) {background-color:#142338;color:var(--ink)}
+.ice-options .card :is(input,textarea)::placeholder {color:#a7bdd8}
+.ice-options .card :is(.row,.control-row,.row-actions,.stack,.setting-row)>button:not(:disabled,.btn-danger) {
+  border-color:var(--line);background:var(--tile);color:var(--ice-link);box-shadow:var(--cap)
+}
+.ice-options .card :is(.row,.control-row,.row-actions,.stack,.setting-row)>button:enabled:hover {background-color:#80b6ff24}
+.ice-options #backupReview {
+  background:var(--glass);background-color:#132540eb;backdrop-filter:var(--frost);
+  border-radius:22px;box-shadow:var(--edge);border-color:transparent
+}
+.ice-options #backupReview::backdrop {background:#030d2088;backdrop-filter:var(--frost)}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  .ice-options #backupReview {background:#172437}
+}
 .ice-options .settings-search {position:relative}
 .ice-options .settings-search .ice-icon,.ice-options .settings-search kbd {position:absolute;top:13px;color:var(--sub);pointer-events:none}
 .ice-options .settings-search .ice-icon {left:15px}
@@ -88,7 +112,7 @@
 @media(max-width:680px){
   .ice-options .options-content {gap:18px}
   .ice-options .card {padding:20px 16px}
-  .ice-options .settings-nav {background-color:#18263b}
+  .ice-options .settings-nav {background-color:#18263bf5}
   .ice-options .discover-grid {grid-template-columns:1fr}
   .ice-options #discover .discover-item button {min-height:71px}
   .ice-options .settings-search kbd {display:none}

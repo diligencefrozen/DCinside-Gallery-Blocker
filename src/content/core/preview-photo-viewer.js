@@ -18,7 +18,7 @@
       if (!sources.has(item)) {
         item.tabIndex = 0;
         item.setAttribute('role','button');
-        item.setAttribute('aria-label',item.alt ? item.alt+' 확대' : '사진 확대');
+        item.setAttribute('aria-label',item.alt ? item.alt+' 보기' : '사진 보기');
         item.style.cursor = 'zoom-in';
       }
       sources.set(item,article);
@@ -56,36 +56,60 @@
         dialog[data-dcb-owned="photo-viewer"]{position:fixed;inset:0;margin:auto;width:96vw;height:94dvh;max-width:96vw;max-height:94dvh;background:#101318;color:white;padding:0;border:0;border-radius:8px;overflow:hidden;font:14px system-ui}
         dialog[data-dcb-owned="photo-viewer"][open]{display:flex;flex-direction:column}
         dialog[data-dcb-owned="photo-viewer"]::backdrop{background:#000c}
-        dialog[data-dcb-owned="photo-viewer"] nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;padding:10px}
-        dialog[data-dcb-owned="photo-viewer"] :is(button,a){box-sizing:border-box;font:inherit;color:white;background:#273345;border:1px solid #526176;border-radius:6px;padding:6px 10px;cursor:pointer;text-decoration:none}
+        dialog[data-dcb-owned="photo-viewer"] nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:10px;font-variant-numeric:tabular-nums}
+        dialog[data-dcb-owned="photo-viewer"] nav > span{display:flex;align-items:center;gap:6px}
+        dialog[data-dcb-owned="photo-viewer"] :is(button,a){box-sizing:border-box;font:inherit;color:#eef5ff;background:linear-gradient(145deg,#c1e0ff1c,#87baff08),#23395566;box-shadow:inset 0 1px #effaff42,inset 0 -1px #b0d7ff29;border:1px solid #bbd9ff2b;border-radius:18px;padding:6px 11px;cursor:pointer;text-decoration:none}
+        dialog[data-dcb-owned="photo-viewer"] [aria-pressed=true]{background-color:#4168aa8a;border-color:#9bcaff77}
+        dialog[data-dcb-owned="photo-viewer"] :is(button:enabled,a):hover{background-image:radial-gradient(ellipse at top,#def5ff44,transparent 75%);border-color:#d3edff99}
         dialog[data-dcb-owned="photo-viewer"] button:disabled{opacity:.45;cursor:default}
         dialog[data-dcb-owned="photo-viewer"] :focus-visible{outline:2px solid #81bfff}
-        dialog[data-dcb-owned="photo-viewer"] main{flex:1;overflow:auto;overscroll-behavior:contain}
-        dialog[data-dcb-owned="photo-viewer"] main > *{display:block;margin:auto;max-width:none;height:auto}
+        dialog[data-dcb-owned="photo-viewer"] main{display:flex;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+        dialog[data-dcb-owned="photo-viewer"] main > *{flex:none;display:block;margin:auto;width:auto;height:auto;max-width:100%;max-height:100%}
+        dialog[data-dcb-owned="photo-viewer"] main[data-size=width] > *{width:100%;max-height:none}
+        dialog[data-dcb-owned="photo-viewer"] main[data-size=custom] > *{max-width:none;max-height:none}
       </style>
       <nav aria-label="사진 조작">
-        <button type="button" name="prev" aria-label="이전 사진">‹</button>
-        <span role="status"></span>
-        <button type="button" name="next" aria-label="다음 사진">›</button>
-        <button type="button" name="out" aria-label="축소">−</button>
-        <button type="button" name="fit">너비 맞춤</button>
-        <button type="button" name="in" aria-label="확대">＋</button>
+        <span>
+          <button type="button" name="prev" aria-label="이전 사진">‹</button>
+          <span role="status"></span>
+          <button type="button" name="next" aria-label="다음 사진">›</button>
+        </span>
+        <span>
+          <button type="button" name="out" aria-label="축소">−</button>
+          <button type="button" name="fit" title="화면 맞춤 (0)">화면 맞춤</button>
+          <button type="button" name="in" aria-label="확대">＋</button>
+        </span>
+        <button type="button" name="width">너비 맞춤</button>
         <a target="_blank" rel="noopener noreferrer">원본 보기</a>
         <button type="button" name="block">이미지 차단</button>
         <button type="button" name="close" autofocus>닫기</button>
       </nav>
-      <main tabindex="0" aria-label="확대된 사진"></main>`;
+      <main tabindex="0" aria-label="사진"></main>`;
     const stage = dialog.querySelector('main');
     const link = dialog.querySelector('a');
     const controls = Object.fromEntries([...dialog.querySelectorAll('button')].map(button=>[button.name,button]));
     let current = opener;
-    let zoom = 1;
-    function scale(value) {
-      zoom = Math.max(0.25,Math.min(4,value));
-      stage.firstElementChild.style.width = (zoom*100)+'%';
-      controls.out.disabled = zoom <= 0.25;
-      controls.in.disabled = zoom >= 4;
-      controls.fit.title = Math.round(zoom*100)+'%';
+    // Intrinsic sizing also handles late image/video metadata and viewport changes.
+    function setSize(mode, width) {
+      stage.dataset.size = mode;
+      stage.firstElementChild.style.width = width ? width+'px' : '';
+      controls.fit.setAttribute('aria-pressed',mode === 'fit');
+      controls.width.setAttribute('aria-pressed',mode === 'width');
+      if (mode !== 'custom') {
+        controls.out.disabled = controls.in.disabled = false;
+        stage.scrollTo(0,0);
+      }
+    }
+    function scale(factor) {
+      const item = stage.firstElementChild;
+      const width = item.getBoundingClientRect().width;
+      if (!width) return;
+      const min = Math.min(32,width);
+      const max = Math.max(stage.offsetWidth * 4,width);
+      const next = Math.max(min,Math.min(max,width * factor));
+      setSize('custom',next);
+      controls.out.disabled = next <= min;
+      controls.in.disabled = next >= max;
     }
     function show(step) {
       const photos = [...article.querySelectorAll(media)].filter(item=>visible(item,article));
@@ -103,8 +127,7 @@
       link.href = copy.src = current.currentSrc || current.src;
       stage.querySelector('video')?.pause();
       stage.replaceChildren(copy);
-      scale(1);
-      stage.scrollTo(0,0);
+      setSize('fit');
       controls.prev.disabled = index+step === 0;
       controls.next.disabled = index+step === photos.length-1;
       controls.block.hidden = !globalThis.DCBPreviewImageAction?.(current);
@@ -112,9 +135,10 @@
     }
     controls.prev.onclick = ()=>show(-1);
     controls.next.onclick = ()=>show(1);
-    controls.in.onclick = ()=>scale(zoom*1.25);
-    controls.out.onclick = ()=>scale(zoom/1.25);
-    controls.fit.onclick = ()=>scale(1);
+    controls.in.onclick = ()=>scale(1.25);
+    controls.out.onclick = ()=>scale(1/1.25);
+    controls.fit.onclick = ()=>setSize('fit');
+    controls.width.onclick = ()=>setSize('width');
     controls.close.onclick = close;
     controls.block.onclick = event=>{
       if (!event.isTrusted || !visible(current,article)) return;

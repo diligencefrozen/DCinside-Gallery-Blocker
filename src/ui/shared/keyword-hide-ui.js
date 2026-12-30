@@ -26,7 +26,7 @@
       add: "addHideKeywordBtn",
       list: "hideKeywordList",
       count: "hideKeywordListCount",
-      status: null,
+      status: "hideKeywordStatus",
       targets: {
         listTitle: "keywordHideTargetListTitle",
         viewTitle: "keywordHideTargetViewTitle",
@@ -58,6 +58,7 @@
   let saveQueue = Promise.resolve();
   let pendingSaveCount = 0;
   let deferredStorageRefresh = false;
+  let writeFailed = false;
   let stateMutationRevision = 0;
   let popupKeywordListOwned = false;
   let popupKeywordHighlight = "";
@@ -104,7 +105,7 @@
   }
 
   function keywordCompareKey(value) {
-    return normalizeKeyword(value).toLowerCase();
+    return normalizeKeyword(value).replace(/\s+/g, " ").toLowerCase();
   }
 
   function normalizeKeywordList(list) {
@@ -158,6 +159,9 @@
     if (!status) return;
 
     status.textContent = message || "";
+    if (message && document.activeElement === $(activeContext.input)) {
+      status.scrollIntoView({block:'nearest'});
+    }
 
     if (message) {
       window.clearTimeout(setStatus._timer);
@@ -214,6 +218,20 @@
     loadState(render);
   }
 
+  // A rejected write must not leave a phantom duplicate in the popup cache.
+  function restoreStoredSettings() {
+    const revision = stateMutationRevision;
+    chrome.storage.sync.get(DEFAULTS, stored => {
+      if (chrome.runtime.lastError || revision !== stateMutationRevision) return;
+      popupKeywordListOwned = false;
+      popupKeywordHighlight = "";
+      uiCache?.merge?.(stored);
+      applyStoredState(stored);
+      render();
+      notifyActiveTabKeywordHideState();
+    });
+  }
+
   function persistKeywordSettingsPatch(patch, callback) {
     const done = typeof callback === "function" ? callback : () => {};
     const fallback = () => {
@@ -264,7 +282,7 @@
       });
     }
     notifyActiveTabKeywordHideState();
-    setStatus(message || "저장 중...");
+    if (activeContext.name !== 'popup' || nextPartial.hiddenKeywords) setStatus("저장 중...");
 
     const snapshot = { ...nextPartial };
     if (snapshot.keywordHideTargets) {
@@ -282,12 +300,18 @@
 
         if (failed) {
           console.warn("[DCB] keyword hide save failed:", chrome.runtime.lastError?.message || "unknown");
-          deferredStorageRefresh = true;
+          writeFailed = true;
         }
 
         if (pendingSaveCount === 0) {
-          if (!failed) setStatus(message || "저장되었습니다.");
-          refreshStateAfterWrites();
+          if (writeFailed) {
+            writeFailed = deferredStorageRefresh = false;
+            setStatus("저장하지 못한 설정이 있습니다. 다시 시도해 주세요.");
+            restoreStoredSettings();
+          } else {
+            if (activeContext.name !== 'popup' || snapshot.hiddenKeywords) setStatus(message || "저장되었습니다.");
+            refreshStateAfterWrites();
+          }
         }
         resolve();
       });
@@ -302,6 +326,7 @@
       enabled.checked = Boolean(state.keywordHideEnabled);
     }
     $("keywordHideCategories").disabled = !state.keywordHideEnabled;
+    $("enableHideKeywordHere").hidden = state.keywordHideEnabled;
 
     Object.keys(DEFAULTS.keywordHideTargets).forEach((key) => {
       const input = getTargetElement(key);
@@ -390,6 +415,7 @@
     const additions = parseKeywordInput(input.value);
     if (!additions.length) {
       input.focus();
+      setStatus("숨길 키워드를 입력하세요.");
       return;
     }
 
@@ -409,23 +435,23 @@
     });
 
     if (!filtered.length) {
-      input.value = "";
       input.focus();
+      input.select();
       setStatus("이미 등록된 숨김 키워드입니다.");
       return;
     }
 
     if (activeContext?.name === "popup") popupKeywordHighlight = filtered[filtered.length - 1] || "";
 
+    input.focus();
     saveState(
       {
         hiddenKeywords: [...current, ...filtered]
       },
-      "숨김 키워드가 추가되었습니다."
+      filtered.length===1 ? "숨김 키워드를 추가했습니다." : "숨김 키워드 "+filtered.length+"개를 추가했습니다."
     );
 
     input.value = "";
-    input.focus();
   }
 
   function removeKeyword(index) {
@@ -449,6 +475,10 @@
   function bindEnabled() {
     const enabled = $(activeContext.enabled);
     if (!enabled) return;
+    $("enableHideKeywordHere").onclick = () => {
+      if (!enabled.checked) enabled.click();
+      $(activeContext.input).focus({preventScroll:true});
+    };
 
     enabled.addEventListener("change", () => {
       saveState(

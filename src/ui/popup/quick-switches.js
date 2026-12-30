@@ -63,10 +63,12 @@ const quickSwitches = (() => {
     other.replaceChildren(...defaults.filter(id => !selected.includes(id)).map(id => rows.get(id)));
     other.hidden = other.previousElementSibling.hidden = !other.childElementCount;
   }
-  function showChoices(draft, focusId, direction) {
+  let draftIds;
+  function showChoices(draft, focusId, direction, order = new Set([...draft, ...rows.keys()])) {
+    draftIds = draft;
     choices.replaceChildren();
     let nextFocus;
-    for (const id of new Set([...draft, ...rows.keys()])) {
+    for (const id of order) {
       const item = document.createElement("div");
       const label = document.createElement("label");
       const input = document.createElement("input");
@@ -76,7 +78,8 @@ const quickSwitches = (() => {
       label.append(input, labels.get(id));
       item.append(label);
       choices.append(item);
-      input.onchange = () => showChoices(input.checked ? [...draft, id] : draft.filter(v => v !== id), id);
+      // Keep the list still while ticking adjacent choices. Only arrows reorder it.
+      input.onchange = () => showChoices(input.checked ? [...draft, id] : draft.filter(v => v !== id), id, undefined, order);
       let focus = input;
       if (input.checked) {
         const index = draft.indexOf(id);
@@ -116,7 +119,7 @@ const quickSwitches = (() => {
   };
   byId("cancelQuick").onclick = () => editor.close();
   save.onclick = async () => {
-    const ids = [...choices.querySelectorAll("input:checked")].map(input => input.value);
+    const ids = [...draftIds];
     save.disabled = true;
     try {
       await chrome.storage.local.set({ [key]: ids });

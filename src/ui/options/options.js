@@ -46,9 +46,12 @@
   const close = ({ restoreFocus = false } = {}) => {
     nav.classList.remove("is-open");
     toggle?.setAttribute("aria-expanded", "false");
-    if (restoreFocus) toggle?.focus();
+    if (restoreFocus) toggle?.focus({preventScroll:true});
   };
+  let currentItem;
   const activate = (item) => {
+    if (item === currentItem) return;
+    currentItem = item;
     items.forEach(({ link }) => {
       const active = link === item?.link;
       link.classList.toggle("active", active);
@@ -81,28 +84,22 @@
     if (event.key === "Escape" && nav.classList.contains("is-open")) close({ restoreFocus: true });
   });
 
-  let visible = null;
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) visible = items.find((item) => item.section === entry.target) || visible;
-    });
-    if (visible) activate(visible);
-  }, { rootMargin: "-18% 0px -65% 0px", threshold: [0, 0.2, 1] });
-  items.forEach((item) => observer.observe(item.section));
-  activate(items[0]);
-
+  // One link can cover several cards. A search may jump straight to a later card.
+  const sections = [...document.querySelectorAll('.options-content > section[id]')]
+    .map(section => items.find(item => item.section === section)).filter(Boolean);
   let scrollFrame = 0;
-  window.addEventListener("scroll", () => {
+  function syncLocation() {
     if (scrollFrame) return;
     scrollFrame = requestAnimationFrame(() => {
       scrollFrame = 0;
-      const root = document.scrollingElement;
-      const top = Math.max(root?.scrollTop || 0, window.scrollY || 0);
-      const bottom = top + window.innerHeight >= (root?.scrollHeight || document.documentElement.scrollHeight) - 8;
-      if (top <= 8) activate(items[0]);
-      else if (bottom) activate(items[items.length - 1]);
+      const line = Math.max(48,window.innerHeight * .22);
+      const visible = sections.findLast(item => item.section.getBoundingClientRect().top <= line);
+      activate(visible || sections[0]);
     });
-  }, { passive: true });
+  }
+  window.addEventListener("scroll", syncLocation, { passive: true });
+  window.addEventListener("resize", syncLocation);
+  syncLocation();
 })();
 
 (() => {
@@ -1048,6 +1045,7 @@ function setKeywordStatus(text, isError = false) {
 
   optionKeywordStatus.textContent = text || "";
   optionKeywordStatus.style.color = isError ? "var(--danger)" : "var(--success)";
+  if (text && document.activeElement === optionKeywordInput) optionKeywordStatus.scrollIntoView({block:"nearest"});
 }
 
 function normalizeKeywordList(list) {
@@ -1123,9 +1121,12 @@ function renderKeywordList(list) {
   setKeywordStatus(`현재 ${keywords.length}개의 키워드가 차단 리스트에 등록되어 있습니다.`);
 }
 
-function refreshBlockedKeywordListFromStorage() {
-  chrome.storage.sync.get({ blockedKeywords: [] }, ({ blockedKeywords }) => {
-    renderKeywordList(blockedKeywords || []);
+function refreshBlockedKeywordListFromStorage(failed = false) {
+  chrome.storage.sync.get({ blockedKeywords: [] }, stored => {
+    if (chrome.runtime.lastError) return setKeywordStatus("저장된 키워드를 확인하지 못했습니다.",true);
+    if (blockedKeywordWritePending) return;
+    renderKeywordList(stored.blockedKeywords || []);
+    if (failed) setKeywordStatus("저장하지 못했습니다. 다시 시도해 주세요.",true);
   });
 }
 
@@ -1145,7 +1146,9 @@ function queueBlockedKeywordWrite(next) {
 
       if (blockedKeywordWritePending === 0 && blockedKeywordDeferredRefresh) {
         blockedKeywordDeferredRefresh = false;
-        refreshBlockedKeywordListFromStorage();
+        refreshBlockedKeywordListFromStorage(failed);
+      } else if (!blockedKeywordWritePending) {
+        setKeywordStatus("차단 키워드 "+snapshot.length+"개를 저장했습니다.");
       }
       resolve();
     });
@@ -1177,6 +1180,7 @@ function saveKeywordTargets() {
 
 function lockKeywordOptionUI(disabled) {
   document.getElementById("keywordBlockCategories").disabled = disabled;
+  document.getElementById("enableKeywordHere").hidden = !disabled;
   const nodes = [
     optionKeywordInput,
     optionAddKeywordBtn,
@@ -1192,6 +1196,11 @@ function lockKeywordOptionUI(disabled) {
     el.style.opacity = disabled ? 0.55 : 1;
   });
 }
+
+document.getElementById("enableKeywordHere").onclick = () => {
+  if (!optionKeywordBlockEnabled.checked) optionKeywordBlockEnabled.click();
+  optionKeywordInput.focus({preventScroll:true});
+};
 
 /* ───── 갤러리 차단 ───── */
 function renderUser(ids) {
@@ -1746,10 +1755,16 @@ if (optionAddKeywordBtn && optionKeywordInput) {
   const imeGuard = createKeywordImeGuard();
 
   optionAddKeywordBtn.addEventListener("click", () => {
+    optionKeywordInput.focus();
     const keyword = sanitizeKeyword(optionKeywordInput.value);
 
     if (!keyword) {
       setKeywordStatus("추가할 키워드를 입력하세요.", true);
+      return;
+    }
+    if (blockedKeywordState.some(item => item.toLowerCase() === keyword.toLowerCase())) {
+      setKeywordStatus("이미 등록된 차단 키워드입니다.");
+      optionKeywordInput.select();
       return;
     }
 
@@ -1758,7 +1773,6 @@ if (optionAddKeywordBtn && optionKeywordInput) {
     });
 
     optionKeywordInput.value = "";
-    optionKeywordInput.focus();
   });
 
   optionKeywordInput.addEventListener("compositionstart", () => imeGuard.start());

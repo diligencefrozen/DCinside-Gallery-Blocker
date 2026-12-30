@@ -27,8 +27,24 @@ test('settings search opens the original option and keyboard navigation reaches 
   assert.ok(await options.locator('#repeatCommentsCount').evaluate(el=>el.closest('details').open && el===document.activeElement));
   await field.fill('금칙어');
   assert.equal(await options.locator('.settings-search button').count(),2);
+  await field.press('ArrowDown');
+  await options.keyboard.press('ArrowDown');
+  assert.equal(await options.evaluate(()=>document.activeElement.textContent),'키워드 숨기기');
+  await options.keyboard.press('ArrowUp');
+  assert.equal(await options.evaluate(()=>document.activeElement.textContent),'키워드 차단');
+  await options.keyboard.press('ArrowUp');
+  assert.equal(await field.evaluate(el=>document.activeElement===el),true);
   await field.press('Escape');
   assert.equal(await field.inputValue(),'');
+  await options.emulateMedia({reducedMotion:'reduce'});
+  await field.fill('이미지 차단');
+  assert.equal(await options.locator('.settings-search button').first().textContent(),'이미지 차단');
+  await field.fill('키워드 숨기기');
+  await field.press('Enter');
+  await options.waitForFunction(()=>{
+    const top=document.querySelector('#settingsKeywordsHide').getBoundingClientRect().top;
+    return top>=0 && top<60 && document.querySelector('.settings-nav-list a.active')?.hash==='#settingsKeywords';
+  });
   await field.fill('갤러리별 차단');
   await field.press('Enter');
   assert.equal(await options.evaluate(()=>document.activeElement.id),'scopedManager');

@@ -1635,10 +1635,12 @@
       <small role="status"></small>
     </fieldset>
 
+    <button id="enableKeywordHere" type="button" class="keyword-enable" hidden>키워드 차단이 꺼져 있어요. <strong>차단 켜기</strong></button>
     <div class="row-input">
       <input id="keywordInput" type="text" placeholder="예: 완전히 차단할 단어">
       <button id="addKeywordBtn" type="button">추가</button>
     </div>
+    <p id="keywordStatus" class="keyword-feedback" role="status"></p>
     <div class="keyword-list-panel" aria-label="등록된 키워드 차단 목록">
       <div class="keyword-list-panel-title">
         <span>등록된 차단 키워드</span>
@@ -1681,10 +1683,12 @@
       <small role="status"></small>
     </fieldset>
 
+    <button id="enableHideKeywordHere" type="button" class="keyword-enable" hidden>지금은 목록에만 저장돼요. <strong>숨기기 켜기</strong></button>
     <div class="row-input">
       <input id="hideKeywordInput" type="text" placeholder="예: 숨길 단어">
       <button id="addHideKeywordBtn" type="button">추가</button>
     </div>
+    <p id="hideKeywordStatus" class="keyword-feedback" role="status"></p>
     <div class="keyword-list-panel" aria-label="등록된 키워드 숨기기 목록">
       <div class="keyword-list-panel-title">
         <span>등록된 숨김 키워드</span>

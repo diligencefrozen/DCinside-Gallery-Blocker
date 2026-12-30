@@ -55,6 +55,11 @@ let blockedKeywordMutationRevision = 0;
 let blockedKeywordPopupOwned = false;
 let blockedKeywordHighlight = "";
 const keywordListCountEl = document.getElementById("keywordListCount");
+const keywordStatus = document.getElementById("keywordStatus");
+function showKeywordFeedback(message) {
+  keywordStatus.textContent = message;
+  if (message && document.activeElement === keywordInput) keywordStatus.scrollIntoView({block:"nearest"});
+}
 const keywordTargetListTitle = document.getElementById("keywordTargetListTitle");
 const keywordTargetViewTitle = document.getElementById("keywordTargetViewTitle");
 const keywordTargetViewBody = document.getElementById("keywordTargetViewBody");
@@ -128,9 +133,18 @@ let userBlockHoverHintEnabledState = true;
 let uidListState = [];
 let uidFilterState = "all";
 
+// Relative offsets survive changes in the height of the quick switches above the tabs.
+const popupTabOffsets = new Map();
 function selectPopupTab(name, { focus = false, reveal = true } = {}) {
   const selected = popupTabs.find((tab) => tab.dataset.popupTab === name) || popupTabs[0];
   if (!selected) return;
+  const previous = popupPanels.find(panel => !panel.hidden);
+  // offsetTop excludes the tab's entrance animation.
+  const inset = reveal ? selected.closest(".popup-toolbar").offsetHeight + parseFloat(getComputedStyle(popupMainEl).rowGap) : 0;
+  if (reveal && previous) {
+    const offset = popupMainEl.scrollTop + inset - previous.offsetTop;
+    popupTabOffsets.set(previous.dataset.popupPanel, Math.max(0,offset));
+  }
   popupTabs.forEach((tab) => {
     const active = tab === selected;
     tab.setAttribute("aria-selected", String(active));
@@ -139,9 +153,8 @@ function selectPopupTab(name, { focus = false, reveal = true } = {}) {
   popupPanels.forEach((panel) => { panel.hidden = panel.dataset.popupPanel !== selected.dataset.popupTab; });
   if (reveal) {
     const panel = document.getElementById(selected.getAttribute("aria-controls"));
-    const toolbar = selected.closest(".popup-toolbar");
-    const gap = parseFloat(getComputedStyle(popupMainEl).rowGap);
-    popupMainEl.scrollTop += panel.getBoundingClientRect().top - popupMainEl.getBoundingClientRect().top - toolbar.offsetHeight - gap;
+    const saved = previous === panel ? 0 : popupTabOffsets.get(panel.dataset.popupPanel) || 0;
+    popupMainEl.scrollTop = panel.offsetTop - inset + saved;
   }
   if (focus) selected.focus({preventScroll:true});
 }
@@ -628,6 +641,7 @@ function lockUserBlockUI(disabled) {
 
 function lockKeywordBlockUI(disabled) {
   document.getElementById("keywordBlockCategories").disabled = disabled;
+  document.getElementById("enableKeywordHere").hidden = !disabled;
   const nodes = [
     keywordInput,
     addKeywordBtn,
@@ -1264,11 +1278,18 @@ function refreshKeywordBlockState() {
   );
 }
 
-function refreshBlockedKeywordListFromStorage() {
+function refreshBlockedKeywordListFromStorage(rollback = false) {
   const requestedAtRevision = blockedKeywordMutationRevision;
-  chrome.storage.sync.get({ blockedKeywords: [] }, ({ blockedKeywords }) => {
-    if (blockedKeywordPopupOwned || requestedAtRevision !== blockedKeywordMutationRevision || blockedKeywordWritePending > 0) return;
-    renderKeywordList(blockedKeywords || []);
+  chrome.storage.sync.get({ blockedKeywords: [] }, stored => {
+    if (chrome.runtime.lastError || requestedAtRevision !== blockedKeywordMutationRevision || blockedKeywordWritePending > 0) return;
+    if (blockedKeywordPopupOwned && !rollback) return;
+    if (rollback) {
+      blockedKeywordPopupOwned = false;
+      blockedKeywordHighlight = "";
+      UI_SETTINGS_CACHE?.merge?.(stored);
+    }
+    renderKeywordList(stored.blockedKeywords || []);
+    if (rollback) notifyActiveTabKeywordBlockState();
   });
 }
 
@@ -1299,6 +1320,9 @@ function queueBlockedKeywordWrite(next) {
     persistKeywordSettingsPatch({ blockedKeywords: snapshot }, (saved) => {
       const failed = !saved;
       blockedKeywordWritePending = Math.max(0, blockedKeywordWritePending - 1);
+      if (!blockedKeywordWritePending) {
+        showKeywordFeedback(failed ? "저장하지 못했습니다. 다시 시도해 주세요." : "차단 키워드 "+snapshot.length+"개를 저장했습니다.");
+      }
 
       if (failed) {
         console.warn("[DCB] blockedKeywords save failed:", chrome.runtime.lastError?.message || "unknown");
@@ -1307,7 +1331,7 @@ function queueBlockedKeywordWrite(next) {
 
       if (blockedKeywordWritePending === 0 && blockedKeywordDeferredRefresh) {
         blockedKeywordDeferredRefresh = false;
-        refreshBlockedKeywordListFromStorage();
+        refreshBlockedKeywordListFromStorage(failed);
       }
       resolve();
     });
@@ -1825,16 +1849,25 @@ if (keywordBlockToggle) {
 }
 
 if (addKeywordBtn && keywordInput) {
+  document.getElementById("enableKeywordHere").onclick = () => {
+    if (!keywordBlockToggle.checked) keywordBlockToggle.click();
+    keywordInput.focus({preventScroll:true});
+  };
   const imeGuard = createKeywordImeGuard();
 
   addKeywordBtn.onclick = () => {
     const keyword = sanitizeKeyword(keywordInput.value);
-    if (!keyword) return;
+    keywordInput.focus();
+    if (!keyword) return showKeywordFeedback("차단할 키워드를 입력하세요.");
+    if (blockedKeywordState.some(item => item.toLowerCase() === keyword.toLowerCase())) {
+      keywordInput.select();
+      return showKeywordFeedback("이미 등록된 차단 키워드입니다.");
+    }
 
     saveKeywordList((list) => list.push(keyword));
     keywordInput.value = "";
-    keywordInput.focus();
   };
+  keywordInput.addEventListener("input", () => showKeywordFeedback(""));
 
   keywordInput.addEventListener("compositionstart", () => imeGuard.start());
   keywordInput.addEventListener("compositionend", () => {

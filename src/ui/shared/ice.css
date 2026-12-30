@@ -8,15 +8,32 @@
   --danger: #ffadb7;
   --success: #9dd6a5;
   --radius: 26px;
-  --glass: linear-gradient(128deg,#d4ebff12,transparent 50%,#739fff08),#172437;
-  --edge: inset 0 1px #dfefff59, inset 1px 0 #c0dfff25, inset -1px 0 #aacfff20,
-    inset 0 -1px #d6e7ff18, 0 6px 18px #02071338;
-  --tile: linear-gradient(130deg,#b4d9ff20,#96bdff0d);
-  --cap: inset 0 1px #ebf7ff40, inset 1px 0 #def1ff1a, inset -1px 0 #e2f0ff17,
-    inset 0 -1px #c8e3ff14, 0 3px 8px #06112426;
+  --glass:
+    radial-gradient(ellipse 72% 80px at 3% 0%,#dcf4ff13,transparent),
+    radial-gradient(ellipse 55% 80px at 97% 100%,#88caff0e,transparent),
+    linear-gradient(128deg,#d4ebff09,transparent 45%,#739fff07),#192e4929;
+  --edge: inset 0 0 0 1px #c6e2ff2e, inset 0 2px 3px -1px #e8faff50,
+    inset 0 -3px 6px -3px #aad8ff40, inset 2px 0 5px -3px #bdeaff40,
+    0 14px 30px -10px #01081680, 0 3px 6px #02071330;
+  --tile: linear-gradient(147deg,#c5e5ff18,#a2cfff04 48%,#aad8ff0c);
+  --cap: inset 0 1px #ebf7ff59, inset 1px 0 #def1ff26, inset -1px 0 #e2f0ff20,
+    inset 0 -1px #c8e3ff26, inset 0 -2px 4px #a1ceff0b, 0 3px 7px #06112432;
+  --well: inset 0 2px 5px #02091355, inset 0 -1px #d0eaff32;
+  --frost: blur(10px) saturate(120%);
   --on: linear-gradient(145deg,#519efb,#4167eb);
   accent-color: #4f7cff;
 }
+/* One stationary layer beneath all the panes. Keep the browser canvas navy. */
+html.ice {background-color:#0d1117}
+.ice body {background:transparent}
+.ice body::before {
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:
+    radial-gradient(ellipse 69% 80% at 3% 0%,#22467bb5,transparent),
+    radial-gradient(ellipse 56% 65% at 96% 58%,#204b7799,transparent),
+    radial-gradient(ellipse 65% 45% at 30% 100%,#24468066,transparent);
+}
+.ice-popup body::before {max-width:400px;max-height:600px}
 .ice .ice-icon {
   width: 17px;
   height: 17px;
@@ -36,19 +53,56 @@
   color: var(--ink);
   isolation: isolate;
 }
-.ice :is(.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel) {position:relative}
-.ice :is(.settings-nav,.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel)::after {
+.ice :is(.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel,.popup-tabs,.update-notice) {
+  position:relative;
+  backdrop-filter:var(--frost);
+}
+.ice :where(.settings-nav,.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel,.popup-tabs,.update-notice,dialog)::after {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   border-radius: inherit;
-  background: radial-gradient(ellipse 215px 140px at var(--px,0) var(--py,0),#c4e5ff1c,transparent);
+  background:
+    radial-gradient(ellipse 185px 124px at var(--px,-250px) var(--py,-250px),#a4dcff2a,transparent),
+    radial-gradient(ellipse 96px 18px at var(--px,-250px) 0,#e5faff59,transparent),
+    radial-gradient(ellipse 80px 12px at var(--px,-250px) 100%,#8ad5ff38,transparent);
   opacity: 0;
   transition: opacity .2s ease;
 }
-.ice :is(.settings-nav,.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel).lit::after {opacity:1}
+.ice .lit::after {opacity:1}
+.ice :is(.keyword-panel,.popup-tab-panel) button.keyword-enable:not([hidden]) {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  width:100%;padding:9px 12px;background:#8dbfff12;border:1px solid var(--line);
+  border-radius:12px;color:var(--sub);font-size:13px;font-weight:500;text-align:left;
+}
+.ice .keyword-enable strong {color:var(--ice-link);white-space:nowrap}
+.ice .keyword-panel .keyword-enable {margin-bottom:8px}
+/* A narrow specular streak crosses the control with the pointer. */
+:where(.ice-glint) {position:relative}
+.ice .ice-glint::after {
+  content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit;
+  background:
+    radial-gradient(ellipse 56px 7px at var(--gx) 0,#fff9,#caf4ff30 44%,transparent),
+    radial-gradient(ellipse 40px 5px at var(--gx) 100%,#c5f4ff88,transparent),
+    linear-gradient(112deg,transparent 28%,#caf1ff14 43%,#ffffff24 49%,#e6faff0a 54%,transparent 68%)
+      calc(var(--gx) - 76px) 0 / 152px 100% no-repeat,
+    radial-gradient(ellipse 65px 52px at var(--gx) var(--gy),#bdedff12,transparent);
+  box-shadow:inset 0 1px #f5fbff99,inset 0 -1px #bde9ff66,inset 0 0 6px #c1e6ff26;
+}
+/* The mask confines the sharp reflection to the perimeter, behind all controls. */
+@supports (mask-composite:exclude) {
+  .ice :is(.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel,.popup-tabs,.update-notice,dialog)::before {
+    content:"";position:absolute;inset:0;padding:1px;border-radius:inherit;
+    z-index:-1;pointer-events:none;
+    background:
+      radial-gradient(ellipse 170px 150px at var(--px,-250px) var(--py,-250px),#f5fdfffa,transparent),
+      linear-gradient(116deg,#fff9 0%,#c7f4ff20 15%,transparent 35% 65%,#addaff40 86%,#efffff94);
+    mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+    mask-composite:exclude;
+  }
+}
 .ice :is(.popup-heading,.quick-gallery-panel,#galleryConfirm) button {
   background: var(--tile);
   box-shadow: var(--cap);
@@ -67,20 +121,21 @@
 .ice .switch .slider {
   inset: 0;
   border: 0;
-  background: #a7bce54a;
+  background: linear-gradient(#101d345c,#c3e6ff18),#a7bce54a;
   border-radius: 20px;
-  box-shadow: inset 0 1.5px 3px #04102860,0 1px #daeaff49;
+  box-shadow: var(--well), inset 0 0 0 1px #c5e5ff2e;
   transition: background-color .18s,box-shadow .18s;
 }
 .ice .switch .slider::before {
   width:20px;height:20px;top:2.5px;left:2.5px;border-radius:50px;
-  background:linear-gradient(140deg,#fff 30%,#dceaff);
-  box-shadow:0 1px 3px #19213a44,inset 0 0 0 1px #fffd;
+  background:radial-gradient(circle at 32% 18%,white 0 10%,transparent 22%),
+    linear-gradient(155deg,#fff 7%,#daeaff 55%,#fafdff);
+  box-shadow:0 2px 4px #06162a70,inset 0 0 0 1px #fffd,inset 0 -2px 3px #9abde14d;
   transition:transform .2s cubic-bezier(.22,.85,.25,1.12),width .15s;
 }
 .ice .switch input:checked + .slider {
-  background: var(--on);
-  box-shadow:inset 0 1px 1px #fffa,inset 0 -1px 2px #05234e12,0 2px 5px #14699f20;
+  background: linear-gradient(#c2ecff35,transparent 55%),var(--on);
+  box-shadow:inset 0 1px 1px #fffa,inset 0 -1px 2px #05234e26,0 1px 9px #4f7cff47;
 }
 .ice .switch input:checked + .slider::before {transform:translateX(19px)}
 .ice .switch:active .slider::before {width:24px}
@@ -94,6 +149,12 @@
     transition:none!important;animation:none!important;scroll-behavior:auto!important;
   }
 }
-@media(prefers-reduced-transparency:reduce) {
-  .ice :is(.settings-nav,.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel)::after {display:none}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more),(forced-colors:active) {
+  html.ice {--glass:#172437;--tile:none;--frost:none}
+  .ice body::before,
+  .ice :is(.settings-nav,.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel,.popup-tabs,.update-notice,dialog)::before,
+  .ice :is(.settings-nav,.card,.popup-home>*,.popup-tab-panel>:is(section,.theme-panel,.font-panel,.user-memo-quick),.quick-toggle-panel,.popup-tabs,.update-notice,dialog)::after {display:none}
+}
+@supports not (backdrop-filter:blur(1px)) {
+  html.ice {--glass:#172437}
 }

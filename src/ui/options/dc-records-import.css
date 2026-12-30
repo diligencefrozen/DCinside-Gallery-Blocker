@@ -31,15 +31,16 @@
 #settingsDcRecords fieldset:disabled label {cursor:default;opacity:.75}
 #settingsDcRecords :is(button,summary,select,textarea,input):focus-visible,
 #settingsDcRecords fieldset label:has(:focus-visible) {outline:2px solid #acd8ff;outline-offset:3px}
-#settingsDcRecords #memoImportFormat {gap:4px;background:#07111f80;padding:4px;border-radius:12px}
+#settingsDcRecords #memoImportFormat {gap:4px;background:#07111f6b;box-shadow:var(--well);padding:4px;border-radius:12px}
 #memoImportFormat label {min-height:40px;justify-content:center}
 #memoImportFormat input {position:absolute;inset:0;width:100%;height:100%;cursor:inherit;opacity:0}
-#settingsDcRecords #memoImportFormat label:has(:checked) {background:#344e70;box-shadow:inset 0 1px #ffffff21;color:#fff}
+#settingsDcRecords #memoImportFormat label:has(:checked) {background:var(--tile,none),#4572a866;box-shadow:var(--cap);color:#fff}
 #settingsDcRecords #recordsNativeContext label {
   gap:12px;min-height:82px;padding:14px 16px;
-  border:1px solid var(--record-line);border-radius:14px;font-size:15px;color:#f1f6ff
+  border:1px solid transparent;border-radius:14px;font-size:15px;color:#f1f6ff;
+  background:var(--tile);box-shadow:var(--cap)
 }
-#settingsDcRecords #recordsNativeContext label:has(:checked) {background:#407dff20;border-color:#83b6ff}
+#settingsDcRecords #recordsNativeContext label:has(:checked) {background-color:#407dff33;border-color:#83b6ff}
 #settingsDcRecords #recordsNativeContext svg {width:24px;height:24px;color:var(--record-accent)}
 #recordsNativeContext small {display:block;margin-top:2px;color:var(--record-text);font-weight:400;font-size:12.5px}
 #recordsNativeContext input {order:1;margin-left:auto;flex:none;width:17px;height:17px;accent-color:#72adff}
@@ -50,10 +51,13 @@
 #settingsDcRecords .records-read .note {margin:0 4px}
 #settingsDcRecords button {
   min-height:38px;padding:8px 14px;border:1px solid var(--record-line);border-radius:10px;
-  font:inherit;font-weight:600;background:transparent;color:#d4e7ff
+  font:inherit;font-weight:600;background:var(--tile);box-shadow:var(--cap);color:#d4e7ff
 }
 #settingsDcRecords button:enabled:hover {background:#aad1ff17}
-#settingsDcRecords button.records-primary {background:#97c4ff;color:#091b34;border:0;min-height:44px;padding:10px 22px}
+#settingsDcRecords button.records-primary {
+  background:linear-gradient(160deg,#b9dcff,#8abaff 65%,#a5cdff);color:#091b34;border:0;min-height:44px;padding:10px 22px;
+  box-shadow:inset 0 1px 1px #fff9,inset 0 -2px 4px #28579f40,0 4px 14px #0a244859
+}
 #settingsDcRecords button.records-primary:enabled:hover {background:#bcdcff}
 #settingsDcRecords button:disabled {cursor:default;opacity:.55}
 #settingsDcRecords #officialMemoUndo {align-self:flex-start}
