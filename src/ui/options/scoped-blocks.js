@@ -2,6 +2,10 @@
   "use strict";
   const store = globalThis.DCBUserBlockStore;
   const el = id => document.getElementById(id);
+  for (const link of document.querySelectorAll('a[href="#scopedManager"]')) {
+    link.addEventListener("click",()=>{ el("scopedPanel").open = true; });
+  }
+  if (location.hash === "#scopedManager") el("scopedPanel").open = true;
   const view = el("scopedView"), rows = el("scopedRows"), search = el("scopedSearch");
   const status = el("scopedStatus"), more = el("scopedMore");
   const names = {uid:"회원 ID", nick:"닉네임", ip:"IP", keyword:"단어"};

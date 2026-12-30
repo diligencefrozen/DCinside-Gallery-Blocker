@@ -27,7 +27,7 @@ async function exercisePrivateImport(){
     const beforeTabs=(await api.tabs.query({})).map(tab=>tab.id).sort((a,b)=>a-b);
     const beforeMemos=JSON.stringify((await api.storage.local.get('userMemos')).userMemos||{});
     for(const [mode,marker,other]of [['regular','regularfixture','privatefixture'],['private','privatefixture','regularfixture']]){
-      const select=document.getElementById('recordsNativeContext');select.value=mode;select.dispatchEvent(new Event('change'));
+      document.querySelector('#recordsNativeContext [value='+mode+']').click();
       document.getElementById('recordsNativeAuto').click();
       await wait(()=>!document.getElementById('recordsNativeAuto').disabled);
       const progress=document.getElementById('recordsNativeProgress'),status=document.getElementById('recordsNativeProgressText').textContent;

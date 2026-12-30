@@ -33,7 +33,7 @@ test('installed gallery-only import, selection, live filters, management, backup
   const board=await open('/board/lists/?id=alpha');
   await options.locator('#recordsNativeAuto').click();
   await options.waitForFunction(()=>document.querySelector('#recordsNativeProgress').value===100&&!document.querySelector('#recordsNativeAuto').disabled);
-  assert.match(await options.locator('#officialMemoPreview').innerText(),/적용 가능 15건 · 보류 0건/);
+  assert.match(await options.locator('#officialMemoPreview').innerText(),/적용 가능 15건 · OFF 5건/);
   await options.locator('#recordsSelection summary').click();
   await options.locator('#recordsScopes input[value=beta]').uncheck();
   await options.locator('#recordsTypes input[value=nick]').uncheck();
@@ -55,6 +55,7 @@ test('installed gallery-only import, selection, live filters, management, backup
   assert.equal(await view.locator('#comment_li_9').isVisible(),false);
   assert.equal((await visible(other)).length,5);
   assert.equal((await visible(mini)).length,5);
+  await options.locator('#scopedManager').click();
   await options.locator('#scopedView').selectOption('alpha^MI');
   await options.locator('#scopedRows li').filter({hasText:'writer1'}).getByRole('button',{name:/사용/}).click();
   await mini.locator('#row0').waitFor({state:'hidden'});

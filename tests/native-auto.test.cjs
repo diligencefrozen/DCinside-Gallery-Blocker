@@ -85,7 +85,7 @@ for(const [name,type] of Object.entries({chromium,firefox}))test(name+' automati
   await page.waitForFunction(()=>!document.querySelector('#recordsNativeAuto').disabled);
   assert.match(await page.locator('#recordsNativeProgressText').innerText(),/중지했습니다/);
   assert.equal(await page.evaluate(()=>injections),0);assert.deepEqual(await page.evaluate(()=>removed),[42]);
-  await page.evaluate(()=>mode='wrong');await page.locator('#recordsNativeAuto').click();
+  await page.evaluate(()=>mode='wrong');await page.locator('#recordsNativeRetry').click();
   await page.waitForFunction(()=>!document.querySelector('#recordsNativeAuto').disabled);
   assert.match(await page.locator('#recordsNativeProgressText').innerText(),/출처/);
   assert.equal(await page.evaluate(()=>injections),0);assert.equal(await page.locator('#officialMemoApply').isDisabled(),true);

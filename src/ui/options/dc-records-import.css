@@ -1,0 +1,120 @@
+#settingsDcRecords {
+  --record-line: #afcfff35;
+  --record-text: #bbcee6;
+  --record-accent: #9cc9ff;
+  gap: 22px;
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: -.015em;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#settingsDcRecords [hidden] {display:none!important}
+#settingsDcRecords h2 {font-size:22px;line-height:1.35}
+#settingsDcRecords .note {font-size:13px;color:var(--record-text);opacity:1;line-height:1.65}
+#settingsDcRecords a {color:var(--record-accent)}
+#settingsDcRecords svg {
+  width:18px;height:18px;flex:none;stroke:currentColor;fill:none;
+  stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round
+}
+#settingsDcRecords fieldset {
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);
+  min-width:0;border:0;gap:10px
+}
+#settingsDcRecords legend {margin-bottom:10px;font-size:16px;font-weight:650}
+#settingsDcRecords fieldset label {
+  display:flex;position:relative;align-items:center;gap:9px;cursor:pointer;
+  color:var(--record-text);border-radius:9px;font-weight:600
+}
+#settingsDcRecords fieldset label:hover {background:#bad8ff0e;color:white}
+#settingsDcRecords fieldset:disabled label {cursor:default;opacity:.75}
+#settingsDcRecords :is(button,summary,select,textarea,input):focus-visible,
+#settingsDcRecords fieldset label:has(:focus-visible) {outline:2px solid #acd8ff;outline-offset:3px}
+#settingsDcRecords #memoImportFormat {gap:4px;background:#07111f80;padding:4px;border-radius:12px}
+#memoImportFormat label {min-height:40px;justify-content:center}
+#memoImportFormat input {position:absolute;inset:0;width:100%;height:100%;cursor:inherit;opacity:0}
+#settingsDcRecords #memoImportFormat label:has(:checked) {background:#344e70;box-shadow:inset 0 1px #ffffff21;color:#fff}
+#settingsDcRecords #recordsNativeContext label {
+  gap:12px;min-height:82px;padding:14px 16px;
+  border:1px solid var(--record-line);border-radius:14px;font-size:15px;color:#f1f6ff
+}
+#settingsDcRecords #recordsNativeContext label:has(:checked) {background:#407dff20;border-color:#83b6ff}
+#settingsDcRecords #recordsNativeContext svg {width:24px;height:24px;color:var(--record-accent)}
+#recordsNativeContext small {display:block;margin-top:2px;color:var(--record-text);font-weight:400;font-size:12.5px}
+#recordsNativeContext input {order:1;margin-left:auto;flex:none;width:17px;height:17px;accent-color:#72adff}
+#settingsDcRecords .records-tip {display:flex;gap:10px;align-items:flex-start;margin:16px 0 20px;color:var(--record-text);font-size:13px}
+#settingsDcRecords .records-tip svg {margin-top:1px;color:var(--record-accent)}
+#recordsNativeContextHelp strong {display:block;color:#ebf2fd;font-weight:600;margin-bottom:3px}
+#settingsDcRecords :is(.records-read,.dcb-records-actions,.records-choices) {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+#settingsDcRecords .records-read .note {margin:0 4px}
+#settingsDcRecords button {
+  min-height:38px;padding:8px 14px;border:1px solid var(--record-line);border-radius:10px;
+  font:inherit;font-weight:600;background:transparent;color:#d4e7ff
+}
+#settingsDcRecords button:enabled:hover {background:#aad1ff17}
+#settingsDcRecords button.records-primary {background:#97c4ff;color:#091b34;border:0;min-height:44px;padding:10px 22px}
+#settingsDcRecords button.records-primary:enabled:hover {background:#bcdcff}
+#settingsDcRecords button:disabled {cursor:default;opacity:.55}
+#settingsDcRecords #officialMemoUndo {align-self:flex-start}
+#recordsNativeProgressField {flex:1 1 270px;min-width:0}
+#settingsDcRecords .records-read:has([data-state=ready]:not([hidden])) {border-top:1px solid var(--record-line);padding-top:14px}
+#settingsDcRecords .records-read:has(:is([data-state=empty],[data-state=error]):not([hidden])) {padding:14px 16px;border-radius:12px;background:#ffbd5210}
+#recordsNativeProgressField:is([data-state=empty],[data-state=error]) {flex-basis:100%}
+#settingsDcRecords #recordsSwitch {color:var(--record-accent)}
+#recordsNativeProgress {width:100%;height:8px;accent-color:#97c4ff}
+#settingsDcRecords :is([data-state=ready] .note,[data-state=done] #officialMemoPreview) {color:#9fe4c8}
+#settingsDcRecords :is([data-state=empty],[data-state=error]) :is(.note,#officialMemoPreview) {color:#ffdfa6;margin:0}
+#settingsDcRecords #recordsNativeField:has([data-state=ready]:not([hidden])):has([value=regular]:checked) .records-tip {display:none}
+#recordsNativeContext {margin-bottom:16px}
+#settingsDcRecords #recordsReview {min-width:0}
+#officialMemoPreview {font-size:15px;font-weight:600}
+#settingsDcRecords :is(#officialMemoRows,#scopedRows) {gap:0;max-height:248px;overflow:auto;padding:0;border-radius:10px;background:#06132752}
+#settingsDcRecords :is(#officialMemoRows,#scopedRows) li {
+  flex-wrap:wrap;gap:8px;padding:10px 14px;background:none;border-radius:0;font-size:13px;
+  overflow-wrap:anywhere;word-break:normal
+}
+#settingsDcRecords li+li {border-top:1px solid var(--record-line)}
+#settingsDcRecords #officialMemoRows .record-info {flex:1 1 180px;min-width:0}
+#officialMemoRows strong {font-size:14px;font-weight:600}
+#officialMemoRows small {display:block;color:var(--record-text);font-size:12.5px;margin-top:2px}
+#officialMemoRows .record-state {color:#a3e5c9;font-weight:600}
+#officialMemoRows .record-state[data-state=skip] {color:var(--record-text)}
+#officialMemoRows .record-state[data-state=warn] {color:#ffda9f}
+#officialMemoRows:empty {display:none}
+#settingsDcRecords #scopedRows li span {flex:1;min-width:100px}
+#settingsDcRecords #scopedRows button {min-height:32px;padding:4px 10px}
+#settingsDcRecords #scopedRows [aria-pressed=true] {color:#9fe4c8}
+#settingsDcRecords #scopedRows [aria-pressed=false] {color:var(--record-text)}
+#recordsReview label,#settingsDcRecords .records-choices label {display:flex;align-items:center;gap:8px;min-height:32px;cursor:pointer}
+#recordsReview label {margin-top:8px}
+#settingsDcRecords input[type=checkbox] {width:16px;height:16px;flex:none;accent-color:#89bcff}
+#settingsDcRecords .dcb-records-actions:not(:has(>button:not([hidden]))) {display:none}
+#settingsDcRecords .dcb-records-actions,#settingsDcRecords #recordsMore {margin-top:12px}
+#settingsDcRecords summary {cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;font-weight:600;color:var(--record-accent);min-height:36px}
+#settingsDcRecords summary::-webkit-details-marker {display:none}
+#settingsDcRecords summary::after {content:"";width:7px;height:7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);margin:-3px 4px 0 auto}
+#settingsDcRecords details[open]>summary::after {transform:rotate(225deg);margin-top:4px}
+#settingsDcRecords details {margin-top:10px}
+#settingsDcRecords #scopedPanel {margin:0;padding-top:13px;border-top:1px solid var(--record-line)}
+#settingsDcRecords #scopedManager {color:var(--record-text);scroll-margin-top:30px}
+#settingsDcRecords .records-choices {gap:4px 18px;max-height:175px;overflow:auto}
+#settingsDcRecords .records-choices label {min-width:0;word-break:normal}
+#settingsDcRecords h4 {font-size:13px;color:var(--record-text);margin:14px 0 4px}
+#settingsDcRecords .records-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:12px;margin:12px 0}
+#settingsDcRecords :is(.dcb-records-step,#recordsScopeField)>label {display:block;font-weight:600}
+#settingsDcRecords :is(select,textarea,input[type=text],input:not([type]),input[type=file]) {
+  width:100%;min-width:0;margin:7px 0;padding:10px 12px;font:inherit;color:inherit;
+  background:#06132770;border:1px solid var(--record-line);border-radius:9px;color-scheme:dark
+}
+#settingsDcRecords textarea {resize:vertical;min-height:120px}
+#settingsDcRecords #recordsScopeField {margin-top:12px}
+@media(max-width:620px) {
+  #settingsDcRecords {gap:18px}
+  #settingsDcRecords #recordsNativeContext {grid-auto-flow:row;gap:8px}
+  #settingsDcRecords #recordsNativeContext label {min-height:68px;padding:10px 12px}
+  #settingsDcRecords #memoImportFormat label {font-size:13px;gap:4px;flex-direction:column;padding:7px 0}
+  #settingsDcRecords .records-read {justify-content:center;gap:6px}
+  #settingsDcRecords .records-read button {width:100%}
+  #settingsDcRecords .dcb-records-actions button {flex:auto}
+}

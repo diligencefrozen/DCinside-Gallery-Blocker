@@ -18,8 +18,7 @@ async function exercise(autoLive=false){
   const el=id=>document.getElementById(id);
   await wait(()=>typeof DCBOfficialMemos!=="undefined" && typeof sendUserBlockMutation==="function");
   await api.storage.local.set({userMemos:{"uid:fixture1":{memo:"기존"}}});
-  el("memoImportFormat").value="text";
-  el("memoImportFormat").dispatchEvent(new Event("change"));
+  el("memoImportFormat").querySelector('[value=text]').click();
   el("recordsKind").value="auto";
   el("recordsKind").dispatchEvent(new Event("change"));
   el("recordsPaste").value="fixture1-충돌\n192.0-샘플, !\n예시닉\nuid:testuser";

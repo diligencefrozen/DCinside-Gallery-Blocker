@@ -28,6 +28,8 @@ for(const [engine,type] of Object.entries({chromium,firefox}))test(engine+' reco
   });
   await p.addScriptTag({path:'src/ui/options/official-memos.js'});
   await p.addScriptTag({path:'src/ui/options/dc-records-import.js'});
+  await p.addStyleTag({path:'src/ui/options/dc-records-import.css'});
+  await p.locator('#memoImportFormat [value=text]').check();
   await p.locator('#recordsPaste').fill('sample_user-테스트 메모');
   await p.waitForFunction(()=>document.querySelector('#officialMemoPreview').textContent.includes('메모 1건'));
   assert.ok(!(await p.locator('#settingsDcRecords').innerText()).includes('global'));
@@ -45,7 +47,7 @@ for(const [engine,type] of Object.entries({chromium,firefox}))test(engine+' reco
   await p.locator('#recordsReset').click();
   assert.equal(await p.locator('#officialMemoApply').isDisabled(),true);
   assert.equal(await p.locator('#recordsPaste').inputValue(),'');
-  await p.locator('#memoImportFormat').selectOption('web');
+  await p.locator('#memoImportFormat [value=web]').check();
   assert.equal(await p.locator('#recordsPaste').isVisible(),false);
   assert.equal(await p.locator('#officialMemoFile').isVisible(),true);
   await p.setViewportSize({width:420,height:900});
