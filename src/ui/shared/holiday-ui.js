@@ -12,8 +12,8 @@
   const period = el("holidayPeriod");
   const banner = el("holidayBanner");
   const replay = el("holidayReplay");
-  const localKeys = ["dcbBlockStatsArchive","dcbBlockStatsHistory"];
-  let archive, event, timer, day, autoKey, previousYear;
+  const localKeys = ["dcbBlockStatsArchive","dcbBlockStatsHistory","dcbSnowPausedOn"];
+  let archive, event, timer, day, autoKey, previousYear, snowPausedOn;
 
   function report(now) {
     const year = now.getFullYear();
@@ -96,9 +96,20 @@
     el("holidayDates").replaceChildren(...(rows.length ? rows : ["선택한 지역에 예정된 기념일이 없습니다."]));
   }
 
+  function christmasSnow() {
+    return popup && event?.effect==="snow" && event.offset===0;
+  }
+  function syncSnow() {
+    const paused=snowPausedOn===day;
+    replay.textContent=paused ? "눈 다시 켜기" : "눈 멈추기";
+    if (paused) motion.stop();
+    else motion.play("snow",settings,{continuous:true});
+  }
+
   // Serialize first-open claims across simultaneous popups in separate windows.
   function autoplay() {
     if (!popup || document.hidden || !event || event.offset || !event.effect || !motion.allowed(settings)) return;
+    if (christmasSnow()) return syncSnow();
     const active = event;
     const id = active.key;
     if (autoKey===id) return;
@@ -143,6 +154,7 @@
       event.date.toLocaleDateString("ko-KR",{month:"long",day:"numeric"})+" · "+annual;
   }
   function refresh(now = new Date()) {
+    if (christmasSnow()) motion.stop();
     day=history.dayKey(now);
     event=calendar.current(now,settings);
     banner.hidden=!event;
@@ -170,7 +182,15 @@
     const [conf,data]=await Promise.all([chrome.storage.sync.get(defaults),chrome.storage.local.get(localKeys)]);
     Object.assign(settings,conf);
     archive=history.archive(data.dcbBlockStatsArchive,data.dcbBlockStatsHistory);
-    replay.addEventListener("click",()=>motion.play(event?.effect,settings));
+    snowPausedOn=data.dcbSnowPausedOn;
+    replay.addEventListener("click",()=>{
+      if (!christmasSnow()) return motion.play(event?.effect,settings);
+      snowPausedOn=snowPausedOn===day ? null : day;
+      syncSnow();
+      chrome.storage.local.set({dcbSnowPausedOn:snowPausedOn}).catch(()=>{
+        // Still honor the choice for the lifetime of this popup.
+      });
+    });
     if (!popup) {
       period.addEventListener("change",()=>{
         report(new Date());
@@ -183,6 +203,10 @@
       el("holidayAgenda").addEventListener("toggle",()=>agenda(new Date()));
     }
     chrome.storage.onChanged.addListener((changes,area)=>{
+      if (area==="local" && changes.dcbSnowPausedOn && snowPausedOn!==changes.dcbSnowPausedOn.newValue) {
+        snowPausedOn=changes.dcbSnowPausedOn.newValue;
+        if (christmasSnow()) syncSnow();
+      }
       if (area==="sync") {
         const keys=Object.keys(defaults).filter(k=>changes[k]);
         if (!keys.length) return;

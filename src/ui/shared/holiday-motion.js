@@ -1,4 +1,4 @@
-// A short, viewport-sized overlay shared by the popup and manual options preview.
+// Viewport-sized effects shared by the popup and the short options preview.
 (() => {
   "use strict";
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -99,16 +99,16 @@
       ctx.restore();
     };
   }
-  function drift(ctx,w,h,type) {
+  function drift(ctx,w,h,type,continuous) {
     const moon = type === "moon", snow = type === "snow", flower = type === "blossom";
     const colors = flower ? ["#ffd2e1","#ffaacc","#fff2ee"] : ["#ffd48b","#9dd8ff","#d2aaff","#92edcc"];
-    const density = type === "balloons" ? .025 : type === "bats" || type === "hangul" ? .045 : .4;
+    const density = snow ? .14 : type === "balloons" ? .025 : type === "bats" || type === "hangul" ? .045 : .4;
     const pieces = Array.from({length:Math.min(300, Math.round(w*density))}, (_,i)=>({
       x:Math.random()*w, y:Math.random()*(h+48), size:1+Math.random()*2.7,
       phase:Math.random()*6.28, color:colors[i%colors.length], letter:"ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ"[i%24]
     }));
     return t => {
-      const fade = Math.min(1,t*3,(5-t)*1.2);
+      const fade = continuous ? Math.min(1,t*1.5) : Math.min(1,t*3,(5-t)*1.2);
       if (moon) {
         ctx.globalAlpha = fade*.8;
         const y = h*(.26-.08*Math.min(t/3,1));
@@ -116,23 +116,25 @@
         dot(ctx,w*.78,y,34,"#fff0bc");
       }
       for (const p of pieces) {
-        const a = t*1.7+p.phase;
+        const a = t*(snow ? .7 : 1.7)+p.phase;
         const x = p.x+Math.sin(a)*15;
-        const y = (p.y + t*(moon ? -15 : 29+p.size*(snow?18:32)) + h+48)%(h+48)-24;
+        const speed = moon ? -15 : snow ? 12+p.size*8 : 29+p.size*32;
+        const y = (p.y + t*speed + h+48)%(h+48)-24;
         ctx.globalAlpha = fade*(.56+.36*Math.sin(a));
         if (moon) {
           glow(ctx,x,y,p.size*3,"#ffe46e");
           dot(ctx,x,y,1.3,"#fff4aa");
         } else if (snow) {
-          dot(ctx,x,y,p.size,"#f1fbff");
-          if (p.size>3.3) {
-            ctx.lineWidth=1.3;
+          ctx.globalAlpha = fade*(.24+.075*p.size+.08*Math.sin(a));
+          dot(ctx,x,y,p.size*.62,"#f1fbff");
+          if (p.size>3.4) {
+            ctx.lineWidth=1;
             ctx.strokeStyle="#f1fbff";
             ctx.beginPath();
             for (let i=0;i<6;i++) {
               const angle=a+i*Math.PI/3;
               ctx.moveTo(x,y);
-              ctx.lineTo(x+7*Math.cos(angle),y+7*Math.sin(angle));
+              ctx.lineTo(x+5*Math.cos(angle),y+5*Math.sin(angle));
             }
             ctx.stroke();
           }
@@ -184,7 +186,7 @@
       }
     };
   }
-  function play(type, settings) {
+  function play(type, settings, {continuous=false}={}) {
     stop();
     if (!labels[type] || !allowed(settings) || document.hidden) return;
     canvas = document.createElement("canvas");
@@ -199,13 +201,18 @@
     if (!ctx) return stop();
     ctx.scale(scale,scale);
     const burst = type === "fireworks";
-    const draw = burst ? fireworks(ctx,w,h) : type === "taegeuk" ? taegeuk(ctx,w,h) : drift(ctx,w,h,type);
+    const snowfall = type === "snow" && continuous;
+    const draw = burst ? fireworks(ctx,w,h) : type === "taegeuk" ? taegeuk(ctx,w,h) : drift(ctx,w,h,type,snowfall);
     const start = performance.now();
+    let lastPaint = -Infinity;
     function animate(now) {
       const t = Math.max(0,(now-start)/1000);
-      if (t >= (burst ? 4.55 : 5)) return stop();
-      ctx.clearRect(0,0,w,h);
-      draw(t);
+      if (!snowfall && t >= (burst ? 4.55 : 5)) return stop();
+      if (!snowfall || now-lastPaint >= 32) {
+        ctx.clearRect(0,0,w,h);
+        draw(t);
+        lastPaint = now;
+      }
       frame = requestAnimationFrame(animate);
     }
     frame = requestAnimationFrame(animate);

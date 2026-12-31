@@ -94,7 +94,7 @@ While enabled, the extension automatically keeps **DC's own external-link warnin
 
 ## Holidays and blocking recap
 
-The popup counts down for seven days before New Year, Seollal, March First Movement Day, Children’s Day, National Liberation Day of Korea, Chuseok, Hangul Day, Halloween and Christmas. A full-popup effect plays once on the day and can be replayed manually. Other holidays get a small same-day notice. The offline calendar covers national holidays in 42 countries and selected cultural events for 2026–2036, using the device’s local date.
+The popup counts down for seven days before New Year, Seollal, March First Movement Day, Children’s Day, National Liberation Day of Korea, Chuseok, Hangul Day, Halloween and Christmas. On Christmas Day, gentle snow falls while the popup is open. You can pause it for the day and resume it at any time. Fireworks and other effects play once on the day and can be replayed manually. Other holidays get a small same-day notice. The offline calendar covers national holidays in 42 countries and selected cultural events for 2026–2036, using the device’s local date.
 
 Open **기념일 · 차단 결산** in Options for regional preferences, animation previews and a recap for this year, last year, the past year or the last seven days. Both system reduced motion and the settings motion switch take precedence.
 
