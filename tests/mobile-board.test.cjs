@@ -128,6 +128,21 @@ test("installed mobile touch sheet, scoped blocking and popup shortcuts",async t
   await page.locator("#guest").waitFor({state:"hidden"});
   assert.ok(await page.locator("#item0").isVisible(),"mini and person scopes are independent");
   await popup.bringToFront();
+  for(const [width,height] of [[320,700],[412,880],[800,360],[360,800]]){
+    await popup.setViewportSize({width,height});
+    const footer=await popup.locator(".popup-footer").evaluate(el=>{
+      const title=el.querySelector(".donation-copy strong"),button=el.querySelector(".donation-button");
+      const a=title.getBoundingClientRect(),b=button.getBoundingClientRect();
+      return {height:el.offsetHeight,title:title.innerText,button:button.innerText,
+        oneLine:a.height<=Math.ceil(parseFloat(getComputedStyle(title).lineHeight)),
+        aligned:a.right<=b.left && a.top>=b.top && a.bottom<=b.bottom,
+        fits:a.left>=0 && b.right<=innerWidth && b.height>=44 && b.bottom<=innerHeight};
+    });
+    assert.equal(footer.title,"💝 개발자 후원하기");
+    assert.equal(footer.button,"응원하기 ↗");
+    assert.ok(footer.oneLine && footer.aligned && footer.fits && footer.height<=68,
+      width+"px footer: "+JSON.stringify(footer));
+  }
   await popup.screenshot({path:"test-results/android-home.png"});
   await popup.locator('[data-mobile-jump="activityPanel"]').tap();
   await popup.locator("#activityPanel").waitFor();
