@@ -1184,6 +1184,7 @@
 <link rel="stylesheet" href="../shared/preview-lite-delay.css">
 <link rel="stylesheet" href="../shared/ice.css">
 <link rel="stylesheet" href="ice-popup.css">
+<link rel="stylesheet" href="../shared/holidays.css">
 </head>
 <body>
 <main class="popup-main">
@@ -1194,6 +1195,12 @@
   </div>
 
   <div class="popup-home">
+  <section class="holiday-banner" id="holidayBanner" aria-label="기념일" hidden>
+    <a id="holidayLink" href="../options/options.html#settingsHolidays" target="_blank" rel="noopener">
+      <strong id="holidayTitle"></strong><span id="holidaySummary"></span><small id="holidayToday" hidden></small>
+    </a>
+    <button type="button" id="holidayReplay" hidden></button>
+  </section>
   <div class="quick-gallery-panel" id="quickGalleryPanel" aria-label="현재 갤러리 빠른 차단">
     <div class="quick-gallery-head">
       <span>현재 갤러리</span>
@@ -2007,5 +2014,9 @@
   <script src="../shared/keyword-hide-ui.js"></script>
   <script src="../shared/image-account-settings-ui.js"></script>
 <script src="../shared/ice.js"></script>
+<script src="../shared/holiday-calendar.js"></script>
+<script src="../shared/holidays.js"></script>
+<script src="../shared/holiday-motion.js"></script>
+<script src="../shared/holiday-ui.js"></script>
 </body>
 </html>

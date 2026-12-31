@@ -1,0 +1,90 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import '../src/shared/block-stats-history.js';
+import '../src/ui/shared/holiday-calendar.js';
+import '../src/ui/shared/holidays.js';
+
+const history = globalThis.DCBBlockStatsHistory;
+const calendar = globalThis.DCBHolidays;
+const when = date=>new Date(date+'T12:00:00');
+const active = (date,prefs={})=>calendar.current(when(date),{holidayEnabled:true,...prefs});
+
+test('archive seeds legacy history only once, rolls daily counts while keeping last year monthly and peak data',()=>{
+  const old={days:{'2026-12-29':2,'2026-12-30':5,bad:3,'2031-01-01':4}};
+  const now=when('2026-12-31');
+  const first=history.archive(null,old,3,now);
+  assert.equal(first.started,'2026-12-29');
+  const second=history.archive(first,old,4,now);
+  assert.equal(second.days['2026-12-31'],7);
+  assert.equal(second.months['2026-12'],14);
+  const jan=history.archive(second,old,2,when('2027-01-01'));
+  assert.equal(history.annual(jan,2027).total,2);
+  assert.equal(history.annual(jan,2026).total,14);
+  const end=history.archive(jan,null,5,when('2027-12-31'));
+  assert.equal(end.days['2026-12-29'],undefined);
+  assert.equal(end.days['2026-12-31'],7);
+  assert.deepEqual(history.annual(end,2026).peak,{date:'2026-12-31',total:7});
+  assert.equal(history.annual(end,2027).total,7);
+  const leap=history.archive(end,null,1,when('2028-02-29'));
+  assert.equal(leap.months['2026-12'],undefined);
+  assert.equal(leap.peaks['2026'],undefined);
+  assert.equal(leap.months['2028-02'],1);
+});
+
+test('local eve countdown wins over substitute holidays, switches at midnight',()=>{
+  for(const [eve,day,name,effect] of [
+    ['2027-12-31','2028-01-01','새해','fireworks'],
+    ['2027-12-24','2027-12-25','크리스마스','snow'],
+    ['2027-02-06','2027-02-07','설날','blossom'],
+    ['2027-09-14','2027-09-15','추석','moon']
+  ]) {
+    assert.equal(active(eve).offset,1);
+    assert.equal(calendar.countdown(active(eve),new Date(eve+'T23:59:59')),name+'까지 00:00:01');
+    assert.equal(active(day).effect,effect);
+    assert.equal(active(day).offset,0);
+  }
+  assert.equal(active('2027-02-09').name,'설날 대체공휴일');
+  assert.equal(active('2027-09-16').name,'추석 연휴');
+  assert.equal(active('2027-06-06').effect,'');
+});
+
+test('regions, shared holidays, country coverage and changing dates',()=>{
+  assert.equal(active('2027-01-11').name,'성인의 날');
+  assert.equal(active('2027-11-25').name,'추수감사절');
+  assert.equal(active('2027-10-31').name,'할로윈');
+  assert.equal(active('2027-05-05').today.filter(e=>e.name==='어린이날').length,1);
+  assert.equal(active('2027-05-05',{holidayEnabled:false}),null);
+  assert.equal(active('2027-12-25',{holidayKorea:false,holidayWest:false,holidayJapan:false}),null);
+  const codes = new Set(Object.values(DCBHolidayCalendar).flatMap(day=>Object.values(day).flatMap(c=>c.split(' '))));
+  assert.equal(codes.size,42);
+  for(let y=2026;y<=2036;y++){
+    const all=calendar.upcoming(when(y+'-01-01'),{holidayJapan:false,holidayWest:false},364);
+    for(const name of ['설날','추석','부처님오신날'])assert.equal(all.filter(d=>d.events.some(e=>e.name===name)).length,1);
+  }
+});
+
+test('only nine celebrations can animate or start countdowns, including when other dates overlap',()=>{
+  const effects=new Set();
+  for (const day of calendar.upcoming(when('2027-01-01'),{},364)) {
+    for (const e of day.events) if(e.effect) effects.add(e.name);
+  }
+  assert.deepEqual([...effects],['새해','설날','삼일절','어린이날','광복절','추석','한글날','할로윈','크리스마스']);
+  assert.equal(active('2027-05-05',{holidayKorea:false}).effect,'');
+  assert.equal(active('2027-08-15').effect,'taegeuk');
+  assert.equal(active('2027-03-01').effect,'taegeuk');
+  assert.equal(active('2027-05-05').effect,'balloons');
+  for (const [date,name] of [['02-14','발렌타인데이'],['03-14','화이트데이'],['05-08','어버이날'],
+    ['05-15','스승의 날'],['11-11','빼빼로데이']]) {
+    const e=active('2027-'+date);
+    assert.equal(e.name,name);
+    assert.equal(e.effect,'');
+  }
+  assert.equal(active('2027-10-03').offset,6);
+  assert.equal(active('2027-10-03').today[0].name,'개천절');
+  assert.equal(active('2027-10-11').effect,'');
+  assert.equal(active('2027-10-24').effect,'bats');
+  assert.equal(active('2027-10-09').effect,'hangul');
+  assert.equal(active('2027-10-08',{holidayKorea:false,holidayWest:false}),null);
+  assert.equal(active('2027-01-10',{holidayKorea:false,holidayWest:false}),null);
+  assert.equal(active('2027-01-11').greeting,'오늘은 일본 성인의 날입니다.');
+});

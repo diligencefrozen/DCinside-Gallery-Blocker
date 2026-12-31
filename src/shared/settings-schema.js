@@ -8,6 +8,11 @@
   const targets = { listTitle:true, viewTitle:true, viewBody:true, comments:true };
   const defaults = {
     settingsMotion: true,
+    holidayEnabled: true,
+    holidayMotion: true,
+    holidayKorea: true,
+    holidayJapan: true,
+    holidayWest: true,
     memoColor: "",
     providerColor: "",
     badgeOrder: "",
@@ -178,6 +183,7 @@
     dcbApplyFontToDc: false
   };
   const profileKeys=Object.keys(defaults).filter(key=>
+    !key.startsWith('holiday') &&
     !['settingsMotion','settingsHistory','galleryProfiles','backgroundMonitor','quickBlockButtonPositionSavedAt'].includes(key) &&
     (['boolean','number'].includes(typeof defaults[key]) || ['fontSizes','badgeOrder','providerColor','memoColor','badgeColor','boardKeyMap','managerKey'].includes(key)));
   const validScope=name=>/^\/(?:(?:mgallery|mini|person)\/)?[a-z0-9_-]{1,64}$/i.test(name);

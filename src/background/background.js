@@ -694,6 +694,7 @@ const AUTO_REFRESH_MIN_INTERVAL_MS = 10_000;
 const DCB_FETCH_TIMEOUT_MS = 12_000;
 const BLOCK_STATS_TOTAL_KEY = "dcbBlockStatsTotal";
 const BLOCK_STATS_HISTORY_KEY = "dcbBlockStatsHistory";
+const BLOCK_STATS_ARCHIVE_KEY = "dcbBlockStatsArchive";
 const UPDATE_NOTICE_KEY = "dcbUpdateNotice";
 const UPDATE_NOTICE_SEEN_VERSION_KEY = "dcbUpdateNoticeSeenVersion";
 const GITHUB_VERSION_CACHE_KEY = "dcbGithubPublishedVersion";
@@ -1033,10 +1034,21 @@ function normalizeBlockStatsHistory(value) {
   return globalThis.DCBBlockStatsHistory.normalize(value);
 }
 
-function addBlockStatsHistory(value, counts) {
+async function seedBlockStatsArchive() {
+  const stored = await chrome.storage.local.get([BLOCK_STATS_ARCHIVE_KEY, BLOCK_STATS_HISTORY_KEY]);
+  if (stored[BLOCK_STATS_ARCHIVE_KEY] || !stored[BLOCK_STATS_HISTORY_KEY]?.days) return;
+  const archive = globalThis.DCBBlockStatsHistory.archive(null, stored[BLOCK_STATS_HISTORY_KEY]);
+  await chrome.storage.local.set({ [BLOCK_STATS_ARCHIVE_KEY]: archive });
+}
+
+function addBlockStatsHistory(value, archive, counts) {
   // 누적 통계와 같은 입력 제한을 적용해야 그래프 합계도 항상 누적 증가량과 일치한다.
   const increment = mergeBlockStats(emptyBlockStats(), counts).total;
-  return globalThis.DCBBlockStatsHistory.add(value, increment);
+  const now = Date.now();
+  return {
+    recent: globalThis.DCBBlockStatsHistory.add(value, increment, { now }),
+    archive: globalThis.DCBBlockStatsHistory.archive(archive, value, increment, now)
+  };
 }
 
 function normalizeBlockStats(value) {
@@ -1256,6 +1268,7 @@ async function readBlockStatsState(tabId) {
     chrome.storage.local.get({
       [BLOCK_STATS_TOTAL_KEY]: emptyBlockStats(),
       [BLOCK_STATS_HISTORY_KEY]: null,
+      [BLOCK_STATS_ARCHIVE_KEY]: null,
       [checkpointKey]: null
     })
   ]);
@@ -1265,7 +1278,8 @@ async function readBlockStatsState(tabId) {
     checkpointKey,
     storedPage: normalizePageId(durablePage?.pageId) ? durablePage : pageStored[pageKey],
     cumulative: normalizeBlockStats(totalStored[BLOCK_STATS_TOTAL_KEY]),
-    history: normalizeBlockStatsHistory(totalStored[BLOCK_STATS_HISTORY_KEY])
+    history: totalStored[BLOCK_STATS_HISTORY_KEY],
+    archive: totalStored[BLOCK_STATS_ARCHIVE_KEY]
   };
 }
 
@@ -1286,15 +1300,17 @@ function resolveBlockStatsBase(tabId, storedPage, token, senderIsActive = true) 
   return { ignored: false, page, newDocument: !currentToken };
 }
 
-async function persistBlockStats(tabId, token, pageKey, checkpointKey, page, cumulative, history) {
+async function persistBlockStats(tabId, token, pageKey, checkpointKey, page, cumulative, {recent: history, archive}) {
   const checkpoint = statsSessionValue(token, page);
 
   // 누적/일별 합계와 이 델타를 계산한 페이지 기준점을 한 저장 작업으로 커밋한다.
+  // 연간 보관 기록과 월별 집계도 동일한 델타로 함께 저장한다.
   // 실패를 삼키지 않아 producer가 같은 절대 스냅샷을 재전송하게 하고, 성공 후 재전송은
   // 함께 저장된 체크포인트가 중복 델타를 제거한다.
   await chrome.storage.local.set({
     [BLOCK_STATS_TOTAL_KEY]: cumulative,
     [BLOCK_STATS_HISTORY_KEY]: history,
+    [BLOCK_STATS_ARCHIVE_KEY]: archive,
     [checkpointKey]: checkpoint
   });
 
@@ -1317,14 +1333,14 @@ async function addBlockStats(tabId, counts, pageId = "", senderIsActive = true) 
     checkpointKey,
     storedPage,
     cumulative: currentCumulative,
-    history: currentHistory
+    history: currentHistory, archive
   } = await readBlockStatsState(tabId);
   const base = resolveBlockStatsBase(tabId, storedPage, token, senderIsActive);
   if (base.ignored) return { ignored: true };
 
   const page = mergeBlockStats(base.page, counts);
   const cumulative = mergeBlockStats(currentCumulative, counts);
-  const history = addBlockStatsHistory(currentHistory, counts);
+  const history = addBlockStatsHistory(currentHistory, archive, counts);
   return persistBlockStats(tabId, token, pageKey, checkpointKey, page, cumulative, history);
 }
 
@@ -1339,7 +1355,7 @@ async function syncBlockStats(tabId, absoluteStats, pageId = "", senderIsActive 
     checkpointKey,
     storedPage,
     cumulative: currentCumulative,
-    history: currentHistory
+    history: currentHistory, archive
   } = await readBlockStatsState(tabId);
   const base = resolveBlockStatsBase(tabId, storedPage, token, senderIsActive);
   if (base.ignored) return { ignored: true };
@@ -1354,7 +1370,7 @@ async function syncBlockStats(tabId, absoluteStats, pageId = "", senderIsActive 
   page.total = Object.values(page.byCategory).reduce((sum, count) => sum + count, 0);
 
   const cumulative = mergeBlockStats(currentCumulative, delta);
-  const history = addBlockStatsHistory(currentHistory, delta);
+  const history = addBlockStatsHistory(currentHistory, archive, delta);
   return persistBlockStats(tabId, token, pageKey, checkpointKey, page, cumulative, history);
 }
 
@@ -1553,6 +1569,8 @@ async function applyInstalledSettings({ reason, previousVersion }, epoch) {
   ]);
 
   if (reason === "update") {
+    // The first stats write can also seed the archive if this migration fails.
+    await queueBlockStatsMutation(seedBlockStatsArchive).catch(() => {});
     try {
       await chrome.storage.local.set({
         [UPDATE_NOTICE_KEY]: {

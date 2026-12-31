@@ -1077,6 +1077,7 @@
 <link rel="stylesheet" href="feature-discovery.css">
 <link rel="stylesheet" href="../shared/ice.css">
 <link rel="stylesheet" href="ice-options.css">
+<link rel="stylesheet" href="../shared/holidays.css">
 <link rel="stylesheet" href="dc-records-import.css">
 </head>
 <body>
@@ -1087,6 +1088,7 @@
     <nav>
       <ul class="settings-nav-list">
         <li><a href="#settingsIntro"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-7 9 7v10h-6v-6H9v6H3z"/></svg>소개 · 후원</a></li>
+        <li><a href="#settingsHolidays"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v15H3z M7 3v6m10-6v6M3 11h18m-13 5h3m2 0h3"/></svg>기념일 · 차단 결산</a></li>
         <li><a href="#settingsFonts"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 11 4h2l7 16M7 14h10"/></svg>글꼴 · 다크모드</a></li>
         <li><a href="#settingsBackup"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 16v4h18v-4"/></svg>설정 백업 · 복원</a></li>
         <li><a href="#settingsGallery"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6q-1 6-8 9-7-3-8-9V6zM8 12l3 3 5-6"/></svg>갤러리 차단 · 자동화</a></li>
@@ -1103,6 +1105,7 @@
   <div class="wrapper options-content">
   <section class="card" id="settingsIntro" style="align-items:center;text-align:center">
     <h1>디시갤 차단기 설정</h1>
+    <a href="#settingsHolidays" id="holidayAlert" hidden></a>
     <div class="settings-search" role="search"><svg class="ice-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20l-5-5M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z"/></svg><kbd>/</kbd></div>
     <div id="discover" role="region" aria-labelledby="discoverTitle">
       <div class="discover-head">
@@ -1214,6 +1217,59 @@
     </div>
   </section>
 
+
+  <section class="card stack" id="settingsHolidays">
+    <h2>기념일 · 차단 결산</h2>
+    <div class="holiday-banner" id="holidayBanner" hidden>
+      <div><strong id="holidayTitle"></strong><span id="holidaySummary"></span><small id="holidayToday" hidden></small></div>
+      <button type="button" id="holidayReplay" hidden></button>
+    </div>
+    <div class="holiday-report">
+      <div class="holiday-row">
+        <strong id="holidayTotal"></strong>
+        <select id="holidayPeriod" aria-label="차단 결산 기간"></select>
+      </div>
+      <p class="note" id="holidayRange"></p>
+      <div id="holidayChart" aria-label="기간별 차단 수"></div>
+      <p class="note" id="holidayPeak"></p>
+    </div>
+    <details class="extra-settings" id="holidayAgenda">
+      <summary>다가오는 공휴일과 기념일</summary>
+      <div id="holidayDates"></div>
+      <p class="note">기기 현지 날짜 기준 · 2026~2036년 달력입니다. 임시 공휴일과 법령 변경은 달라질 수 있습니다.</p>
+    </details>
+    <details class="extra-settings"><summary>알리미 · 모션 · 지역 설정</summary>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="holidayEnabled">공휴일 알리미</label><p class="note">새해, 설날, 3·1절, 어린이날, 광복절, 추석, 한글날, 할로윈, 크리스마스는 7일 전부터 카운트다운을 표시합니다. 나머지 기념일은 당일에만 작게 알려드립니다.</p></div>
+        <label class="switch"><input type="checkbox" id="holidayEnabled" checked><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="holidayMotion">기념일 모션</label><p class="note">팝업에서 기념일마다 한 번 자동 재생합니다. 설정 화면 모션과 시스템 모션 감소 설정을 따릅니다.</p></div>
+        <label class="switch"><input type="checkbox" id="holidayMotion" checked><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="holidayKorea">한국</label><p class="note">설날, 추석, 대체공휴일 등</p></div>
+        <label class="switch"><input type="checkbox" id="holidayKorea" checked><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="holidayJapan">일본</label><p class="note">일본 공휴일과 다나바타, 오봉 등</p></div>
+        <label class="switch"><input type="checkbox" id="holidayJapan" checked><span class="slider"></span></label>
+      </div>
+      <div class="setting-row">
+        <div class="setting-copy"><label for="holidayWest">서구권</label><p class="note">미국, 캐나다, 영국, 유럽, 호주, 뉴질랜드 등의 전국 공휴일과 주요 기념일</p></div>
+        <label class="switch"><input type="checkbox" id="holidayWest" checked><span class="slider"></span></label>
+      </div>
+      <div class="holiday-row">
+        <select id="holidayDemo" aria-label="미리 볼 기념일">
+          <option value="fireworks">새해 폭죽</option><option value="blossom">설날 매화</option>
+          <option value="taegeuk">3·1절과 광복절 태극</option><option value="balloons">어린이날 풍선</option>
+          <option value="moon">추석 보름달과 반딧불이</option><option value="hangul">한글날 자모</option>
+          <option value="bats">할로윈 박쥐</option><option value="snow">크리스마스 눈</option>
+        </select>
+        <button type="button" id="holidayPreview">효과 미리보기</button>
+      </div>
+    </details>
+  </section>
 
   <section class="card stack font-card" id="settingsFonts">
     <div class="font-hero">
@@ -2609,5 +2665,9 @@
 <script src="../shared/keyword-hide-ui.js"></script>
 <script src="../shared/image-account-settings-ui.js"></script>
 <script src="../shared/ice.js"></script>
+<script src="../shared/holiday-calendar.js"></script>
+<script src="../shared/holidays.js"></script>
+<script src="../shared/holiday-motion.js"></script>
+<script src="../shared/holiday-ui.js"></script>
 </body>
 </html>

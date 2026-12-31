@@ -84,6 +84,50 @@
     return entries;
   }
 
+  // Keep the larger archive out of the live popup broadcasts. Seed only once
+  // from dated records, never from the undated lifetime total.
+  function archive(value, legacy, increment = 0, now = Date.now()) {
+    const today = dayKey(now);
+    const firstYear = String(Number(today.slice(0, 4)) - 1);
+    const seeded = value?.version === 1;
+    const { days } = normalize(seeded ? value : legacy, { now, keepDays: 366 });
+    const months = {};
+    const peaks = {};
+    const started = seeded && isValidDayKey(value.started) && value.started <= today
+      ? value.started : Object.keys(days).sort()[0] || today;
+    function record(date, count) {
+      const month = date.slice(0, 7);
+      const year = date.slice(0, 4);
+      months[month] = Math.min(MAX_DAILY_COUNT, (months[month] || 0) + count);
+      if (days[date] > (peaks[year]?.total || 0)) peaks[year] = { date, total: days[date] };
+    }
+    if (seeded) {
+      for (const [month, count] of Object.entries(value.months || {})) {
+        if (isValidDayKey(month + "-01") && month >= firstYear && month <= today.slice(0, 7))
+          months[month] = safeCount(count);
+      }
+      for (const [year, peak] of Object.entries(value.peaks || {})) {
+        if (isValidDayKey(peak?.date) && peak.date.startsWith(year + "-") &&
+            year >= firstYear && peak.date <= today && safeCount(peak.total))
+          peaks[year] = { date: peak.date, total: safeCount(peak.total) };
+      }
+    } else {
+      for (const [date, count] of Object.entries(days)) record(date, count);
+    }
+    const count = safeCount(increment);
+    if (count) {
+      days[today] = Math.min(MAX_DAILY_COUNT, (days[today] || 0) + count);
+      record(today, count);
+    }
+    return { version: 1, started, days, months, peaks };
+  }
+
+  function annual(value, year) {
+    const months = Array.from({length: 12}, (_, i) =>
+      value.months[year + "-" + String(i + 1).padStart(2, "0")] || 0);
+    return { months, total: months.reduce((sum, n) => sum + n, 0), peak: value.peaks[year] };
+  }
+
   globalThis.DCBBlockStatsHistory = Object.freeze({
     labels: Object.freeze({
       comments: "댓글",
@@ -105,6 +149,8 @@
     DEFAULT_CHART_DAYS,
     DEFAULT_KEEP_DAYS,
     dayKey,
+    archive,
+    annual,
     normalize,
     add,
     recent

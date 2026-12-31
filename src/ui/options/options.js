@@ -2140,6 +2140,7 @@ const optionalControls = [
   'previewHistory', 'previewLeft', 'previewRow', 'previewNoMedia', 'previewWide', 'previewRemember', 'previewSplit', 'previewTabs', 'commentTools', 'commentAuto',
   'appendSearch', 'refreshDeltas', 'refreshRate', 'refreshKeywords', 'boardKeys', 'boardKeyMap',
   'settingsMotion', 'repeatCommentsEnabled', 'repeatCommentsCount', 'repeatCommentsLength',
+  'holidayEnabled', 'holidayMotion', 'holidayKorea', 'holidayJapan', 'holidayWest',
   'autoRefreshAdaptive', 'autoRefreshPauseOnInteraction', 'autoRefreshNewPosts', 'autoRefreshPartialPaging', 'previewCommentBadges', 'previewRelativeTime']
   .map(id => document.getElementById(id)).filter(Boolean);
 
@@ -2148,6 +2149,7 @@ function validOptionalValue(input, value) {
 }
 
 function displayOptionalControl(input, value) {
+  if (input.id.startsWith('holiday')) value = value ?? BACKUP_DEFAULTS[input.id];
   if (input.id === 'settingsMotion') {
     value = value !== false;
     DCBSettingsMotion.setEnabled(value);
