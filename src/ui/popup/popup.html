@@ -1127,20 +1127,6 @@
   .media-actions button{min-height:32px;border-radius:10px;border:1px solid rgba(148,163,184,.28);background:#101827;color:#dbeafe;font-size:12px;font-weight:850;box-shadow:none}
   .media-actions button:hover{background:#17233a;color:#f8fafc;border-color:rgba(147,197,253,.44);box-shadow:none}
   .media-status{min-height:15px;color:#9dd6a5;font-size:11px;line-height:1.35}
-  .media-risk-panel{display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid rgba(34,211,238,.28);border-radius:13px;background:linear-gradient(145deg,rgba(8,47,73,.46),rgba(8,15,27,.72))}
-  .media-risk-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
-  .media-risk-head strong{color:#cffafe;font-size:11.5px;font-weight:900}
-  .media-risk-grid{display:grid;grid-template-columns:1fr;gap:6px}
-  .media-risk-rule{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 8px;border:1px solid rgba(148,163,184,.15);border-radius:10px;background:rgba(15,23,42,.68);color:#dbeafe;font-size:10.5px;font-weight:750}
-  .media-risk-rule>span{display:flex;align-items:center;gap:6px;min-width:0}
-  .media-risk-rule input[type="checkbox"]{accent-color:#22d3ee}
-  .media-risk-rule input[type="number"]{width:58px;height:28px;padding:0 6px;border:1px solid rgba(148,163,184,.25);border-radius:8px;background:#0b1120;color:#f8fafc;font-size:11px;text-align:right}
-  .media-risk-rule select{width:146px;height:29px;padding:0 7px;border:1px solid rgba(148,163,184,.25);border-radius:8px;background:#0b1120;color:#f8fafc;font-size:10.5px}
-  .media-risk-rule.is-disabled{opacity:.48}
-  .media-risk-note{margin:0;color:#8fb9ca;font-size:9.8px;line-height:1.4}
-  .media-risk-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
-  .media-risk-actions button{min-height:27px;padding:0 9px;border:1px solid rgba(103,232,249,.28);border-radius:9px;background:#0e2940;color:#cffafe;font-size:10px;font-weight:800}
-  .media-risk-status{min-height:14px;color:#9dd6a5;font-size:9.8px;line-height:1.35;text-align:right}
 
 #dcbestStatus:empty { display:none; }
   .popup-heading{display:flex;align-items:center;justify-content:space-between}
@@ -1170,14 +1156,14 @@
   :is(.media-row > span,.font-toggle-copy span,.keyword-target-item,.user-memo-body){font-size:13px;line-height:1.4}
   .quick-toggle-panel .quick-toggle-grid .row > span{font-size:14px;font-weight:750;line-height:1.4}
   :is(.quick-guide p,.donation-message,.dccon-block-guide,.keyword-empty,.uid-empty){font-size:12.5px;line-height:1.55}
-  :is(.user-block-count,.user-block-status,.uid-kind,.user-memo-chip,.quick-toggle-head span,.quick-guide .mini-note,.user-block-off-hint,.donation-badge,.media-pill,.media-row small,.media-status,.media-risk-note,.media-risk-actions button,.media-risk-status,.keyword-list-panel-title small,.keyword-sync-count,.dccon-block-count,.dccon-block-clear,.dccon-block-remove,.dccon-block-manager-badge,.dccon-block-empty,.dccon-block-status){font-size:11.5px;line-height:1.45}
+  :is(.user-block-count,.user-block-status,.uid-kind,.user-memo-chip,.quick-toggle-head span,.quick-guide .mini-note,.user-block-off-hint,.donation-badge,.media-pill,.media-row small,.media-status,.keyword-list-panel-title small,.keyword-sync-count,.dccon-block-count,.dccon-block-clear,.dccon-block-remove,.dccon-block-manager-badge,.dccon-block-empty,.dccon-block-status){font-size:11.5px;line-height:1.45}
   .quick-toggle-panel .quick-guide .mini-note{font-size:12px;line-height:1.5}
 
-  :is(.font-link,.font-field label,.font-size-row label,.font-scale-value,.dccon-block-copy strong,.media-actions button,.media-mini-field input[type="number"],.media-risk-head strong,.media-risk-rule,.donation-small-link,.user-block-shortcuts :is(button,a)){font-size:12px;line-height:1.4}
+  :is(.font-link,.font-field label,.font-size-row label,.font-scale-value,.dccon-block-copy strong,.media-actions button,.media-mini-field input[type="number"],.donation-small-link,.user-block-shortcuts :is(button,a)){font-size:12px;line-height:1.4}
   :is(.keyword-list-panel-title,.dccon-block-panel-title){font-size:12.5px;line-height:1.4}
   :is(.section-title){font-size:13.5px;line-height:1.4}
   :is(.donation-button){font-size:13px}
-  :is(.media-risk-rule input[type="number"],.media-risk-rule select,.dccon-block-copy code,.dccon-block-copy small){font-size:11.5px}
+  :is(.dccon-block-copy code,.dccon-block-copy small){font-size:11.5px}
   .media-row > span{overflow:visible;text-overflow:clip;white-space:normal}
   :is(code,.quick-gallery-id){letter-spacing:0}
 </style>
@@ -1349,51 +1335,64 @@
     <div class="media-status" id="imageBlockStatus"></div>
   </section>
 
-  <section class="media-essentials-card" aria-label="활동이 적은 회원 차단 옵션">
-    <div class="media-essentials-head">
-      <div class="media-essentials-copy">
-        <strong>활동이 적은 회원 차단</strong>
-        <span>작성 글·댓글 수가 설정한 기준보다 적은 회원의 게시글과 댓글을 숨깁니다.</span>
-      </div>
-      <span class="media-pill">회원 UID</span>
+  <section class="media-essentials-card" aria-label="활동량 기반 회원 차단 옵션" data-account-activity-settings>
+    <div class="activity-line">
+      <strong>활동량 기반 회원 차단</strong>
+      <label class="switch"><input type="checkbox" data-account-field="enabled" aria-label="활동량 기반 회원 차단" aria-controls="activityRules"><span class="slider"></span></label>
     </div>
-
-    <div class="media-risk-panel" data-account-activity-settings aria-label="활동이 적은 회원 차단 설정">
-      <div class="media-risk-head">
-        <strong>판정 기준</strong>
-        <label class="switch" title="활동이 적은 회원 차단"><input type="checkbox" data-account-field="enabled"><span class="slider"></span></label>
+    <p data-activity-summary aria-live="polite">작성 글 수, 댓글 수, 글댓비로 숨길 회원을 정합니다.</p>
+    <div id="activityRules" hidden>
+      <div class="activity-line" role="group" aria-label="숨길 대상">
+        <strong>숨길 대상</strong>
+        <label><input type="checkbox" data-account-field="blockPosts" data-account-dependent>게시글</label>
+        <label><input type="checkbox" data-account-field="blockComments" data-account-dependent>댓글</label>
       </div>
-      <div class="media-risk-grid">
-        <label class="media-risk-rule">
-          <span>게시글 차단</span>
-          <input type="checkbox" data-account-field="blockPosts" data-account-dependent>
-        </label>
-        <label class="media-risk-rule">
-          <span>댓글 차단</span>
-          <input type="checkbox" data-account-field="blockComments" data-account-dependent>
-        </label>
-        <label class="media-risk-rule">
-          <span><input type="checkbox" data-account-field="postRuleEnabled" data-account-dependent>작성 글</span>
-          <span><input type="number" min="0" data-account-field="minPostCount" data-account-dependent>개 미만</span>
-        </label>
-        <label class="media-risk-rule">
-          <span><input type="checkbox" data-account-field="commentRuleEnabled" data-account-dependent>작성 댓글</span>
-          <span><input type="number" min="0" data-account-field="minCommentCount" data-account-dependent>개 미만</span>
-        </label>
-        <label class="media-risk-rule">
-          <span>활동량 판정</span>
-          <select data-account-field="activityMatchMode" data-account-dependent>
-            <option value="both">글·댓글 모두 미달</option>
-            <option value="any">하나만 미달해도</option>
-          </select>
-        </label>
+      <div class="activity-line activity-match">
+        <strong>차단 조건</strong>
+        <div class="activity-modes" role="radiogroup" aria-label="조건 조합">
+          <label><input type="radio" name="activityMatchMode" data-account-field="activityMatchMode" value="both" data-account-dependent><span>모두 충족 <small>AND</small></span></label>
+          <label><input type="radio" name="activityMatchMode" data-account-field="activityMatchMode" value="any" data-account-dependent><span>하나라도 충족 <small>OR</small></span></label>
+        </div>
       </div>
-      <p class="media-risk-note">회원 UID만 대상으로 하며 갤로그 페이지는 조회하지 않습니다. 전 탭 요청 한도를 넘거나 오류가 발생하면 해당 콘텐츠를 그대로 표시합니다.</p>
-      <div class="media-risk-actions">
-        <button type="button" data-account-clear-cache title="판정 캐시 초기화" aria-label="판정 캐시 초기화">초기화</button>
-        <span class="media-risk-status" data-account-status></span>
+      <div class="activity-counts">
+        <div class="activity-line">
+          <label><input type="checkbox" data-account-field="postRuleEnabled" data-account-dependent>작성 글</label>
+          <label><input type="number" min="0" max="1000000" required data-account-field="minPostCount" aria-label="작성 글 수 기준" data-account-dependent>개 미만</label>
+        </div>
+        <div class="activity-line">
+          <label><input type="checkbox" data-account-field="commentRuleEnabled" data-account-dependent>작성 댓글</label>
+          <label><input type="number" min="0" max="1000000" required data-account-field="minCommentCount" aria-label="작성 댓글 수 기준" data-account-dependent>개 미만</label>
+        </div>
       </div>
+      <div class="activity-line">
+        <label><input type="checkbox" data-account-field="ratioRuleEnabled" data-account-dependent aria-controls="ratioFields">글댓비</label>
+        <span>작성 글 수 ÷ 댓글 수</span>
+      </div>
+      <div id="ratioFields" hidden>
+        <div class="ratio-controls">
+          <div role="group" aria-label="기준 글댓비">
+            <label>글 <input type="number" min="1" max="9999" required data-account-field="ratioPosts" data-account-dependent aria-label="글댓비 기준 글 수"></label>
+            <span aria-hidden="true">:</span>
+            <label>댓글 <input type="number" min="1" max="9999" required data-account-field="ratioComments" data-account-dependent aria-label="글댓비 기준 댓글 수"></label>
+          </div>
+          <label>허용 오차 ± <input type="number" min="0" max="100" required data-account-field="ratioTolerance" data-account-dependent aria-label="허용 오차 퍼센트">%</label>
+          <label>글·댓글 합계 <input type="number" min="0" max="1000000" required data-account-field="ratioMinActivity" data-account-dependent aria-label="글댓비 최소 활동량">개 이상</label>
+        </div>
+        <p data-ratio-example aria-live="polite"></p>
+        <p data-ratio-warning role="status" hidden></p>
+      </div>
+      <div class="activity-line activity-hold">
+        <label><input type="checkbox" data-account-field="holdWhileChecking" data-account-dependent>확인 중 잠시 숨기기</label>
+        <span>최대 3초</span>
+      </div>
+      <details>
+        <summary>활동량 확인 방식</summary>
+        <p>회원만 확인합니다. 글과 댓글이 각각 1개 이상이고 합계 기준을 넘거나 같을 때만 글댓비를 계산합니다.</p>
+        <p>저장된 활동량을 먼저 적용하고 약 6시간 후부터 다시 확인합니다. 모든 탭에서 10분에 최대 12명을 조회합니다. 조회에 실패하거나 한도를 넘으면 잠시 숨긴 내용을 다시 표시합니다.</p>
+        <button type="button" data-account-clear-cache>판정 캐시 초기화</button>
+      </details>
     </div>
+    <span role="status" data-account-status></span>
   </section>
 
   <section class="user-block-card" id="userBlockManager" aria-labelledby="userBlockManagerTitle" tabindex="-1">

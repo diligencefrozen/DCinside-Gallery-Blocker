@@ -191,7 +191,9 @@ DCinside has a dedicated page that collects popular and trending posts from acro
 
 - **Image Blocking (`이미지 차단`)** — collapses post images and lets the user reveal them with **View Image (`이미지 보기`)**
 - **Individual Image Block List (`개별 이미지 차단 목록`)**
-- **Block Members with Little Activity (`활동이 적은 회원 차단`)** — checks post/comment counts and hides posts and comments from member IDs below the configured thresholds; it does not infer account age
+- **Activity-based member blocking (`활동량 기반 회원 차단`)** — combine post count, comment count and the optional posts-to-comments ratio with AND (all selected conditions) or OR (any selected condition). Turn off the two count rules to use the ratio alone.
+  - The ratio rule is off by default. A 1:1 target with ±20% tolerance matches 80–120 posts for 100 comments. Zero tolerance requires an exact match. Only this rule requires both counts to be positive and their sum to reach the configured minimum (20 by default).
+  - Cached results apply immediately. New lookups prioritize the open article and preview. Enable **확인 중 잠시 숨기기** to hide unverified content for up to three seconds. Errors and request limits release the temporary hold.
 - **Choose DCCons to Hide (`숨길 디시콘 선택하기`)** — supports **Block This DCCon Only (`이 디시콘만 차단`)** and **Block This Entire DCCon Group (`이 디시콘 그룹 전체 차단`)**
 
 ### Other browsing tools

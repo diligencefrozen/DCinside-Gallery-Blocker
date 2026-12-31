@@ -155,6 +155,11 @@
       minPostCount: 5,
       commentRuleEnabled: true,
       minCommentCount: 10,
+      ratioRuleEnabled: false,
+      ratioPosts: 1,
+      ratioComments: 1,
+      ratioTolerance: 20,
+      ratioMinActivity: 20,
       activityMatchMode: "both",
       holdWhileChecking: false,
       cacheHours: 72
@@ -227,6 +232,11 @@
       minPostCount: integer(source.minPostCount, base.minPostCount, 0, 1_000_000),
       commentRuleEnabled: source.commentRuleEnabled !== false,
       minCommentCount: integer(source.minCommentCount, base.minCommentCount, 0, 1_000_000),
+      ratioRuleEnabled: source.ratioRuleEnabled === true,
+      ratioPosts: integer(source.ratioPosts, base.ratioPosts, 1, 9999),
+      ratioComments: integer(source.ratioComments, base.ratioComments, 1, 9999),
+      ratioTolerance: integer(source.ratioTolerance, base.ratioTolerance, 0, 100),
+      ratioMinActivity: integer(source.ratioMinActivity, base.ratioMinActivity, 0, 1_000_000),
       activityMatchMode: source.activityMatchMode === "any" ? "any" : "both",
       holdWhileChecking: source.holdWhileChecking === true,
       cacheHours: integer(source.cacheHours, base.cacheHours, 24, 168)

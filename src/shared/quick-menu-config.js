@@ -17,7 +17,7 @@
     keywordHide:["키워드 숨기기","keywordHideEnabled",false,"all"],
     anonymous:["비회원 게시물·댓글 숨기기","hideAnonymousEnabled",false,"all"],
     foreign:["해외 IP 게시물·댓글 숨기기","hideForeignIpEnabled",false,"all"],
-    activity:["활동량 차단","dcbImageAccountRules",false,"all","enabled"],
+    activity:["활동량 기반 회원 차단","dcbImageAccountRules",false,"all","enabled"],
     images:["본문 이미지 차단","dcbImageBlockConfig",false,"view","enabled"],
     hideComments:["댓글 숨기기","hideComment",false,"view"],
     imageComments:["이미지 댓글 숨기기","hideImgComment",false,"view"],

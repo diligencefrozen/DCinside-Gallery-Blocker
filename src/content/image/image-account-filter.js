@@ -87,6 +87,14 @@
     });
   }
 
+  function matchesRatio(posts, comments, settings) {
+    if (!posts || !comments || posts + comments < settings.ratioMinActivity) return false;
+    // Compare integer products so the inclusive percentage boundaries stay exact.
+    const actual = posts * settings.ratioComments;
+    const target = comments * settings.ratioPosts;
+    return Math.abs(actual - target) * 100 <= target * settings.ratioTolerance;
+  }
+
   function activityDecision(posts, comments, settings) {
     const lowPost = settings.postRuleEnabled
       && settings.minPostCount > 0
@@ -97,10 +105,12 @@
     const checks = [];
     if (settings.postRuleEnabled && settings.minPostCount > 0) checks.push(lowPost);
     if (settings.commentRuleEnabled && settings.minCommentCount > 0) checks.push(lowComment);
+    const ratioMatch = settings.ratioRuleEnabled && matchesRatio(posts, comments, settings);
+    if (settings.ratioRuleEnabled) checks.push(ratioMatch);
     const hit = checks.length > 0 && (
       settings.activityMatchMode === "any" ? checks.some(Boolean) : checks.every(Boolean)
     );
-    return { hit, lowPost, lowComment };
+    return { hit, lowPost, lowComment, ratioMatch };
   }
 
   function unavailableSummary(reason) {
@@ -276,10 +286,11 @@
 
       const posts = Math.max(0, Number(entry.posts) || 0);
       const comments = Math.max(0, Number(entry.comments) || 0);
-      const { hit, lowPost, lowComment } = activityDecision(posts, comments, this.settings);
+      const { hit, lowPost, lowComment, ratioMatch } = activityDecision(posts, comments, this.settings);
       const reasons = [];
       if (hit && lowPost) reasons.push(`작성 글 ${posts}개`);
       if (hit && lowComment) reasons.push(`작성 댓글 ${comments}개`);
+      if (hit && ratioMatch) reasons.push(`글댓비 ${posts}:${comments} (기준 ${this.settings.ratioPosts}:${this.settings.ratioComments} ±${this.settings.ratioTolerance}%)`);
 
       return {
         uid,
@@ -301,7 +312,7 @@
           available: false,
           shouldHide: false,
           reasons: [],
-          summary: "활동이 적은 회원 차단 비활성화"
+          summary: "활동량 기반 회원 차단 비활성화"
         };
       }
 

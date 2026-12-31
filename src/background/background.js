@@ -714,20 +714,7 @@ const IMAGE_BLOCK_INSTALL_DEFAULT = Object.freeze({
   hideMemberImages: true,
   hideGuestImages: true
 });
-const LOW_ACTIVITY_INSTALL_DEFAULT = Object.freeze({
-  enabled: false,
-  blockPosts: true,
-  blockComments: true,
-  ageRuleEnabled: false,
-  maxPublicAgeDays: 30,
-  postRuleEnabled: true,
-  minPostCount: 5,
-  commentRuleEnabled: true,
-  minCommentCount: 10,
-  activityMatchMode: "both",
-  holdWhileChecking: false,
-  cacheHours: 72
-});
+const LOW_ACTIVITY_INSTALL_DEFAULT = DCBSettingsSchema.defaults.dcbImageAccountRules;
 
 /* ───── 유틸 ───── */
 function norm(v) {

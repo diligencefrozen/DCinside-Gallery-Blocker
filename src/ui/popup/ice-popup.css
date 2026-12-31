@@ -153,16 +153,15 @@
 .ice-popup .popup-tab-panel :is(#keywordInput,#hideKeywordInput) {scroll-margin-block:12px 88px}
 .ice-popup .popup-group .section-title {font-size:15px;margin:0;color:var(--ink)}
 .ice-popup .popup-group .row-actions {margin:0!important;gap:6px}
-.ice-popup .popup-tab-panel :is(.keyword-target-item,.media-risk-rule,.dccon-block-panel,.lite-delay,.keyword-list-panel,
-  .media-risk-panel,.dccon-block-guide,#dcbFontPreview,.font-size-row,.user-memo-chip),
+.ice-popup .popup-tab-panel :is(.keyword-target-item,.dccon-block-panel,.lite-delay,.keyword-list-panel,
+  .dccon-block-guide,#dcbFontPreview,.font-size-row,.user-memo-chip),
 .ice-popup .quick-toggle-panel :is(.quick-guide,.row) {
   background:#b3d4ff0b;border:1px solid var(--line);border-radius:12px;color:var(--ink)
 }
 .ice-popup .quick-toggle-panel .quick-guide {margin:0;padding:12px}
-.ice-popup .popup-tab-panel :is(.media-risk-grid,.keyword-targets) {gap:7px}
-.ice-popup .popup-tab-panel .keyword-target-item {padding:8px;gap:4px;min-width:0;word-break:keep-all}
-.ice-popup .popup-tab-panel :is(.media-risk-rule,.media-risk-rule select,.keyword-target-item) {font-size:12px}
-.ice-popup .popup-tab-panel :is(.user-block-title span,.media-essentials-copy span,.media-risk-note,.muted,.mini-note,.dccon-block-manager-copy span,.font-title-stack span,.keyword-target-item small) {
+.ice-popup .popup-tab-panel .keyword-targets {gap:7px}
+.ice-popup .popup-tab-panel .keyword-target-item {padding:8px;gap:4px;min-width:0;word-break:keep-all;font-size:12px}
+.ice-popup .popup-tab-panel :is(.user-block-title span,.media-essentials-copy span,.muted,.mini-note,.dccon-block-manager-copy span,.font-title-stack span,.keyword-target-item small) {
   color:var(--sub);line-height:1.55;word-break:keep-all
 }
 .ice-popup .popup-tab-panel .mini-note {font-size:12px;font-weight:450}

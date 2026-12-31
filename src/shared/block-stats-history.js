@@ -139,7 +139,7 @@
       keywords: "키워드",
       conditional: "조건부 차단",
       images: "이미지",
-      lowActivity: "활동 적은 회원",
+      lowActivity: "활동량 기반 회원 차단",
       ads: "댓글돌이",
       notices: "운영자 글",
       automated: "게임메카",

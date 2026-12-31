@@ -29,10 +29,12 @@
   let incrementalTimer = null;
   let cancelScheduledScan = null;
   let queueWakeTimer = null;
-  let queueActive = false;
+  let activeQueueEpoch = null;
   let guardRetryAt = 0;
   let rulesEpoch = 0;
   const uidQueue = new Map();
+  const readingQueue = new Set();
+  const HOLD_MS = 3000;
   const writersByUid = new Map();
   const pendingRoots = new Set();
   const registeredUids = new Set(), newUids = new Set();
@@ -231,13 +233,12 @@
 
   function clearTarget(target, uid = "") {
     if (!target) return;
+    if (uid && target.dataset.dcbAccountActivityUid !== uid) return;
     target.classList.remove(HIDDEN_CLASS, PENDING_CLASS);
     removeNotice(target);
-    if (!uid || target.dataset.dcbAccountActivityUid === uid) {
-      delete target.dataset.dcbAccountActivityUid;
-      delete target.dataset.dcbAccountActivityState;
-      delete target.dataset.dcbAccountActivitySummary;
-    }
+    delete target.dataset.dcbAccountActivityUid;
+    delete target.dataset.dcbAccountActivityState;
+    delete target.dataset.dcbAccountActivitySummary;
   }
 
   function revealTemporarily(target, uid) {
@@ -250,8 +251,8 @@
     const notice = document.createElement("div");
     notice.className = NOTICE_CLASS;
     notice.dataset.pending = pending ? "1" : "0";
-    const title = pending ? "작성자 활동 정보를 확인하고 있어요" : "활동이 적은 회원의 게시글을 숨겼어요";
-    const detail = pending ? `UID ${uid} · 확인하는 동안 먼저 접어 둡니다` : `UID ${uid} · ${verdict?.summary || "설정한 활동 기준 미달"}`;
+    const title = pending ? "작성자 활동 정보를 확인하고 있어요" : "활동량 기준에 따라 게시글을 숨겼어요";
+    const detail = pending ? `UID ${uid} · 확인하는 동안 먼저 접어 둡니다` : `UID ${uid} · ${verdict?.summary || "설정한 활동량 조건과 일치"}`;
     notice.innerHTML = `<span><strong>${escapeHtml(title)}</strong><small>${escapeHtml(detail)}</small></span><button type="button">게시글 보기</button>`;
     notice.querySelector("button").addEventListener("click", () => revealTemporarily(target, uid));
     target.parentNode?.insertBefore(notice, target);
@@ -463,6 +464,8 @@
       delete writer.dataset.dcbWriterActivity;
     }
     const { target } = info;
+    if (target.dataset.dcbAccountActivityUid && target.dataset.dcbAccountActivityUid !== uid) clearTarget(target);
+    if (target.dataset.dcbAccountActivityPeek && target.dataset.dcbAccountActivityPeek !== uid) delete target.dataset.dcbAccountActivityPeek;
     if (settings.display && (!uid || writer.dataset.dcbActivityUid !== uid)) {
       const stale = badgeHost(writer, info)?.querySelector(":scope > .dcb-activity-badge");
       if (stale && stale.dataset.activityOwner !== uid) stale.remove();
@@ -489,7 +492,7 @@
       const entry = uidQueue.get(key) || {key, targets:new Map()};
       entry.targets.set(target, {writer, info, uid});
       applyVerdict(entry, cached, settings);
-      uidQueue.delete(key);
+      removeEntry(key);
       activityViewport?.unobserve(writer);
       return;
     }
@@ -515,6 +518,9 @@
       uidQueue.set(key, entry);
     }
     entry.targets.set(target, { writer, info, uid });
+    if (settingAllowsActiveFilter && (info.showNotice || target.matches(".dcbpv-comment-item"))) {
+      readingQueue.add(key);
+    }
 
     {
       if (cached && entry.state === "queued") deferEntry(entry, cached, false);
@@ -526,7 +532,7 @@
       // Registration can encounter the same author hundreds of times in one
       // scan. The other rows already carry this queue state.
       if (settings.enabled && settingAllows(settings, info.kind) && target.dataset.dcbAccountActivityPeek !== uid) {
-        setState(info, uid, entry.state, null, entry.state !== "unavailable" && settings.holdWhileChecking === true);
+        setState(info, uid, entry.state, null, shouldHold(entry, settings));
       }
     }
   }
@@ -547,7 +553,7 @@
     const result = cached?.available ? cached : verdict || cached;
     if (result?.available) {
       applyVerdict(entry, result, settings);
-      uidQueue.delete(key);
+      removeEntry(key);
     } else {
       if (result && uidQueue.has(key)) deferEntry(entry, result, false);
       for (const writer of writers) registerWriter(writer, filter, settings);
@@ -638,12 +644,34 @@
     return entry.state === "checking" ? "조회 중" : "대기";
   }
 
+  function removeEntry(key) {
+    clearTimeout(uidQueue.get(key)?.holdTimer);
+    readingQueue.delete(key);
+    uidQueue.delete(key);
+  }
+
+  // One deadline per UID, shared across duplicate rows. A rescan or retry
+  // must never restart the hold or leave unverified members hidden.
+  function shouldHold(entry, settings) {
+    if (!settings.holdWhileChecking || entry.holdEnded || entry.reason ||
+        !["queued", "checking"].includes(entry.state) || guardRetryAt > Date.now()) return false;
+    if (!(settings.postRuleEnabled && settings.minPostCount > 0) &&
+        !(settings.commentRuleEnabled && settings.minCommentCount > 0) && !settings.ratioRuleEnabled) return false;
+    if (!entry.holdTimer) {
+      entry.holdTimer = setTimeout(() => {
+        if (uidQueue.get(entry.key) !== entry) return;
+        entry.holdEnded = true;
+        applyQueueState(entry, FILTER().getSettings());
+      }, HOLD_MS);
+    }
+    return true;
+  }
+
   function applyQueueState(entry, settings) {
     for (const { info, uid, writer } of liveTargets(entry, settings)) {
       if (settings.display) setBadge(writer, info, uid, activityLabel(entry), activityStatus(entry));
       if (!settings.enabled || !settingAllows(settings,info.kind) || info.target.dataset.dcbAccountActivityPeek === uid) continue;
-      setState(info, uid, entry.state, null,
-        entry.state !== "unavailable" && settings.holdWhileChecking === true);
+      setState(info, uid, entry.state, null, shouldHold(entry, settings));
     }
   }
 
@@ -655,7 +683,10 @@
     if (guarded) {
       guardRetryAt = Math.max(guardRetryAt, retryAt);
       for (const queued of uidQueue.values()) {
-        if (queued.state === "queued") queued.state = "deferred";
+        if (queued.state === "queued") {
+          queued.state = "deferred";
+          if (queued.holdTimer && !queued.holdEnded) applyQueueState(queued, FILTER().getSettings());
+        }
       }
     }
     const retryable = retryAt > Date.now() &&
@@ -683,33 +714,41 @@
   }
 
   async function drainUidQueue() {
-    if (queueActive || !enabled || document.visibilityState === "hidden") return;
+    if (activeQueueEpoch === rulesEpoch || !enabled || document.visibilityState === "hidden") return;
     const filter = FILTER();
     if (!filter) return;
-    queueActive = true;
     const epoch = rulesEpoch;
+    activeQueueEpoch = epoch;
     try {
       // A Map iterator also sees UIDs appended while evaluate() is pending.
       // Restarting from the first UID after every negative response used to
       // re-read every preceding writer's DOM on each iteration.
       let deadline = performance.now() + 8;
-      for (const [key, next] of uidQueue) {
+      const remaining = uidQueue.keys();
+      for (;;) {
         if (performance.now() >= deadline) {
           await new Promise(resolve => setTimeout(resolve, 0));
           deadline = performance.now() + 8;
         }
         if (!enabled || epoch !== rulesEpoch || document.hidden) break;
+        // An article or preview opened during a lookup comes before the
+        // remaining list. Keep the same serial request and budget limits.
+        const key = readingQueue.size ? readingQueue.values().next().value : remaining.next().value;
+        if (!key) break;
+        readingQueue.delete(key);
+        const next = uidQueue.get(key);
+        if (!next) continue;
         const settings = filter.getSettings();
         if (!settings.enabled && !settings.display) break;
         liveTargets(next, settings);
         if (!next.targets.size) {
-          uidQueue.delete(key);
+          removeEntry(key);
           continue;
         }
         const cached = filter.peek?.(next.uid);
         if (cached?.available) {
           applyVerdict(next, cached, settings);
-          uidQueue.delete(key);
+          removeEntry(key);
           continue;
         }
         const now = Date.now();
@@ -723,17 +762,20 @@
           verdict = { available: false, reason: "EVALUATE" };
         }
         if (epoch !== rulesEpoch) break;
+        if (uidQueue.get(key) !== next) continue;
         if (verdict?.available) {
           applyVerdict(next, verdict, filter.getSettings());
-          if (uidQueue.get(next.key) === next) uidQueue.delete(next.key);
+          removeEntry(key);
         } else {
           deferEntry(next, verdict, true);
           applyQueueState(next, filter.getSettings());
         }
       }
     } finally {
-      queueActive = false;
-      scheduleQueueWake();
+      if (activeQueueEpoch === epoch) {
+        activeQueueEpoch = null;
+        scheduleQueueWake();
+      }
     }
   }
 
@@ -767,18 +809,20 @@
     return nodes;
   }
 
-  async function scanScopes(scopes) {
+  // Only entered after updateFeatureState has loaded the settings and cache.
+  function scanScopes(scopes) {
     if (!enabled) return;
     const filter = FILTER();
     if (!filter) return;
-    await filter.ready();
-    if (!enabled) return;
     const settings = filter.getSettings();
     if (!settings.enabled && !settings.display) {
       if (scopes.includes(document)) clearAll();
       return;
     }
-    if (document.visibilityState === "hidden") return;
+    if (document.hidden) {
+      applyCachedRoots(scopes);
+      return;
+    }
 
     const seen = new Set();
     for (const scope of scopes) writerNodesInScope(scope).forEach((node) => {
@@ -788,11 +832,11 @@
       registerWriter(writer, filter, settings);
     });
     registerCandidates();
-    void drainUidQueue();
+    // Unrelated DOM mutations cannot make a guarded lookup eligible sooner.
+    if (seen.size && (guardRetryAt <= Date.now() || !queueWakeTimer)) void drainUidQueue();
   }
 
-  // Warm verdicts must not wait for the idle queue or the 80ms incremental
-  // debounce. Use the same policy/cache, without starting network requests.
+  // Hidden tabs may use warm verdicts but must not initiate requests.
   function applyCachedRoots(roots) {
     if (!enabled) return;
     const filter = FILTER(), settings = filter?.getSettings();
@@ -808,29 +852,25 @@
       if (verdict?.available) {
         if (verdict.shouldHide) setState(info, uid, "hidden", verdict, false);
         else clearTarget(info.target, uid);
-      } else if (settings.holdWhileChecking && !verdict) {
-        setState(info, uid, "pending", null, true);
       }
     }
   }
 
-  async function scan() {
-    return scanScopes([document]);
-  }
-
-  function scheduleScan(delay = 80) {
+  function scheduleScan() {
     if (!enabled) return;
+    if (FILTER()?.getSettings().enabled) {
+      scanScopes([document]);
+      return;
+    }
     if (scanTimer) clearTimeout(scanTimer);
     scanTimer = setTimeout(() => {
       scanTimer = null;
-      const run = () => { cancelScheduledScan = null; void scan(); };
+      const run = () => { cancelScheduledScan = null; scanScopes([document]); };
       cancelScheduledScan?.();
-      const settings = FILTER()?.getSettings();
-      if (IS_NATIVE_LIST && settings?.enabled && settings.blockPosts !== false) run();
-      else if (globalThis.DCBStartupScheduler) {
+      if (globalThis.DCBStartupScheduler) {
         cancelScheduledScan = globalThis.DCBStartupScheduler.schedule("account-activity:scan", run, "idle");
       } else run();
-    }, delay);
+    }, 0);
   }
 
   function minimalPendingRoots() {
@@ -849,7 +889,7 @@
     incrementalTimer = null;
     const roots = minimalPendingRoots();
     if (!roots.length) return;
-    void scanScopes(roots);
+    scanScopes(roots);
   }
 
   function queueIncrementalScan(root, allowOwned = false) {
@@ -859,9 +899,15 @@
       root = root.closest(".gall_writer,.ub-writer");
       if (!root) return;
     }
-    const settings = FILTER()?.getSettings();
-    if (IS_NATIVE_LIST && settings?.enabled && settings.blockPosts !== false) { void scanScopes([root]); return; }
     pendingRoots.add(root);
+  }
+
+  function processPendingRoots() {
+    if (!pendingRoots.size) return;
+    if (FILTER()?.getSettings().enabled) {
+      flushIncrementalScans();
+      return;
+    }
     if (incrementalTimer) return;
     incrementalTimer = setTimeout(flushIncrementalScans, 80);
   }
@@ -870,15 +916,12 @@
     if (!enabled || observer || unsubscribeDomBus || !document.documentElement) return;
     const handleRecords = (records) => {
       if (!enabled) return;
-      const immediate = new Set();
       for (const record of records) {
         if (record.type === "attributes") {
-          immediate.add(record.target);
           queueIncrementalScan(record.target);
           continue;
         }
         for (const node of record.addedNodes || []) {
-          if (node.nodeType === Node.ELEMENT_NODE && !node.closest?.("[data-dcb-owned]")) immediate.add(node);
           queueIncrementalScan(node);
         }
         for (const node of record.removedNodes || []) {
@@ -892,7 +935,7 @@
           }
         }
       }
-      applyCachedRoots(immediate);
+      processPendingRoots();
     };
     const attributes = [...identityAttributes, "data-ip", "href", "onclick"];
     if (globalThis.DCBDomMutationBus) {
@@ -926,7 +969,7 @@
     cancelScheduledScan?.();
     cancelScheduledScan = null;
     pendingRoots.clear();
-    uidQueue.clear();
+    for (const key of uidQueue.keys()) removeEntry(key);
     writersByUid.clear();
     clearTimeout(candidateRetryTimer);
     candidateRetryTimer = null;
@@ -948,10 +991,8 @@
       return;
     }
     installStyle();
-    applyCachedRoots([document]);
     watch();
-    if (IS_NATIVE_LIST && settings.enabled && settings.blockPosts !== false) void scan();
-    else scheduleScan(0);
+    scheduleScan();
   }
 
   window.addEventListener("dcb:account-activity-rules-changed", () => {
@@ -965,9 +1006,7 @@
   document.addEventListener("visibilitychange", () => {
     if (!enabled) return;
     if (document.visibilityState !== "hidden") {
-      registerCandidates();
-      scheduleScan(0);
-      void drainUidQueue();
+      scheduleScan();
     } else {
       clearTimeout(candidateRetryTimer);
       candidateRetryTimer = null;
@@ -986,7 +1025,7 @@
       for (const [target] of entry.targets) {
         if (!target.isConnected) entry.targets.delete(target);
       }
-      if (!entry.targets.size) uidQueue.delete(key);
+      if (!entry.targets.size) removeEntry(key);
     }
     scheduleQueueWake();
   };
@@ -994,10 +1033,10 @@
   document.addEventListener("dcb-preview-lite-state",onPreviewClosed);
   document.addEventListener("dcb-preview-content", event => {
     if (!enabled) return;
-    applyCachedRoots(event.detail?.addedRows || [event.detail?.root]);
     if (event.detail?.addedRows) {
       for (const row of event.detail.addedRows) queueIncrementalScan(row, true);
     } else if (event.detail?.root) queueIncrementalScan(event.detail.root, true);
+    processPendingRoots();
   });
 
   void updateFeatureState();
@@ -1005,9 +1044,8 @@
     document.addEventListener("DOMContentLoaded", () => {
       if (!enabled) return;
       installStyle();
-      applyCachedRoots([document]);
       watch();
-      scheduleScan(0);
+      scheduleScan();
     }, { once: true });
   }
 })();

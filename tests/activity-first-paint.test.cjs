@@ -45,10 +45,77 @@ for(const [engine,type] of Object.entries({chromium,firefox})) test(engine+' cac
   assert.equal((await state()).article,false,'temporary reveal survives later author mutations');
   await p.evaluate(()=>{settings.dcbImageAccountRules={...settings.dcbImageAccountRules,holdWhileChecking:true};listeners.forEach(f=>f({dcbImageAccountRules:{newValue:settings.dcbImageAccountRules}},'sync'));});
   await p.waitForFunction(()=>DCBAccountActivityFilter.getSettings().holdWhileChecking);
+  await p.waitForFunction(()=>!document.querySelector('#unknown.dcb-account-activity-pending'));
+  assert.equal((await state()).unknown,false,'missing session information must release the hold');
+  await p.evaluate(()=>{
+    document.cookie='ci_c=test';
+    chrome.runtime.sendMessage=(m,cb)=>{
+      if(m.type==='dcb.accountSignal') return;
+      cb?.({ok:true});
+    };
+  });
   // The earlier unknown UID may now have a failed lookup; use a new candidate.
   await p.evaluate(()=>document.querySelector('tbody').insertAdjacentHTML('beforeend','<tr id="pending" class="ub-content"><td class="gall_writer" data-uid="freshcandidate">new</td></tr>'));
   await p.waitForFunction(()=>getComputedStyle(document.querySelector('#pending')).display==='none');
+  await p.waitForFunction(()=>getComputedStyle(document.querySelector('#pending')).display!=='none',null,{timeout:5500});
+  await p.evaluate(()=>document.querySelector('#pending td').appendChild(document.createElement('span')));
+  assert.equal(await p.locator('#pending').isVisible(),true,'a stalled lookup must not restart the hold on rescan');
   await p.evaluate(()=>{settings.dcbImageAccountRules={...settings.dcbImageAccountRules,enabled:false};listeners.forEach(f=>f({dcbImageAccountRules:{newValue:settings.dcbImageAccountRules}},'sync'));});
   await p.waitForFunction(()=>!document.querySelector('.dcb-account-activity-hidden,.dcb-account-activity-pending'));
+  assert.deepEqual(errors,[]);
+});
+
+for(const [engine,type] of Object.entries({chromium,firefox})) test(engine+' prioritizes open content and bounds temporary holds without idle work',async t=>{
+  const browser=await type.launch({headless:true,executablePath:type.executablePath()});
+  t.after(()=>browser.close());
+  const page=await browser.newPage();
+  page.setDefaultTimeout(7000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><ul class="cmt_list"></ul>'}));
+  await page.goto('https://gall.dcinside.com/board/view/?id=fixture&no=1');
+  await page.evaluate(()=>{
+    window.calls=[];
+    window.finish=new Map();
+    document.cookie='ci_c=fixture';
+    window.chrome={
+      runtime:{onMessage:{addListener(){}},sendMessage(m,cb){
+        if (m.type!=='dcb.accountSignal') return cb({ok:true});
+        calls.push(m.uid);
+        finish.set(m.uid,cb);
+      }},
+      storage:{local:{get:async()=>({}),set:async()=>{}},onChanged:{addListener(){}}}
+    };
+    window.DCBRuntimeSettingsCache={
+      get:async()=>({dcbImageAccountRules:{enabled:true,holdWhileChecking:true}}),
+      onChanged:chrome.storage.onChanged
+    };
+    window.DCBStartupScheduler={schedule(){return ()=>{}}};
+    window.addRows=(...uids)=>document.querySelector('ul').insertAdjacentHTML('beforeend',
+      uids.map(uid=>'<li><span class="gall_writer" data-uid="'+uid+'">user</span></li>').join(''));
+  });
+  for(const path of files) await page.addScriptTag({path});
+  await page.evaluate(()=>DCBAccountActivityFilter.ready());
+  await page.evaluate(()=>addRows('first','later','last','first'));
+  await page.waitForFunction(()=>finish.has('first'));
+  const held=await page.evaluate(async()=>{
+    document.body.insertAdjacentHTML('beforeend','<div class="view_content_wrap"><span class="gall_writer" data-loc="view" data-uid="reading">author</span></div>');
+    await new Promise(resolve=>queueMicrotask(resolve));
+    return document.querySelectorAll('.dcb-account-activity-pending').length;
+  });
+  assert.equal(held,5,'all new writers held before the next paint');
+  await page.evaluate(()=>finish.get('first')({ok:true,posts:1,comments:1}));
+  await page.waitForFunction(()=>finish.has('reading'));
+  assert.deepEqual(await page.evaluate(()=>calls),['first','reading']);
+  assert.equal(await page.locator('li.dcb-account-activity-hidden').count(),2);
+  await page.evaluate(()=>{
+    document.querySelector('li span').dataset.uid='reading';
+    finish.get('reading')({ok:true,posts:100,comments:100});
+  });
+  await page.waitForFunction(()=>finish.has('later'));
+  assert.equal(await page.locator('li.dcb-account-activity-hidden').count(),1,'a reused row releases the previous author');
+  await page.evaluate(()=>finish.get('later')({ok:false,reason:'BUDGET',retryAfterMs:60000}));
+  await page.waitForFunction(()=>!document.querySelector('.dcb-account-activity-pending'),null,{timeout:1000});
+  assert.deepEqual(await page.evaluate(()=>calls),['first','reading','later']);
   assert.deepEqual(errors,[]);
 });
