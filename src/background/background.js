@@ -2201,6 +2201,16 @@ function accountSignalSenderAllowed(sender) {
   }
 }
 
+// Only activity reads and explicit author actions are shared with mobile.
+// Other relays (preview, navigation) retain their desktop-only origin checks.
+function mobileGalleryScope(sender) {
+  if (sender.id !== chrome.runtime.id || sender.frameId !== 0 || !Number.isInteger(sender.tab?.id)) return "";
+  const match = sender.url?.match(/^https:\/\/m\.dcinside\.com\/(board|mini|person)\/([a-z0-9_-]{1,80})(?:\/\d+)?\/?(?:[?#]|$)/i);
+  if (!match) return "";
+  const [, type, id] = match;
+  return id + (type === "mini" ? "^MI" : type === "person" ? "^PR" : "");
+}
+
 function pruneAccountSignalWindow(now = Date.now()) {
   accountSignalGuard.requestTimes = accountSignalGuard.requestTimes
     .map(Number)
@@ -2594,7 +2604,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   const uid = normalizeAccountSignalUid(message.uid);
   const token = normalizeAccountSignalToken(message.token);
-  if (!uid || !token || !accountSignalSenderAllowed(sender)) {
+  if (!uid || !token || !(accountSignalSenderAllowed(sender) || mobileGalleryScope(sender))) {
     sendResponse({
       ok: false,
       status: 0,
@@ -3590,6 +3600,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 });
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  if (msg?.type === "dcb.mobileGalleryBlock") {
+    const scope = mobileGalleryScope(_sender);
+    if (!scope || !["uid","nick","ip"].includes(msg.kind) || typeof msg.value !== "string") return;
+    const rule = {targetType:msg.kind, value:msg.value, enabled:true};
+    queueRecordsMutation(() => DCBUserBlockStore.editScoped({scope, rule, action:"add"}))
+      .then(sendResponse, error => sendResponse({ok:false, message:error.message}));
+    return true;
+  }
   const records = ["dcb.recordsImport","dcb.recordsUndo","dcb.scopedBlockEdit"].includes(msg?.type);
   if (records && _sender.url?.split("#")[0] !== chrome.runtime.getURL("src/ui/options/options.html")) return;
   if (!records && !["dcb.memoPatch", "dcb.userBlockAdd", "dcb.userBlockSetAll", "dcb.userBlockClear"].includes(msg?.type)) return;

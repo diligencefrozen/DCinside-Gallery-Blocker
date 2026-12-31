@@ -84,35 +84,48 @@
     return entries;
   }
 
-  // Keep the larger archive out of the live popup broadcasts. Seed only once
-  // from dated records, never from the undated lifetime total.
+  // The short history is only a chart cache. The local archive never expires.
+  // A dated total may appear in both stores, so merge overlapping counts by
+  // maximum. Never assign an undated lifetime count to an arbitrary year.
   function archive(value, legacy, increment = 0, now = Date.now()) {
     const today = dayKey(now);
-    const firstYear = String(Number(today.slice(0, 4)) - 1);
+    const days = {}, months = {}, peaks = {};
     const seeded = value?.version === 1;
-    const { days } = normalize(seeded ? value : legacy, { now, keepDays: 366 });
-    const months = {};
-    const peaks = {};
-    const started = seeded && isValidDayKey(value.started) && value.started <= today
-      ? value.started : Object.keys(days).sort()[0] || today;
+    let started = seeded && isValidDayKey(value.started) && value.started < today ? value.started : today;
+
     function record(date, count) {
       const month = date.slice(0, 7);
       const year = date.slice(0, 4);
       months[month] = Math.min(MAX_DAILY_COUNT, (months[month] || 0) + count);
       if (days[date] > (peaks[year]?.total || 0)) peaks[year] = { date, total: days[date] };
+      if (date < started) started = date;
     }
+    function mergeDays(source, existing) {
+      for (const [date, raw] of Object.entries(source || {})) {
+        // Clock/time zone changes must not erase an already persisted day.
+        if (!isValidDayKey(date) || (!existing && date > today)) continue;
+        const before = days[date] || 0;
+        const count = safeCount(raw);
+        if (count <= before) continue;
+        days[date] = count;
+        record(date, count - before);
+      }
+    }
+    if (seeded) mergeDays(value.days, true);
+    mergeDays(legacy?.days, false);
     if (seeded) {
-      for (const [month, count] of Object.entries(value.months || {})) {
-        if (isValidDayKey(month + "-01") && month >= firstYear && month <= today.slice(0, 7))
-          months[month] = safeCount(count);
+      // Older versions retained some monthly totals after pruning their days.
+      for (const [month, raw] of Object.entries(value.months || {})) {
+        const count = safeCount(raw);
+        if (!count || !isValidDayKey(month + "-01")) continue;
+        months[month] = Math.max(months[month] || 0, count);
+        if (month < started.slice(0,7)) started = month + "-01";
       }
       for (const [year, peak] of Object.entries(value.peaks || {})) {
-        if (isValidDayKey(peak?.date) && peak.date.startsWith(year + "-") &&
-            year >= firstYear && peak.date <= today && safeCount(peak.total))
-          peaks[year] = { date: peak.date, total: safeCount(peak.total) };
+        if (!/^\d{4}$/.test(year) || !isValidDayKey(peak?.date) || !peak.date.startsWith(year + "-")) continue;
+        const total = safeCount(peak.total);
+        if (total && total >= (peaks[year]?.total || 0)) peaks[year] = { date: peak.date, total };
       }
-    } else {
-      for (const [date, count] of Object.entries(days)) record(date, count);
     }
     const count = safeCount(increment);
     if (count) {
@@ -139,7 +152,7 @@
       keywords: "키워드",
       conditional: "조건부 차단",
       images: "이미지",
-      lowActivity: "활동량 기반 회원 차단",
+      lowActivity: "활동이 적은 회원 차단",
       ads: "댓글돌이",
       notices: "운영자 글",
       automated: "게임메카",

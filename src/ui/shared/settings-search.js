@@ -102,7 +102,7 @@
     ['showMemberIpInfo','아이피 정보 표시','ip'],
     ['hideAnonymousEnabled','비회원 숨기기','유동 익명'],
     ['hideForeignIpEnabled','해외 IP 숨기기','외국 아이피'],
-    ['settingsLowActivity','활동량 기반 회원 차단','활동이 적은 회원 차단 활동량이 적은 회원 차단 저활동 글 수 댓글 수 글댓비 비율 허용 오차 최소 활동량 AND OR 모두 충족 하나라도 충족 확인 중 잠시 숨기기'],
+    ['settingsLowActivity','활동이 적은 회원 차단','활동량 기반 회원 차단 활동량이 적은 회원 차단 저활동 글 수 댓글 수 글댓비 비율 허용 오차 최소 활동량 AND OR 모두 충족 하나라도 충족 확인 중 잠시 숨기기'],
     ['dcbShowWriterActivity','작성자 활동량 표시','글 수 댓글 수'],
     ['hideComment','댓글 숨기기'],
     ['hideImgComment','이미지 댓글 숨기기','사진'],

@@ -2,6 +2,7 @@
 <html lang="ko" class="ice ice-popup">
 <head>
 <meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>디시갤 차단기</title>
 <style>
   :root{
@@ -1171,6 +1172,8 @@
 <link rel="stylesheet" href="../shared/ice.css">
 <link rel="stylesheet" href="ice-popup.css">
 <link rel="stylesheet" href="../shared/holidays.css">
+<link id="touchStyles" rel="stylesheet" href="../shared/touch.css" media="not all">
+<script src="../shared/touch.js"></script>
 </head>
 <body>
 <main class="popup-main">
@@ -1196,6 +1199,12 @@
     <p class="quick-gallery-status" id="blockCurrentGalleryStatus" role="status">갤러리 페이지에서 팝업을 열면 바로 차단할 수 있습니다.</p>
   </div>
 
+  <section class="mobile-shortcuts" aria-label="모바일 차단 바로가기">
+    <button type="button" data-mobile-jump="userBlockManager">차단 목록</button>
+    <button type="button" data-mobile-jump="keywordInput">키워드</button>
+    <button type="button" data-mobile-jump="activityPanel">활동량</button>
+    <p>모바일 디시에서 글 목록의 항목이나 작성자를 길게 눌러 차단하세요.</p>
+  </section>
   <section class="ice-quick" aria-label="빠른 차단 스위치">
     <div class="ice-quick-heading">
       <strong>빠른 차단 스위치</strong>
@@ -1335,10 +1344,10 @@
     <div class="media-status" id="imageBlockStatus"></div>
   </section>
 
-  <section class="media-essentials-card" aria-label="활동량 기반 회원 차단 옵션" data-account-activity-settings>
+  <section class="media-essentials-card" id="activityPanel" tabindex="-1" aria-label="활동이 적은 회원 차단 옵션" data-account-activity-settings>
     <div class="activity-line">
-      <strong>활동량 기반 회원 차단</strong>
-      <label class="switch"><input type="checkbox" data-account-field="enabled" aria-label="활동량 기반 회원 차단" aria-controls="activityRules"><span class="slider"></span></label>
+      <strong>🛡️ 활동이 적은 회원 차단</strong>
+      <label class="switch"><input type="checkbox" data-account-field="enabled" aria-label="활동이 적은 회원 차단" aria-controls="activityRules"><span class="slider"></span></label>
     </div>
     <p data-activity-summary aria-live="polite">작성 글 수, 댓글 수, 글댓비로 숨길 회원을 정합니다.</p>
     <div id="activityRules" hidden>

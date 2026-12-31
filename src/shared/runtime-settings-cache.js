@@ -51,8 +51,6 @@
     }
   }
 
-  const galleryScope=globalThis.location?.hostname==='gall.dcinside.com' && location.pathname.includes('/board/')
-    ? location.pathname.split('board/')[0]+(new URLSearchParams(location.search).get('id')||'') : '';
   // DC shares the bare ID between regular/minor boards and distinguishes
   // mini/person with suffixes. Never infer the preview scope from its opener.
   const prefix = "dcbScopedBlocksV1:";
@@ -60,6 +58,15 @@
     if (!url) return null;
     try {
       const page = new URL(url,globalThis.location?.href);
+      if (page.hostname === "m.dcinside.com") {
+        const match = page.pathname.match(/^\/(board|mini|person)\/([a-z0-9_-]{1,80})(?:\/\d+)?\/?$/i);
+        if (!match) return null;
+        const [,type,id] = match;
+        return {
+          key:prefix + id + (type === "mini" ? "^MI" : type === "person" ? "^PR" : ""),
+          profile:(type === "board" ? "/" : "/" + type + "/") + id
+        };
+      }
       const path = page.pathname.match(/^\/(?:(mgallery|mini|person)\/)?board\//);
       const id = page.searchParams.get("id");
       if (!path || page.hostname !== "gall.dcinside.com" || !id || !/^[a-z0-9_]{1,80}$/i.test(id)) return null;
@@ -69,7 +76,10 @@
       };
     } catch { return null; }
   }
-  const ownKey = boardScope(globalThis.location?.href)?.key;
+  const ownBoard = boardScope(globalThis.location?.href);
+  const ownKey = ownBoard?.key;
+  const galleryScope=globalThis.location?.hostname==='gall.dcinside.com' && location.pathname.includes('/board/')
+    ? location.pathname.split('board/')[0]+(new URLSearchParams(location.search).get('id')||'') : ownBoard?.profile || '';
   const globalKey = prefix + "*";
   const buckets = ownKey ? {[globalKey]:[],[ownKey]:[]} : {};
   function compile(groups) {

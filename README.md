@@ -96,7 +96,7 @@ While enabled, the extension automatically keeps **DC's own external-link warnin
 
 The popup counts down for seven days before New Year, Seollal, March First Movement Day, Children’s Day, National Liberation Day of Korea, Chuseok, Hangul Day, Halloween and Christmas. On Christmas Day, gentle snow falls while the popup is open. You can pause it for the day and resume it at any time. Fireworks and other effects play once on the day and can be replayed manually. Other holidays get a small same-day notice. The offline calendar covers national holidays in 42 countries and selected cultural events for 2026–2036, using the device’s local date.
 
-Open **기념일 · 차단 결산** in Options for regional preferences, animation previews and a recap for this year, last year, the past year or the last seven days. Both system reduced motion and the settings motion switch take precedence.
+Open **기념일 · 차단 결산** in Options for regional preferences, animation previews and a recap for any recorded year, the past year or the last seven days. Daily counts, monthly totals and annual peaks stay in local extension storage without an expiry date. Uninstalling the extension or clearing the profile can erase these counts. Existing dated records carry over. Undated totals cannot reconstruct missing years. Both system reduced motion and the settings motion switch take precedence.
 
 ## 7.3.60.2026
 
@@ -123,7 +123,7 @@ Use **주딱 파딱을 위한 사유 양식** to pair a reason with a duration, 
 | Chrome Web Store users | **1,000** |
 | Chrome Web Store rating | **4.8 / 5 (28 ratings)** |
 | Firefox Add-ons ratings | **No ratings yet** |
-| Supported browsers | **Chrome 121+ · Firefox 140+ · Manifest V3** |
+| Supported browsers | **Chrome 121+ · Firefox 140+ · Firefox for Android 142+ · Manifest V3** |
 | Stack | **JavaScript · HTML · CSS** |
 | Distribution | **Chrome Web Store · Firefox Add-ons** |
 
@@ -191,7 +191,7 @@ DCinside has a dedicated page that collects popular and trending posts from acro
 
 - **Image Blocking (`이미지 차단`)** — collapses post images and lets the user reveal them with **View Image (`이미지 보기`)**
 - **Individual Image Block List (`개별 이미지 차단 목록`)**
-- **Activity-based member blocking (`활동량 기반 회원 차단`)** — combine post count, comment count and the optional posts-to-comments ratio with AND (all selected conditions) or OR (any selected condition). Turn off the two count rules to use the ratio alone.
+- **Block members with little activity (`활동이 적은 회원 차단`)** — combine post count, comment count and the optional posts-to-comments ratio with AND (all selected conditions) or OR (any selected condition). Turn off the two count rules to use the ratio alone.
   - The ratio rule is off by default. A 1:1 target with ±20% tolerance matches 80–120 posts for 100 comments. Zero tolerance requires an exact match. Only this rule requires both counts to be positive and their sum to reach the configured minimum (20 by default).
   - Cached results apply immediately. New lookups prioritize the open article and preview. Enable **확인 중 잠시 숨기기** to hide unverified content for up to three seconds. Errors and request limits release the temporary hold.
 - **Choose DCCons to Hide (`숨길 디시콘 선택하기`)** — supports **Block This DCCon Only (`이 디시콘만 차단`)** and **Block This Entire DCCon Group (`이 디시콘 그룹 전체 차단`)**
@@ -471,7 +471,7 @@ Some features request information directly from approved DCinside services when 
 | Interface | HTML, CSS |
 | Platforms | Chrome and Firefox extensions |
 | Extension model | Manifest V3 |
-| Minimum versions | Chrome 121 · Firefox 140 |
+| Minimum versions | Chrome 121 · Firefox 140 · Firefox for Android 142 |
 | Local data | Browser Extension Storage API |
 | Network blocking | Declarative Net Request |
 | Background tasks | Chrome service worker · Firefox event page |
@@ -480,6 +480,10 @@ Some features request information directly from approved DCinside services when 
 | Distribution | Chrome Web Store · Firefox Add-ons |
 
 ---
+
+## Firefox for Android
+
+On mobile DCInside boards, long-press a list entry or an author in a post or comment. Choose the current gallery or all galleries, then select an available member ID, nickname or IP prefix. Open the extension to manage blocks, keywords and activity rules. Activity checks require a visible member ID and use the same request limits as desktop. Local blocks and statistics stay in the current browser profile.
 
 ## Install
 

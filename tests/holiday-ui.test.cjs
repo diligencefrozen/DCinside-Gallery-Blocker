@@ -110,5 +110,18 @@ test('installed holiday popup counts down, plays once, replays and respects sett
   assert.ok(stored.ok);
   assert.equal(Object.values(stored.archive.months).reduce((a,b)=>a+b,0),13);
   assert.deepEqual(stored.archive.days,stored.history.days);
+  await page.evaluate(async data=>{
+    data.days['2025-02-15']=27;
+    data.months['2025-02']=40;
+    await chrome.storage.local.set({dcbBlockStatsArchive:data});
+  },stored.archive);
+  await page.waitForFunction(()=>document.querySelector('#holidayPeriod option[value="2025"]'));
+  assert.equal(await page.locator('#holidayPeriod').inputValue(),'rolling');
+  await page.selectOption('#holidayPeriod','2025');
+  assert.equal(await page.locator('#holidayTotal').textContent(),'40개 차단');
+  assert.match(await page.locator('#holidayPeak').textContent(),/2025-02-15/);
+  await page.reload();
+  await page.selectOption('#holidayPeriod','2025');
+  assert.equal(await page.locator('#holidayTotal').textContent(),'40개 차단');
   assert.deepEqual(errors,[]);
 });

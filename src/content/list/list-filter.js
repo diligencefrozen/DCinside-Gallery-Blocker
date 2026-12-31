@@ -29,7 +29,7 @@
 
   const mobile=location.hostname==='m.dcinside.com';
   const board=mobile || location.hostname==='gall.dcinside.com';
-  const ruleScope=(mobile?'.gall-detail-lst > li,.gall-detail-list > li,.thum-txtin,.view_txt,.comment_box li,.comment-list li,':'')+'.write_div,.cmt_list li.ub-content,.reply_list li,.dcbpv-article,.dcbpv-comment-item';
+  const ruleScope=globalThis.DCBMobileBoard?.units || (mobile?'.gall-detail-lst > li,.gall-detail-list > li,.thum-txtin,.view_txt,.comment_box li,.comment-list li,':'')+'.write_div,.cmt_list li.ub-content,.reply_list li,.dcbpv-article,.dcbpv-comment-item';
   const conditionalSelector='[data-dcb-policy]';
   let expiryTimer;
   let bypass=false;
@@ -68,6 +68,15 @@
     root?.querySelectorAll?.(ruleScope).forEach(node=>nodes.add(node));
     for(const node of nodes){
       if (node.closest('[data-dcb-keyword-soft-placeholder]')) continue;
+      if (mobile && globalThis.DCBMobileBoard) {
+        if (node.closest("[data-dcb-owned]")) continue;
+        const {kind,uid,ip,nick,title,body,writer,row}=DCBMobileBoard.describe(node);
+        applyPolicy(node,writer,{
+          uid:uid || undefined,ip:ip || undefined,nick:nick || undefined,type:uid?"회원":ip?"유동":undefined,
+          ...(kind==="comment" ? {comment:body} : row ? {title} : {title,body})
+        });
+        continue;
+      }
       if(mobile && node.matches('.gall-detail-lst > li,.gall-detail-list > li')){
         const title=node.querySelector('.gall-detail-tit,.gall-tit,.subject,.title,a[href*="/board/"]')?.textContent;
         if(title) applyPolicy(node,node.querySelector('[data-uid],[data-ip],.gall-detail-info'),{title});
@@ -439,5 +448,6 @@
 
   // Register immediately, then enable DOM observation only after settings show
   // that list filtering is actually active.
-  start();
+  if (document.documentElement) start();
+  else document.addEventListener("readystatechange", start, {once:true});
 })();

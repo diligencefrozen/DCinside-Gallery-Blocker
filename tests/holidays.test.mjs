@@ -9,7 +9,7 @@ const calendar = globalThis.DCBHolidays;
 const when = date=>new Date(date+'T12:00:00');
 const active = (date,prefs={})=>calendar.current(when(date),{holidayEnabled:true,...prefs});
 
-test('archive seeds legacy history only once, rolls daily counts while keeping last year monthly and peak data',()=>{
+test('archive preserves dated totals, month sums and peaks over multiple calendar years',()=>{
   const old={days:{'2026-12-29':2,'2026-12-30':5,bad:3,'2031-01-01':4}};
   const now=when('2026-12-31');
   const first=history.archive(null,old,3,now);
@@ -21,14 +21,30 @@ test('archive seeds legacy history only once, rolls daily counts while keeping l
   assert.equal(history.annual(jan,2027).total,2);
   assert.equal(history.annual(jan,2026).total,14);
   const end=history.archive(jan,null,5,when('2027-12-31'));
-  assert.equal(end.days['2026-12-29'],undefined);
+  assert.equal(end.days['2026-12-29'],2);
   assert.equal(end.days['2026-12-31'],7);
   assert.deepEqual(history.annual(end,2026).peak,{date:'2026-12-31',total:7});
   assert.equal(history.annual(end,2027).total,7);
   const leap=history.archive(end,null,1,when('2028-02-29'));
-  assert.equal(leap.months['2026-12'],undefined);
-  assert.equal(leap.peaks['2026'],undefined);
+  assert.equal(leap.months['2026-12'],14);
+  assert.deepEqual(leap.peaks['2026'],{date:'2026-12-31',total:7});
   assert.equal(leap.months['2028-02'],1);
+});
+
+test('previously trimmed months and overlapping chart records survive upgrades without double counting',()=>{
+  const saved = {version:1, started:'2025-01-12', days:{'2025-12-31':8},
+    months:{'2025-01':30,'2025-12':22}, peaks:{2025:{date:'2025-01-15',total:19}}};
+  const chart = {days:{'2025-12-31':8,'2026-02-01':3}};
+  const first = history.archive(saved,chart,7,when('2032-01-01'));
+  assert.equal(history.annual(first,2025).total,52);
+  assert.equal(history.annual(first,2025).peak.total,19);
+  assert.equal(history.annual(first,2026).total,3);
+  assert.deepEqual(history.archive(first,chart,0,when('2033-04-01')),first);
+  const rollback=history.archive(first,null,1,when('2031-12-31'));
+  assert.equal(rollback.days['2032-01-01'],7);
+  assert.equal(history.annual(rollback,2032).total,7);
+  assert.equal(history.annual(rollback,2031).total,1);
+  assert.equal(history.annual(history.archive(null,chart,0,when('2036-04-01')),2025).total,8);
 });
 
 test('local eve countdown wins over substitute holidays, switches at midnight',()=>{

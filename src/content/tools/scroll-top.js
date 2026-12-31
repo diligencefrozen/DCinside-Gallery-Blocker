@@ -121,8 +121,10 @@
       :host(:hover),:host(:focus-within){opacity:1!important}
     `; shadow.append(extra); quickGroup.append(panel,launcher);
     const menuButtons = new Map();
-    const mode = () => location.hostname === "m.dcinside.com" ? (new URL(location.href).searchParams.has("no") || /\/view(?:\/|$)/.test(location.pathname) ? "view":"list") : (/\/board\/view(?:\/|$)/.test(location.pathname)?"view":"list");
-    const enabled = () => !!prefs?.enabled && (location.hostname!=="m.dcinside.com" || /^\/board\//.test(location.pathname)) && (prefs.scope === "all" || prefs.scope === mode());
+    const mobile = location.hostname === "m.dcinside.com";
+    const mobileActions = new Set(["gallery","dcbest","user","keyword","keywordHide","anonymous","activity","images","hideComments","imageComments","dccon"]);
+    const mode = () => mobile ? (/\/\d+\/?$/.test(location.pathname) && location.pathname.split("/").filter(Boolean).length === 3 ? "view":"list") : (/\/board\/view(?:\/|$)/.test(location.pathname)?"view":"list");
+    const enabled = () => !!prefs?.enabled && (!mobile || /^\/(board|mini|person)\//.test(location.pathname)) && (prefs.scope === "all" || prefs.scope === mode());
     const behavior = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto":"smooth";
     function native(selector) {
       for (const el of document.querySelectorAll(selector)) {
@@ -131,7 +133,7 @@
       }
       return null;
     }
-    const listTarget = () => native(".gall_listwrap,.gall_list,.list_array_option,.list_wrap .gall_list");
+    const listTarget = () => native(".gall_listwrap,.gall_list,.list_array_option,.list_wrap .gall_list,.gall-detail-lst,.gall-detail-list");
     const searchTarget = () => native(".list_search input:not([type=hidden]),#search_keyword,.search_wrap input:not([type=hidden])") || native(".list_search");
     const writeTarget = () => native(".output_array .btn_write,.list_bottom_btnbox .btn_write,.btn_write");
     const themeTarget = () => native("a.darkonoff[onclick*='darkmode'],.darkmodebox a[onclick*='darkmode'],a[onclick*='darkmode()']");
@@ -159,13 +161,14 @@
     function jump(el) {if(!el) return false;remember(root());el.scrollIntoView({block:"start",behavior:behavior()});return true;}
     function collapse() {expanded=false;launcher.setAttribute("aria-expanded","false");dirty=true;schedule();}
     const nativeList = () => {
-      const u=new URL(location.href);if(mode()!=="view" || location.hostname!=="gall.dcinside.com") return null;
+      const u=new URL(location.href);if(mode()!=="view") return null;
+      if (mobile) { u.pathname=u.pathname.replace(/\/\d+\/?$/,""); return u; }
       u.pathname=u.pathname.replace(/\/view\/?$/,"/lists/");u.searchParams.delete("no");return u;
     };
     const previousList = () => {try {const ref=new URL(document.referrer), dest=nativeList();return dest && ref.origin===dest.origin && ref.pathname.replace(/\/$/,"")===dest.pathname.replace(/\/$/,"") && ref.searchParams.get("id")===dest.searchParams.get("id") && history.length>1;}catch(_){return false;}};
     const features=config?.features || {};
     function available(id) {
-      if(features[id])return location.hostname==="gall.dcinside.com" && !!storage?.sync && !pendingToggles.has(id) && (features[id].scope==="all"||features[id].scope===mode());
+      if(features[id])return (!mobile || mobileActions.has(id)) && !!storage?.sync && !pendingToggles.has(id) && (features[id].scope==="all"||features[id].scope===mode());
       switch(id){case "back":return !!previous?.target?.isConnected;case "comments":return !!commentTarget();case "list":return !!(listTarget()||nativeList());case "last":return !!(latestNo && native(`.gall_list tr[data-no="${latestNo}"]`));case "prev":return !!pagingTarget(-1);case "next":return !!pagingTarget(1);case "write":return !!writeTarget();case "search":return !!searchTarget();case "theme":return !!themeTarget();default:return true;}
     }
     async function run(id) {
@@ -236,6 +239,7 @@
         const scoped = document.querySelector('.comment_wrap[data-article-no="'+no+'"]');
         if (matches(scoped)) return scoped;
       }
+      if (mobile) return native(".comment_wrap,#comment_wrap,.comment_box,.comment-lst,.comment-list");
       const fallback = [...document.querySelectorAll(".comment_wrap, #comment_wrap")].filter(matches);
       return fallback.length === 1 ? fallback[0] : null;
     }

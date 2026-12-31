@@ -97,6 +97,9 @@
       const url = new URL(urlLike, location.href);
 
       if (!url.hostname.endsWith("dcinside.com")) return "";
+      if (url.hostname === "m.dcinside.com") {
+        return norm(url.pathname.match(/^\/(?:board|mini|person)\/([a-z0-9_-]+)(?:\/|$)/i)?.[1]);
+      }
 
       const id = url.searchParams.get("id");
       if (id) return norm(id);
@@ -578,5 +581,6 @@
     interceptClicks();
   }
 
-  boot();
+  if (document.documentElement) boot();
+  else document.addEventListener("DOMContentLoaded", boot, {once:true});
 })();

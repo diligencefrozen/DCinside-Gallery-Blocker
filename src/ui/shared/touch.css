@@ -1,0 +1,47 @@
+html.ice-popup,.ice-popup body {width:100%;height:100dvh;max-height:none}
+.ice-popup body::before {max-width:none;max-height:none}
+.ice-popup body {--popup-content-padding:clamp(10px,3.8vw,20px);padding-top:env(safe-area-inset-top)}
+.ice-popup .popup-main {scrollbar-gutter:auto;scroll-padding-block:78px 18px;overscroll-behavior:contain}
+.ice-popup .popup-main>* {width:100%;max-width:600px;margin-inline:auto}
+.ice-popup .mobile-shortcuts {display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}
+.ice-popup .mobile-shortcuts button {font-size:14px;background:var(--tile);color:var(--ink);box-shadow:var(--cap);min-height:44px}
+.ice-popup .mobile-shortcuts p {grid-column:1/-1;color:var(--sub);font-size:12px;line-height:1.55;word-break:keep-all}
+.ice-popup .popup-footer {padding-bottom:calc(10px + env(safe-area-inset-bottom))}
+.ice-popup .popup-tabs .popup-tab,.ice-popup #openOptionsTop,.ice-popup #blockCurrentGalleryBtn {min-height:44px}
+.ice-popup #openOptionsTop {width:44px}
+.ice-popup #quickSlots .row {min-height:50px;font-size:13px}
+.ice-popup .popup-tab-panel :is(button,select,input[type=text],input[type=search]) {min-height:42px}
+.ice-popup .popup-tab-panel .row {min-height:48px}
+.ice-popup .popup-main :is(button,input,select,label) {touch-action:manipulation}
+@media(max-width:359px) {
+  .ice-popup .ice-grid .row {flex-basis:100%}
+  .ice-popup .popup-tabs .popup-tab {font-size:12px}
+  .ice-popup .mobile-shortcuts button {padding-inline:3px}
+}
+@media(max-height:480px) {
+  .ice-popup .popup-main {scroll-padding-top:12px}
+  .ice-popup .popup-toolbar {position:static}
+  .ice-popup .popup-footer {padding-block:4px}
+  .ice-popup .popup-footer .donation-copy span {display:none}
+}
+.ice-options body {padding-block:calc(12px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-bottom))}
+.ice-options .settings-nav-list a,.ice-options .settings-nav-toggle,.ice-options .settings-nav-close {min-height:44px;font-size:14px}
+.ice-options .card :is(button,select,input[type=text],input[type=search]) {min-height:42px;touch-action:manipulation}
+.ice-options .card .setting-row {min-height:56px}
+.ice-options .card :is(input,select,textarea) {max-width:100%;min-width:0}
+@media(max-width:480px) {
+  .ice-options .options-shell {padding-inline:10px}
+  .ice-options .card {padding:18px 14px;gap:13px;overflow-wrap:anywhere}
+  .ice-options .card h2 {font-size:18px}
+  .ice-options .settings-nav {top:auto;bottom:0;inset-inline:0;border-radius:22px 22px 0 0;max-height:80dvh;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+}
+.ice #activityRules label,.ice #activityRules summary {min-height:44px}
+.ice #activityRules summary {display:list-item;padding-block:12px}
+.ice #activityRules input[type=number] {height:40px;font-size:15px}
+.ice #activityRules input[type=checkbox] {width:19px;height:19px}
+.ice #activityRules .activity-modes span {padding-block:12px}
+.ice .switch::after {content:"";position:absolute;inset:-9px -3px;cursor:pointer}
+
+.ice-popup .quick-toggle-panel .quick-guide {display:none}
+.ice-popup .quick-toggle-panel:has(.quick-toggle-grid[hidden]) {display:none}
+.ice-popup .quick-toggle-panel :is(.user-block-mode-row,#userBlockHoverHintRow) {display:none}

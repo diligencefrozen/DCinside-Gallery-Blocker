@@ -173,6 +173,14 @@ popupTabs.forEach((tab, index) => {
   });
 });
 selectPopupTab("quick", {reveal:false});
+document.querySelectorAll("[data-mobile-jump]").forEach(button => {
+  button.addEventListener("click", () => {
+    const field = document.getElementById(button.dataset.mobileJump);
+    selectPopupTab(field.closest("[data-popup-panel]").dataset.popupPanel, {reveal:false});
+    field.focus({preventScroll:true});
+    field.scrollIntoView({block:"start",behavior:"instant"});
+  });
+});
 
 const BLOCK_STATS_LABELS = globalThis.DCBBlockStatsHistory?.labels || {};
 
@@ -746,6 +754,9 @@ function normalizeGalleryId(input) {
       return "";
     }
 
+    if (url.hostname === "m.dcinside.com") {
+      return url.pathname.match(/^\/(?:board|mini|person)\/([a-z0-9_-]+)(?:\/|$)/i)?.[1].toLowerCase() || "";
+    }
     const qsId = url.searchParams.get("id");
     if (qsId) return qsId.trim().toLowerCase();
 

@@ -3,6 +3,7 @@
 (() => {
   const key = "dcbActivityPendingV1", alarm = "dcb-activity-recheck";
   const refresh = 6 * 3600000, retention = 48 * 3600000;
+  const galleryTab = url => /^https:\/\/(?:gall\.dcinside\.com\/|m\.dcinside\.com\/(?:board|mini|person)\/[a-z0-9_-]{1,80}(?:\/\d+)?\/?(?:[?#]|$))/i.test(url || "");
   let serial = Promise.resolve();
   const enqueue = task => {
     const result = serial.then(task);
@@ -55,7 +56,8 @@
     await chrome.storage.local.set({[key]:[...queue.values()]});
     const due = [...queue.values()].filter(e => e.next <= now).sort((a,b) => a.next - b.next);
     if (!due.length) { await schedule(queue); return; }
-    const tabs = await chrome.tabs.query({active:true, url:"https://gall.dcinside.com/*"});
+    const tabs = await chrome.tabs.query({active:true, url:["https://gall.dcinside.com/*",
+      "https://m.dcinside.com/board/*","https://m.dcinside.com/mini/*","https://m.dcinside.com/person/*"]});
     const entry = due[0];
     tabs.sort((a,b) => Number(b.id === entry.tabId) - Number(a.id === entry.tabId));
     let tokenMissing = false;
@@ -87,7 +89,7 @@
   }
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (msg?.type !== "dcb.activityCandidates" || !sender.tab?.id ||
-        !sender.url?.startsWith("https://gall.dcinside.com/") || !Array.isArray(msg.uids)) return;
+        !galleryTab(sender.url) || !Array.isArray(msg.uids)) return;
     enqueue(() => register(msg.uids, sender.tab.id)).then(() => reply({ok:true}), () => reply({ok:false}));
     return true;
   });
@@ -96,7 +98,7 @@
   chrome.runtime.onStartup?.addListener(resume);
   chrome.tabs.onActivated?.addListener(info => {
     chrome.tabs.get(info.tabId).then(tab => {
-      if (tab.url?.startsWith("https://gall.dcinside.com/")) resume();
+      if (galleryTab(tab.url)) resume();
     }).catch(() => {});
   });
   chrome.storage.onChanged?.addListener((changes, area) => {

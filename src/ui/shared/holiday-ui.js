@@ -13,15 +13,24 @@
   const banner = el("holidayBanner");
   const replay = el("holidayReplay");
   const localKeys = ["dcbBlockStatsArchive","dcbBlockStatsHistory","dcbSnowPausedOn"];
-  let archive, event, timer, day, autoKey, previousYear, snowPausedOn;
+  let archive, event, timer, day, autoKey, previousYear, yearList, snowPausedOn;
 
   function report(now) {
     const year = now.getFullYear();
-    if (previousYear !== year) {
-      previousYear = year;
-      period.replaceChildren(new Option(year+"년 결산",year), new Option((year-1)+"년 결산",year-1),
+    const years = new Set([year,year-1]);
+    for (const month of Object.keys(archive.months)) {
+      const y = Number(month.slice(0,4));
+      if (y <= year) years.add(y);
+    }
+    const sorted = [...years].sort((a,b)=>b-a);
+    if (yearList !== sorted.join()) {
+      const selected = period.value;
+      yearList = sorted.join();
+      period.replaceChildren(...sorted.map(y=>new Option(y+"년 결산",y)),
         new Option("최근 7일","week"), new Option("최근 1년","rolling"));
-      if (now.getMonth()===0 && now.getDate()<=7) period.value=String(year-1);
+      if (previousYear === year && [...period.options].some(o=>o.value===selected)) period.value=selected;
+      else if (now.getMonth()===0 && now.getDate()<=7) period.value=String(year-1);
+      previousYear = year;
     }
     const key = period.value;
     let total, peak, values, start, end;

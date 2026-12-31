@@ -44,6 +44,9 @@
   },
   "minimum_chrome_version": "121",
   "browser_specific_settings": {
+    "gecko_android": {
+      "strict_min_version": "142.0"
+    },
     "gecko": {
       "id": "@dcinside-gallery-blocker.diligencefrozen",
       "strict_min_version": "140.0",
@@ -124,16 +127,24 @@
       "all_frames": false
     },
     {
-      "matches": ["*://m.dcinside.com/board/*"],
+      "matches": ["https://m.dcinside.com/board/*", "https://m.dcinside.com/mini/*", "https://m.dcinside.com/person/*"],
+      "css": ["src/content/mobile/board.css"],
       "js": [
         "src/shared/settings-schema.js",
         "src/shared/runtime-settings-cache.js",
         "src/shared/dom-mutation-bus.js",
         "src/shared/block-stats.js",
         "src/shared/keyword-matcher.js",
-        "src/content/list/list-filter.js"
+        "src/shared/storage/user-block-store.js",
+        "src/content/user/block-target.js",
+        "src/content/mobile/board.js",
+        "src/content/mobile/author-sheet.js",
+        "src/content/image/image-account-filter.js",
+        "src/content/user/account-activity-blocker.js",
+        "src/content/list/list-filter.js",
+        "src/content/gallery/access-guard.js"
       ],
-      "run_at": "document_end"
+      "run_at": "document_start"
     }
   ]
 }

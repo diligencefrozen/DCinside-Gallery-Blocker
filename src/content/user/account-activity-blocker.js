@@ -13,7 +13,8 @@
   // Guard deferrals do not consume retries: they never reached the endpoint.
   // Actual lookup failures get at most two automatic retries in this document.
   const MAX_FAILURE_RETRIES = 2;
-  const WRITER_SELECTOR = [
+  const mobile = globalThis.DCBMobileBoard;
+  const WRITER_SELECTOR = mobile ? "[data-dcb-mobile-author]" : [
     ".gall_writer",
     ".ub-writer",
     ".dcb-uid-badge",
@@ -126,6 +127,7 @@
 
   const identityAttributes = ["data-full-uid","data-uid","data-memo-uid","data-user-id","data-userid","data-user_id"];
   function extractUid(writer) {
+    if (mobile) return mobile.author(writer)?.uid || "";
     const explicit = identityAttributes.find(name => writer.hasAttribute(name) && writer.getAttribute(name));
     if (explicit && writer.matches(".gall_writer,.ub-writer") && !writer.getAttribute("data-ip")) {
       const uid = normalizeUid(writer.getAttribute(explicit));
@@ -140,6 +142,7 @@
   }
 
   function canonicalWriter(node) {
+    if (mobile) return node.closest?.(WRITER_SELECTOR);
     if (node.matches?.(".dcbpv-comment-item")) {
       return node.querySelector(":scope > .dcbpv-comment-meta > .gall_writer");
     }
@@ -147,6 +150,7 @@
   }
 
   function targetForWriter(writer) {
+    if (mobile) return mobile.author(writer);
     const comment = writer.closest?.(
       ".dcbpv-comment-item,#focus_cmt li,.comment_wrap li,.cmt_list li,.reply_box li,.reply_list li,.dccon_comment_box li"
     );
@@ -445,6 +449,7 @@
   let activityViewport;
   let seenInViewport = new WeakSet();
   function badgeHost(writer, info) {
+    if (mobile) return writer;
     if (info.kind === "comment") {
       const comment = writer.closest(".cmt_info,.reply_info,.dcbpv-comment-item");
       if (comment?.matches(".dcbpv-comment-item")) {
@@ -611,7 +616,7 @@
   function showPendingStatus(event) {
     const filter = FILTER();
     if (!enabled || !filter?.getSettings().display) return;
-    const writer = event.target.closest?.(".gall_writer,.ub-writer");
+    const writer = event.target.closest?.(mobile ? WRITER_SELECTOR : ".gall_writer,.ub-writer");
     if (!writer) return;
     const uid = extractUid(writer), entry = uidQueue.get(uid.toLowerCase());
     const info = entry && targetForWriter(writer);
@@ -937,7 +942,7 @@
       }
       processPendingRoots();
     };
-    const attributes = [...identityAttributes, "data-ip", "href", "onclick"];
+    const attributes = mobile ? ["data-dcb-mobile-author"] : [...identityAttributes, "data-ip", "href", "onclick"];
     if (globalThis.DCBDomMutationBus) {
       unsubscribeDomBus = globalThis.DCBDomMutationBus.subscribe(
         "account-activity-blocker", handleRecords,

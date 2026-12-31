@@ -2,7 +2,8 @@
 // Optional shortcuts route through the corresponding tab's existing change handler.
 const quickSwitches = (() => {
   const byId = id => document.getElementById(id);
-  const key = "popupQuickSwitches";
+  const touch = document.documentElement.classList.contains("dcb-touch");
+  const key = touch ? "popupTouchSwitches" : "popupQuickSwitches";
   const home = byId("quickSlots");
   const other = document.querySelector(".quick-toggle-grid");
   const editor = byId("quickEditor");
@@ -12,11 +13,16 @@ const quickSwitches = (() => {
   const rows = new Map();
   const labels = new Map();
   const mirrors = new Map();
-  const defaults = [
+  const originals = [
     "userBlockEnabled", "userBlockHoverHintEnabled", "userBlockTriggerMode",
     "userBlockReplyMode", "keywordBlockEnabled", "keywordHideEnabled"
   ];
-  for (const id of defaults) {
+  const defaults = touch ? ["userBlockEnabled","hideAnonymousEnabled","keywordBlockEnabled","keywordHideEnabled","hideComment","hideDccon"] : originals;
+  for (const id of originals) {
+    if (touch && !defaults.includes(id)) {
+      byId(id).closest(".row").hidden = true;
+      continue;
+    }
     const row = byId(id).closest(".row");
     rows.set(id, row);
     labels.set(id, row.firstElementChild.textContent);
@@ -33,6 +39,7 @@ const quickSwitches = (() => {
     compactListEnabled: "컴팩트 모드", contentCenteringEnabled: "게시판 확장 모드"
   };
   for (const [id, label] of Object.entries(optional)) {
+    if (touch && !defaults.includes(id) && !["hideImgComment","toggle","builtinDcbestBlockEnabled"].includes(id)) continue;
     const source = byId(id);
     const row = document.createElement("label");
     row.className = "row";
@@ -60,8 +67,9 @@ const quickSwitches = (() => {
     const valid = Array.isArray(saved) ? [...new Set(saved.filter(id => rows.has(id)))] : [];
     selected = valid.length ? valid : [...defaults];
     home.replaceChildren(...selected.map(id => rows.get(id)));
-    other.replaceChildren(...defaults.filter(id => !selected.includes(id)).map(id => rows.get(id)));
-    other.hidden = other.previousElementSibling.hidden = !other.childElementCount;
+    const rest = originals.filter(id => !selected.includes(id) && rows.has(id));
+    other.replaceChildren(...originals.filter(id=>!rows.has(id)).map(id=>byId(id).closest(".row")), ...rest.map(id => rows.get(id)));
+    other.hidden = other.previousElementSibling.hidden = !rest.length;
   }
   let draftIds;
   function showChoices(draft, focusId, direction, order = new Set([...draft, ...rows.keys()])) {

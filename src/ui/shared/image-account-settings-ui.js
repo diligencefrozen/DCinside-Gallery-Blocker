@@ -92,7 +92,7 @@
     chrome.storage.sync.set({ [STORAGE_KEY]: next }, () => {
       if (chrome.runtime.lastError) {
         render(root, rendered.get(root));
-        status(root, "활동량 기반 회원 차단 기준을 저장하지 못했어요.", true);
+        status(root, "활동이 적은 회원 차단 기준을 저장하지 못했어요.", true);
         return;
       }
       uiCache?.merge?.({ [STORAGE_KEY]: next });

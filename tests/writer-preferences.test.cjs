@@ -19,5 +19,5 @@ test('popup and options sync writer modes and open the official importer',async 
  const opened=c.waitForEvent('page');
  await popup.locator('#openDcRecords').evaluate(e=>e.click());
  const imported=await opened;await imported.waitForURL(/options\.html#settingsDcRecords$/);await imported.waitForLoadState('domcontentloaded');
- assert.equal(await imported.locator('#settingsDcRecords h2').innerText(),'디시 기록 가져오기');
+ assert.equal(await imported.locator('#settingsDcRecords h2').innerText(),'📥 디시 기록 가져오기');
 });

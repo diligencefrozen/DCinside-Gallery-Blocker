@@ -226,3 +226,4 @@
   }
 }
 @keyframes ice-show {from {opacity:.55;transform:translateY(4px)}}
+.ice-popup .mobile-shortcuts {display:none}
