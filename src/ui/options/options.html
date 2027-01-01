@@ -1232,7 +1232,7 @@
         <label class="switch"><input type="checkbox" id="holidayEnabled" checked><span class="slider"></span></label>
       </div>
       <div class="setting-row">
-        <div class="setting-copy"><label for="holidayMotion">기념일 모션</label><p class="note">크리스마스에는 팝업을 열어 둔 동안 눈이 내립니다. 눈 멈추기를 누르면 그날은 다시 켤 때까지 멈춥니다. 폭죽 등 다른 효과는 기념일마다 한 번만 자동 재생합니다. 설정 화면 모션과 시스템 모션 감소 설정을 따릅니다.</p></div>
+        <div class="setting-copy"><label for="holidayMotion">기념일 모션</label><p class="note">기념일 당일 팝업과 설정 중 먼저 연 창에서 전체 화면 인사가 한 번 재생됩니다. 크리스마스에는 팝업에 눈이 내리며 그날은 눈 멈추기로 끌 수 있습니다. 설정 화면 모션과 시스템 모션 감소 설정을 따릅니다.</p></div>
         <label class="switch"><input type="checkbox" id="holidayMotion" checked><span class="slider"></span></label>
       </div>
       <div class="setting-row">
@@ -1249,12 +1249,18 @@
       </div>
       <div class="holiday-row">
         <select id="holidayDemo" aria-label="미리 볼 기념일">
-          <option value="fireworks">새해 폭죽</option><option value="blossom">설날 매화</option>
-          <option value="taegeuk">3·1절과 광복절 태극</option><option value="balloons">어린이날 풍선</option>
-          <option value="moon">추석 보름달과 반딧불이</option><option value="hangul">한글날 자모</option>
-          <option value="bats">할로윈 박쥐</option><option value="snow">크리스마스 눈</option>
+          <option value="fireworks" data-name="새해">새해 폭죽</option>
+          <option value="blossom" data-name="설날">설날 매화</option>
+          <option value="taegeuk" data-name="삼일절">3·1절 태극</option>
+          <option value="balloons" data-name="어린이날">어린이날 풍선</option>
+          <option value="liberation" data-name="광복절">광복절 태극과 일출</option>
+          <option value="moon" data-name="추석">추석 보름달과 반딧불이</option>
+          <option value="hangul" data-name="한글날">한글날 자모</option>
+          <option value="bats" data-name="할로윈">할로윈 박쥐</option>
+          <option value="snow" data-name="크리스마스">크리스마스 눈</option>
         </select>
         <button type="button" id="holidayPreview">효과 미리보기</button>
+        <button type="button" id="holidayScenePreview">전체 화면 미리보기</button>
       </div>
     </details>
   </section>
@@ -2669,6 +2675,7 @@
 <script src="../shared/holiday-calendar.js"></script>
 <script src="../shared/holidays.js"></script>
 <script src="../shared/holiday-motion.js"></script>
+<script src="../shared/holiday-scene.js"></script>
 <script src="../shared/holiday-ui.js"></script>
 </body>
 </html>

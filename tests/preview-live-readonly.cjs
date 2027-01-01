@@ -186,6 +186,7 @@ async function compareOriginal(context,run){
   let page,diagnostics;
   try{
    const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');
+   await require('./mark-holiday-seen.cjs')(worker);
    await worker.evaluate(async()=>{
     for(let i=0;i<100;i++){
      const scripts=await chrome.scripting.getRegisteredContentScripts();

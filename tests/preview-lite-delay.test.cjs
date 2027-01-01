@@ -11,6 +11,7 @@ test('installed popup and options share the Lite delay, including zero, backup a
   t.after(()=>context.close());
   context.setDefaultTimeout(8000);
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const base = 'chrome-extension://'+new URL(worker.url()).host+'/src/ui/';
   const errors = [];
   const fixture = 'https://gall.dcinside.com/board/lists/?id=codex_fixture';

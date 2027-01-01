@@ -7,6 +7,7 @@ test('installed rule editor, old backups, snapshots and v8 settings round trip',
     args:['--load-extension='+root,'--disable-extensions-except='+root]});
   t.after(()=>context.close());
   const worker=context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));

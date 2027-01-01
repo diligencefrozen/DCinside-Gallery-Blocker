@@ -15,6 +15,7 @@ test('installed gallery-only import, selection, live filters, management, backup
   t.after(()=>c.close());
   c.setDefaultTimeout(9000);
   const worker=c.serviceWorkers()[0] || await c.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const options=await c.newPage();
   const errors=[];
   options.on('pageerror',e=>errors.push(e.message));

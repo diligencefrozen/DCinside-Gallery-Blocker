@@ -34,6 +34,7 @@ async function openProfile(profile) {
       return route.fulfill({ contentType: 'text/html; charset=utf-8', body: fixture });
     });
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    await require('./mark-holiday-seen.cjs')(worker);
     const origin = 'chrome-extension://' + new URL(worker.url()).host;
     const options = await context.newPage();
     await options.goto(origin + '/src/ui/options/options.html');

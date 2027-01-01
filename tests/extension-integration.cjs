@@ -37,6 +37,7 @@ async function until(check, description, timeout = 30_000) {
   context.pages().forEach(recordPage);
   context.on('page', recordPage);
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker', { timeout: 30_000 });
+  await require('./mark-holiday-seen.cjs')(worker);
   const extensionId = new URL(worker.url()).hostname;
   const extensionOrigin = `chrome-extension://${extensionId}`;
   const start = Date.now();

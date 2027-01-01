@@ -15,6 +15,7 @@ test('installed Best filter keeps access rules independent and round-trips setti
   let context = await launch();
   t.after(async () => { await context.close(); await fs.rm(profile, { recursive: true, force: true }); });
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const origin = 'chrome-extension://' + new URL(worker.url()).hostname;
   const options = await context.newPage();
   await options.goto(origin + '/src/ui/options/options.html#dcbestList');

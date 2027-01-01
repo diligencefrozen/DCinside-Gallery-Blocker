@@ -1,0 +1,36 @@
+<svg viewBox="0 0 144 150" xmlns="http://www.w3.org/2000/svg">
+  <style>
+    .hat {display:none}
+    .hat:target {display:inline}
+  </style>
+  <defs>
+    <linearGradient id="rim" x2=".3" y2="1"><stop stop-color="#ffffff"/><stop offset=".39" stop-color="#c6ebff"/><stop offset=".8" stop-color="#6ba6fc"/><stop offset="1" stop-color="#e9faff"/></linearGradient>
+    <radialGradient id="ice" cx=".4" cy=".18" r=".94"><stop stop-color="#aee9ff"/><stop offset=".42" stop-color="#519dff"/><stop offset=".82" stop-color="#2852d2"/><stop offset="1" stop-color="#527dfb"/></radialGradient>
+    <linearGradient id="gold"><stop stop-color="#fff9ac"/><stop offset="1" stop-color="#ffaa39"/></linearGradient>
+    <radialGradient id="pearl" cx=".3" cy=".2" r=".85">
+      <stop stop-color="#fff"/><stop offset=".45" stop-color="#deefff"/>
+      <stop offset=".88" stop-color="#87b6ff"/><stop offset="1" stop-color="#cbe5ff"/>
+    </radialGradient>
+    <linearGradient id="shine" x2=".2" y2="1"><stop stop-color="#fff" stop-opacity=".72"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="blush"><stop stop-color="#ff9bb3"/><stop offset="1" stop-color="#ffb3bf" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="72" cy="138" rx="41" ry="5" fill="#0b174488"/>
+  <g id="body">
+    <g fill="url(#rim)"><ellipse cx="49" cy="128" rx="14" ry="9" transform="rotate(-25 49 128)"/><ellipse cx="95" cy="128" rx="14" ry="9" transform="rotate(25 95 128)"/></g>
+    <path d="M72 26 Q91 39 122 43 Q126 113 72 134 Q18 113 22 43 Q53 39 72 26" fill="url(#rim)" stroke="#edfcff" stroke-width="2"/>
+    <path d="M72 36 Q94 49 114 50 Q114 103 72 124 Q30 103 30 50 Q50 49 72 36" fill="url(#ice)" stroke="#3b6fde" stroke-width="2"/>
+    <path d="M72 38Q94 51 112 52C86 55 57 73 37 84Q32 70 32 52Q53 49 72 38" fill="url(#shine)"/>
+    <path d="M37 62 L37 55 50 51M55 49l1-.4" fill="none" stroke="#ffffffe0" stroke-linecap="round" stroke-width="3.5"/>
+    <path d="M44 98Q58 117 72 122Q89 114 101 96" fill="none" stroke="#b3eeff" stroke-width="2" opacity=".6"/>
+    <g stroke="#11285f" stroke-width="5" fill="none" stroke-linecap="round"><path d="M47 76q6-12 12 0m26 0q6-12 12 0"/><path d="M66 83q6 9 12 0" stroke-width="3.5"/></g>
+    <g fill="url(#blush)"><ellipse cx="47" cy="84" rx="10" ry="6"/><ellipse cx="97" cy="84" rx="10" ry="6"/></g>
+    <path d="M62 103l7 6 14-14" fill="none" stroke="#ebffff" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/>
+    <ellipse fill="url(#pearl)" cx="26" cy="96" rx="12" ry="15" transform="rotate(-31 26 96)"/>
+    <ellipse fill="url(#pearl)" cx="121" cy="83" rx="12" ry="16" transform="rotate(26 121 83)"/>
+    <g class="hat" id="blossom"><path d="M44 38Q39 8 71 11Q101 8 99 38Z" fill="#222e52" stroke="#8395c9"/><path d="M44 32h55v8H44z" fill="#ff9195"/><circle cx="72" cy="32" r="6" fill="#ffd478"/></g>
+    <g class="hat" id="moon"><path d="M51 35Q32 3 46 4Q56 3 63 33M80 32Q85 1 96 4Q111 8 91 35" fill="url(#rim)"/></g>
+    <g class="hat" id="bats"><path d="M41 39Q58 21 61 4L87 11 76 13 98 36Z" fill="#26183f" stroke="#af8be0"/><path d="M47 31l44-5 5 8-50 6Z" fill="#ff912f"/><ellipse cx="71" cy="38" rx="41" ry="6" fill="#37235c"/></g>
+    <g class="hat" id="snow"><path d="M43 35Q60-6 86 11L111 31 91 25 99 34Z" fill="#e73c56"/><path d="M43 36Q72 30 98 36" stroke="#fff9ea" stroke-width="11" stroke-linecap="round"/><circle cx="110" cy="31" r="8" fill="#fff9ea"/></g>
+    <g class="hat" id="party"><path d="M49 38L67 6 89 36Q72 46 49 38" fill="url(#gold)"/><path d="M56 26l18-10 5 7-28 13Z" fill="#ff7963"/><circle cx="67" cy="7" r="5" fill="#fff5bd"/></g>
+  </g>
+</svg>

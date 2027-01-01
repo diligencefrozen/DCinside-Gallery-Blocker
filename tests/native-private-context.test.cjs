@@ -49,6 +49,7 @@ test('Chromium installed import reads different real normal/private site stores'
   const options={headless:true,executablePath:chromium.executablePath(),args:['--load-extension='+root,'--disable-extensions-except='+root]};
   let context=await chromium.launchPersistentContext(profile,options);t.after(()=>context?.close());
   const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');const id=new URL(worker.url()).hostname;
+  await require('./mark-holiday-seen.cjs')(worker);
   // Use the actual extension-manager switch only in this isolated profile.
   // Incognito permission is never changed by the production extension.
   const manager=await context.newPage();await manager.goto('chrome://extensions/?id='+id);

@@ -93,6 +93,7 @@ test("Chromium popup explains records import and opens the dedicated screen",asy
   const context=await chromium.launchPersistentContext("",{executablePath:chromium.executablePath(),viewport:{width:440,height:850},args:["--load-extension="+root,"--disable-extensions-except="+root]});
   t.after(()=>context.close());
   const worker=context.serviceWorkers()[0]||await context.waitForEvent("serviceworker");
+  await require('./mark-holiday-seen.cjs')(worker);
   const p=await context.newPage();
   await p.goto("chrome-extension://"+new URL(worker.url()).hostname+"/src/ui/popup/popup.html");
   const entry=p.locator('#openDcRecords');
@@ -109,6 +110,7 @@ test("Chromium installed records import writes both stores and selectively undoe
   const context=await chromium.launchPersistentContext("",{executablePath:chromium.executablePath(),args:["--load-extension="+root,"--disable-extensions-except="+root]});
   t.after(()=>context.close());
   const worker=context.serviceWorkers()[0]||await context.waitForEvent("serviceworker");
+  await require('./mark-holiday-seen.cjs')(worker);
   const p=await context.newPage();
   await p.goto("chrome-extension://"+new URL(worker.url()).hostname+"/src/ui/options/options.html#settingsDcRecords");
   const downloads=[];p.on('download',d=>downloads.push(d.suggestedFilename()));

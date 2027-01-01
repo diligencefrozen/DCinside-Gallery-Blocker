@@ -100,6 +100,7 @@ async function sample(context, page, phase, scroll = false) {
   });
   try {
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    await require('./mark-holiday-seen.cjs')(worker);
     const extensionOrigin = 'chrome-extension://' + new URL(worker.url()).hostname;
     await worker.evaluate(async () => {
       for (let i = 0; i < 100; i++) {

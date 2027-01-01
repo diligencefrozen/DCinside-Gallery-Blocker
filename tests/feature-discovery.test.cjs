@@ -14,6 +14,7 @@ test('new feature shortcuts open the real settings and stay in sync', async t =>
   const errors = [];
   context.on('weberror', error => errors.push(error.error().message));
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const base = 'chrome-extension://' + new URL(worker.url()).host + '/src/ui/';
   const popup = await context.newPage();
   await popup.goto(base+'popup/popup.html');

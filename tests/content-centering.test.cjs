@@ -24,6 +24,7 @@ test('installed centering switch synchronizes both UIs, open boards and backups'
       <div class="wrap_inner"><main id="container"><section class="${view?'writing_view_box':'left_content'}"></section><aside class="right_content">sidebar</aside></main></div></div>`});
   });
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const origin = 'chrome-extension://'+new URL(worker.url()).host;
   const options = await context.newPage(), popup = await context.newPage(), gallery = await context.newPage();
   await options.goto(origin+'/src/ui/options/options.html');

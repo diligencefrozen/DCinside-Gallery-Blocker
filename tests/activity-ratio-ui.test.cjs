@@ -14,6 +14,7 @@ test('activity ratio syncs between popup, options, backups and a live board with
   context.on('weberror',e=>errors.push(e.error().message));
   await context.route('https://**/*',r=>r.abort());
   const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const base='chrome-extension://'+new URL(worker.url()).host+'/src/ui/';
   const popup=await context.newPage();
   await popup.goto(base+'popup/popup.html');

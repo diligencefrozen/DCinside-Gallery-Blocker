@@ -9,6 +9,22 @@ const calendar = globalThis.DCBHolidays;
 const when = date=>new Date(date+'T12:00:00');
 const active = (date,prefs={})=>calendar.current(when(date),{holidayEnabled:true,...prefs});
 
+test('recurring celebrations survive year changes, overlaps and the end of the offline calendar',()=>{
+  for (const year of [2028,2029,2030,2037,2040]) {
+    const next=active((year-1)+'-12-31');
+    assert.equal(next.offset,1);
+    assert.equal(next.key,year+'-01-01');
+    const days=calendar.upcoming(when(year+'-01-01'),{holidayJapan:false,holidayWest:false},365)
+      .filter(d=>d.date.getFullYear()===year);
+    const names=days.flatMap(d=>d.events.filter(e=>e.effect).map(e=>e.name));
+    assert.deepEqual(names,['새해','설날','삼일절','어린이날','광복절','추석','한글날','할로윈','크리스마스']);
+  }
+  assert.equal(active('2028-10-03').name,'추석');
+  assert.equal(active('2037-02-15').name,'설날');
+  assert.equal(active('2037-09-24').name,'추석');
+  assert.equal(active('2037-09-24',{holidayKorea:false}),null);
+});
+
 test('archive preserves dated totals, month sums and peaks over multiple calendar years',()=>{
   const old={days:{'2026-12-29':2,'2026-12-30':5,bad:3,'2031-01-01':4}};
   const now=when('2026-12-31');

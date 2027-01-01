@@ -11,6 +11,7 @@ test('installed options enable folding on an open board and export the threshold
   t.after(()=>context.close());
   context.setDefaultTimeout(12000);
   const worker=context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const options=await context.newPage();
   await options.goto('chrome-extension://'+new URL(worker.url()).host+'/src/ui/options/options.html');
   await options.waitForFunction(()=>typeof exportSettings==='function');

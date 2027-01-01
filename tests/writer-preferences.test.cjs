@@ -4,6 +4,7 @@ test('popup and options sync writer modes and open the official importer',async 
  const root=path.resolve(__dirname,'..');
  const c=await chromium.launchPersistentContext('',{executablePath:chromium.executablePath(),headless:true,args:['--disable-extensions-except='+root,'--load-extension='+root]});
  t.after(()=>c.close());const sw=c.serviceWorkers()[0]||await c.waitForEvent('serviceworker'),origin='chrome-extension://'+new URL(sw.url()).hostname;
+ await require('./mark-holiday-seen.cjs')(sw);
  const opt=await c.newPage(),popup=await c.newPage();
  await opt.goto(origin+'/src/ui/options/options.html');await popup.goto(origin+'/src/ui/popup/popup.html');
  await popup.locator('#popupTabDisplay').click();

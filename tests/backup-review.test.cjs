@@ -11,6 +11,7 @@ test('installed backup review preserves missing fields and conflicts, undoes onc
   t.after(()=>context.close());
   context.setDefaultTimeout(10000);
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const page = await context.newPage();
   await page.goto('chrome-extension://'+new URL(worker.url()).host+'/src/ui/options/options.html');
   await page.evaluate(async()=>{

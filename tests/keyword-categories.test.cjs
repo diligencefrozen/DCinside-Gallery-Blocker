@@ -45,6 +45,7 @@ test('an unpacked extension synchronizes categories, re-filters open pages and r
   });
   t.after(() => context.close());
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const origin = 'chrome-extension://' + new URL(worker.url()).hostname;
   const board = 'https://gall.dcinside.com/board/';
   const article = `<article class="gallview"><header class="gallview_head"><h3 class="title_subject">인기투표</h3>

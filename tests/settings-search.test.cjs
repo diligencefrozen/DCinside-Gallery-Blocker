@@ -11,6 +11,7 @@ test('settings search opens the original option and keyboard navigation reaches 
   t.after(()=>context.close());
   context.setDefaultTimeout(10000);
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const popup = await context.newPage();
   await popup.goto('chrome-extension://'+new URL(worker.url()).host+'/src/ui/popup/popup.html');
   const search = popup.getByRole('searchbox',{name:'설정 검색'});

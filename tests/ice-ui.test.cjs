@@ -15,6 +15,7 @@ test('popup home fits above the original footer and saves custom quick switches'
   context.on('weberror', error => errors.push(error.error().message));
   await context.route('https://**/*', route => route.abort());
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const origin = 'chrome-extension://' + new URL(worker.url()).host;
   const popup = await context.newPage();
   await popup.goto(origin + '/src/ui/popup/popup.html');
@@ -167,6 +168,7 @@ test('keyword entry shows inactive modes, preserves duplicates and restores the 
   t.after(()=>context.close());
   context.setDefaultTimeout(8000);
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const origin = 'chrome-extension://' + new URL(worker.url()).host;
   const popup = await context.newPage();
   const errors = [];

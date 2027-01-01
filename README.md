@@ -94,7 +94,9 @@ While enabled, the extension automatically keeps **DC's own external-link warnin
 
 ## Holidays and blocking recap
 
-The popup counts down for seven days before New Year, Seollal, March First Movement Day, Children’s Day, National Liberation Day of Korea, Chuseok, Hangul Day, Halloween and Christmas. On Christmas Day, gentle snow falls while the popup is open. You can pause it for the day and resume it at any time. Fireworks and other effects play once on the day and can be replayed manually. Other holidays get a small same-day notice. The offline calendar covers national holidays in 42 countries and selected cultural events for 2026–2036, using the device’s local date.
+The popup counts down for seven days before New Year, Seollal, March First Movement Day, Children’s Day, National Liberation Day of Korea, Chuseok, Hangul Day, Halloween and Christmas. On each occasion, a full-window greeting plays once in whichever you open first, the popup or Options. Close it with **닫기** or Esc, or jump to the featured setting without changing its value. Preview any greeting in **기념일 · 차단 결산 → 알리미 · 모션 · 지역 설정 → 전체 화면 미리보기**. The banner still offers effect replay and the annual recap. On Christmas Day, you can pause and resume the popup snowfall.
+
+Other holidays get a small same-day notice. The offline calendar covers national holidays in 42 countries and selected cultural events for 2026–2036, using the device’s local date. The New Year greeting updates automatically. Beyond the bundled calendar, fixed dates recur annually and Seollal and Chuseok use the browser’s Korean lunar calendar where supported.
 
 Open **기념일 · 차단 결산** in Options for regional preferences, animation previews and a recap for any recorded year, the past year or the last seven days. Daily counts, monthly totals and annual peaks stay in local extension storage without an expiry date. Uninstalling the extension or clearing the profile can erase these counts. Existing dated records carry over. Undated totals cannot reconstruct missing years. Both system reduced motion and the settings motion switch take precedence.
 

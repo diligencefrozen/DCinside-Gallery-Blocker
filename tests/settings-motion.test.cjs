@@ -10,6 +10,7 @@ test('settings motion preserves smooth anchor navigation, live inputs and reduce
   });
   t.after(()=>context.close());
   const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const page = await context.newPage();
   await page.route('https://**/*', route=>route.abort());
   page.setDefaultTimeout(10000);

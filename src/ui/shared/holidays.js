@@ -23,10 +23,33 @@
     한글날: ["오늘은 한글날입니다.", "hangul"],
     할로윈: ["해피 할로윈!", "bats"]
   };
+  // Prefer the bundled dates, including years where a holiday overlaps another one.
+  // Outside its range, keep annual celebrations independent of calendar releases.
+  const annual = {"03-01":"삼일절", "05-05":"어린이날", "08-15":"광복절", "10-09":"한글날"};
+  let lunar;
+  function lunarHoliday(date) {
+    lunar ??= new Intl.DateTimeFormat("en-US", {
+      calendar:"dangi", timeZone:"Asia/Seoul", month:"numeric", day:"numeric"
+    });
+    if (lunar.resolvedOptions().calendar!=="dangi") return;
+    // Interpret the device's civil date at noon in Korea. Leap months have a
+    // distinct month part and must not generate a second celebration.
+    const noon=Date.UTC(date.getFullYear(),date.getMonth(),date.getDate(),3);
+    const parts=lunar.formatToParts(noon);
+    const month=parts.find(p=>p.type==="month")?.value;
+    const day=parts.find(p=>p.type==="day")?.value;
+    if (month==="1" && day==="1") return "설날";
+    if (month==="8" && day==="15") return "추석";
+  }
   function entries(date, settings) {
     const key = dayKey(date);
     const md = key.slice(5);
     const names = {...DCBHolidayCalendar[key]};
+    if (annual[md]) names[annual[md]] ||= "KR";
+    if (!DCBHolidayCalendar[key.slice(0,4)+"-01-01"] && settings.holidayKorea!==false) {
+      const holiday=lunarHoliday(date);
+      if (holiday) names[holiday]="KR";
+    }
     if (md === "01-01") names["새해"] ||= "KR JP US";
     if (md === "12-25") names["크리스마스"] ||= "KR US";
     const custom = customs[md];
@@ -78,5 +101,5 @@
       .map(n => String(n).padStart(2, "0")).join(":");
     return event.label + "까지 " + time;
   }
-  globalThis.DCBHolidays = { upcoming, current, countdown, regions };
+  globalThis.DCBHolidays = { upcoming, current, countdown, regions, specials };
 })();

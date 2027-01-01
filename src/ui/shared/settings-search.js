@@ -84,6 +84,7 @@
     ['repeatCommentsCount','반복 댓글 기준','최소 글자 수 길이 도배 중복'],
     ['userBlockReplyMode','차단된 댓글의 답글 표시','대댓글'],
     ['settingsKeywords','키워드 차단','금칙어 제목 본문 댓글'],
+    ['optionKeywordInput','차단 키워드 추가','차단 단어 등록'],
     ['settingsKeywordsHide','키워드 숨기기','금칙어 제목 본문 댓글'],
     ['userBlockEnabled','사용자 차단','아이디 닉네임 uid ip 차단 해제'],
     ['galleryBlockEnabled','갤러리 접근 차단','갤 차단'],
@@ -146,7 +147,7 @@
       if (parent.tagName === 'DETAILS') parent.open = true;
     }
     const row = target.closest('.setting-row,.row,.theme-setting-row') || target;
-    const focus = target.disabled ? row : target;
+    const focus = !target.disabled ? target : id==='optionKeywordInput' ? document.getElementById('enableKeywordHere') : row;
     if (focus.tabIndex < 0) focus.tabIndex = -1;
     focus.focus({preventScroll:true});
     const large = row.matches('section,.card') || row.getBoundingClientRect().height > innerHeight * .8;
@@ -161,6 +162,7 @@
       focusSetting(id);
     }
   }
+  globalThis.DCBSettingsSearch = { choose };
   function render() {
     results.replaceChildren();
     status.textContent = '';

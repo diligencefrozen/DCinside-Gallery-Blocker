@@ -82,6 +82,7 @@ test("installed mobile touch sheet, scoped blocking and popup shortcuts",async t
   t.after(()=>c.close());
   c.setDefaultTimeout(8500);
   const worker=c.serviceWorkers()[0]||await c.waitForEvent("serviceworker");
+  await require('./mark-holiday-seen.cjs')(worker);
   const base="chrome-extension://"+new URL(worker.url()).host+"/src/ui/";
   await c.route("https://**/*",r=>r.request().url().startsWith("https://m.dcinside.com/")?
     r.fulfill({contentType:"text/html",body:html}):r.abort());

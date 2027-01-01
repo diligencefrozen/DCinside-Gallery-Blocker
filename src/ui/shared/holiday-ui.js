@@ -4,6 +4,7 @@
   const popup = !!el("holidayLink");
   const history = DCBBlockStatsHistory;
   const motion = DCBHolidayMotion;
+  const scene = DCBHolidayScene;
   const calendar = DCBHolidays;
   const defaults = Object.fromEntries(Object.entries(DCBSettingsSchema.defaults)
     .filter(([key]) => key === "settingsMotion" || key.startsWith("holiday")));
@@ -111,29 +112,37 @@
   function syncSnow() {
     const paused=snowPausedOn===day;
     replay.textContent=paused ? "눈 다시 켜기" : "눈 멈추기";
+    if (scene.open) return;
     if (paused) motion.stop();
     else motion.play("snow",settings,{continuous:true});
   }
 
-  // Serialize first-open claims across simultaneous popups in separate windows.
+  function resumeSnow() {
+    if (christmasSnow() && motion.allowed(settings)) syncSnow();
+  }
+
+  // Both windows share one claim. A prior version's effect-only replay isn't a greeting.
   function autoplay() {
-    if (!popup || document.hidden || !event || event.offset || !event.effect || !motion.allowed(settings)) return;
-    if (christmasSnow()) return syncSnow();
+    if (document.hidden || !event || event.offset || !event.effect || !motion.allowed(settings)) return;
+    if (christmasSnow()) syncSnow();
+    if (scene.open || (christmasSnow() && snowPausedOn===day)) return;
     const active = event;
-    const id = active.key;
+    const id = "scene:"+active.key;
     if (autoKey===id) return;
     autoKey=id;
+    const eligible = () => !document.hidden && active.key===event?.key && motion.allowed(settings)
+      && !document.querySelector("dialog[open]") && !(christmasSnow() && snowPausedOn===day);
     async function claim() {
       const {dcbHolidaySeen:seen={}} = await chrome.storage.local.get("dcbHolidaySeen");
       if (seen[id]) return;
-      if (document.hidden || id!==event?.key || !motion.allowed(settings)) {
+      if (!eligible()) {
         autoKey=null;
         return;
       }
       const recent = Object.fromEntries(Object.entries(seen).filter(([,date])=>date>=day.slice(0,4)));
       recent[id] = day;
       await chrome.storage.local.set({dcbHolidaySeen:recent});
-      if (id===event?.key) motion.play(active.effect,settings);
+      if (eligible()) scene.show(active.name,active.date.getFullYear(),settings,resumeSnow);
     }
     const task = navigator.locks ? navigator.locks.request("dcb-holiday-autoplay",claim) : claim();
     task.catch(()=>{autoKey=null;});
@@ -163,7 +172,8 @@
       event.date.toLocaleDateString("ko-KR",{month:"long",day:"numeric"})+" · "+annual;
   }
   function refresh(now = new Date()) {
-    if (christmasSnow()) motion.stop();
+    const previousDay=day;
+    if (christmasSnow() && !scene.open) motion.stop();
     day=history.dayKey(now);
     event=calendar.current(now,settings);
     banner.hidden=!event;
@@ -174,6 +184,7 @@
     note.hidden=!event?.offset || !other || /전야|이브|섣달그믐/.test(other.name);
     note.textContent=note.hidden ? "" : popup ? "오늘 · "+other.label : other.greeting;
     const enabled=motion.allowed(settings);
+    if (!enabled || !event?.effect || previousDay!==day) scene.close();
     if (!enabled || !settings.holidayEnabled) motion.stop();
     replay.hidden=!enabled || !event?.effect;
     if (!replay.hidden) replay.textContent=motion.labels[event.effect]+(event.offset ? " 미리보기" : " 다시 보기");
@@ -181,6 +192,7 @@
       el("holidayAlert").hidden=!event;
       el("holidayAlert").classList.toggle("holiday-quiet",!event?.effect);
       el("holidayPreview").disabled=!enabled;
+      el("holidayScenePreview").disabled=!enabled;
       agenda(now);
     }
     summary(now);
@@ -208,7 +220,13 @@
             bar.animate([{transform:"scaleY(0)"},{}],{duration:360,easing:"ease-out"});
         }
       });
-      el("holidayPreview").addEventListener("click",()=>motion.play(el("holidayDemo").value,settings));
+      const selectedHoliday=()=>el("holidayDemo").selectedOptions[0].dataset.name;
+      el("holidayPreview").addEventListener("click",()=>motion.play(calendar.specials[selectedHoliday()][1],settings));
+      el("holidayScenePreview").addEventListener("click",()=>{
+        const now=new Date();
+        const year=now.getFullYear()+(selectedHoliday()==="새해" && now.getMonth()===11 ? 1 : 0);
+        scene.show(selectedHoliday(),year,settings);
+      });
       el("holidayAgenda").addEventListener("toggle",()=>agenda(new Date()));
     }
     chrome.storage.onChanged.addListener((changes,area)=>{

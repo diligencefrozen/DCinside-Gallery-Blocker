@@ -46,6 +46,7 @@ test('installed automatic import needs no existing DC page and closes its backgr
   await context.route(bridge,async route=>{await new Promise(r=>setTimeout(r,350));await route.fulfill({contentType:'text/html',body:'<p>Storage bridge</p>'})});
   await context.addInitScript(({origin,raw})=>{if(location.href===origin)for(const [key,value]of Object.entries(raw))localStorage.setItem(key,value);},{origin:bridge,raw});
   const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');const page=await context.newPage();
+  await require('./mark-holiday-seen.cjs')(worker);
   await page.goto('chrome-extension://'+new URL(worker.url()).hostname+'/src/ui/options/options.html#settingsDcRecords');
   await page.waitForFunction(async()=>(await chrome.storage.local.get('dcbSettingsBatchV1')).dcbSettingsBatchV1?.phase==='committed');
   await page.evaluate(()=>chrome.storage.sync.set({userBlockEnabled:false,keywordBlockEnabled:false,userMemoEnabled:false}));

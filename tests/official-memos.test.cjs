@@ -41,6 +41,7 @@ test('options preview preserves existing memos, commits gallery scope, and undoe
   const context=await chromium.launchPersistentContext('',{executablePath:chromium.executablePath(),headless:true,args:['--disable-extensions-except='+root,'--load-extension='+root]});
   t.after(()=>context.close());
   const worker=context.serviceWorkers()[0]||await context.waitForEvent('serviceworker');
+  await require('./mark-holiday-seen.cjs')(worker);
   const page=await context.newPage();
   await page.goto('chrome-extension://'+new URL(worker.url()).hostname+'/src/ui/options/options.html');
   await page.waitForFunction(async()=>(await chrome.storage.local.get('dcbSettingsBatchV1')).dcbSettingsBatchV1?.phase==='committed');
